@@ -18,7 +18,7 @@ layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UB
 	vec4 lightPos;
 	vec4 lightColor;
 	vec4 lightVector;
-	
+
 	// fog parameters:
 	vec4 fogDistanceVector;
 	vec4 fogDepthVector;
@@ -190,7 +190,7 @@ void main() {
 		vec3 viewer = normalize(eyePos.xyz - position);
 	#endif
 
-	float d = dot(normal, viewer); 
+	float d = dot(normal, viewer);
 	vec2 reflected = normal.yz * 2 * d - viewer.yz;
 
 	frag_tex_coord0.s = 0.5 + reflected.x * 0.5;
@@ -228,8 +228,8 @@ void main() {
 	#endif
 #endif
 
-#ifdef USE_FOG	
-	if ( hw_fog == 1 ) 
+#ifdef USE_FOG
+	if ( hw_fog == 1 )
 	{
 		#ifdef USE_VBO_MODEL
 			fog_tex_coord = (u_entity.modelMatrix * vec4(position, 1.0)).xyz;
@@ -242,7 +242,7 @@ void main() {
 				: position;
 		#endif
 	}
-	else 
+	else
 	{
 		float s = dot(position, fogDistanceVector.xyz) + fogDistanceVector.w;
 		float t = dot(position, fogDepthVector.xyz) + fogDepthVector.w;
@@ -273,7 +273,7 @@ void main() {
 
 	vec3 L	= u_entity.localLightOrigin.xyz - (position * u_entity.localLightOrigin.w);
 
-	var_LightDir	= vec4(L, 0.0);	
+	var_LightDir	= vec4(L, 0.0);
 	var_Normal		= vec4(normal, 0.0);
 	//var_ViewDir		= vec4(viewDir, 0.0);
 #endif

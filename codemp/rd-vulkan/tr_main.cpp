@@ -355,7 +355,7 @@ Called by both the front end and the back end
 =================
 */
 void R_RotateForEntity( const trRefEntity_t *ent, const viewParms_t *viewParms,
-	orientationr_t *ori ) 
+	orientationr_t *ori )
 {
 	vec3_t	delta;
 	float	axisLength;
@@ -510,7 +510,7 @@ static void R_SetFarClip( void )
 			farthestCornerDistance = distance;
 		}
 	}
-	
+
 	//tr.viewParms.zFar = sqrt(farthestCornerDistance);
 
 	// Bring in the zFar to the distanceCull distance
@@ -524,7 +524,7 @@ Set up the culling frustum planes for the current view using the results we got 
 the projection matrix.
 ================ =
 */
-static void R_SetupFrustum( viewParms_t *dest, const float xmin, const float xmax, 
+static void R_SetupFrustum( viewParms_t *dest, const float xmin, const float xmax,
 	const float ymax, const float zProj )
 {
 	vec3_t		ofsorigin;
@@ -659,7 +659,7 @@ static void R_SetupProjectionZ( viewParms_t *dest ) {
 		dest->projectionMatrix[10] = -(dest->projectionMatrix[10] + 1.0);
 		dest->projectionMatrix[14] = -dest->projectionMatrix[14];
 #endif
-	}	
+	}
 }
 
 /*
@@ -1380,7 +1380,7 @@ void R_AddDrawSurf( surfaceType_t *surface, shader_t *shader,
 R_DecomposeSort
 =================
 */
-void R_DecomposeSort( unsigned sort, int *entityNum, shader_t **shader, 
+void R_DecomposeSort( unsigned sort, int *entityNum, shader_t **shader,
 											int *fogNum, int *dlightMap )
 {
 	*fogNum = ( sort >> QSORT_FOGNUM_SHIFT ) & FOGNUM_MASK;
@@ -1395,7 +1395,7 @@ R_SortDrawSurfs
 =================
 */
 void R_SortDrawSurfs( drawSurf_t *drawSurfs, int numDrawSurfs ) {
-	shader_t		*shader; 
+	shader_t		*shader;
 	int				fogNum;
 	int				entityNum;
 	int				dlighted;
@@ -1603,7 +1603,7 @@ static void R_GenerateDrawSurfs( void ) {
 
 	R_AddEntitySurfaces();
 
-	
+
 #ifdef USE_VBO_SS
 	if ( tr.ss.groups_count )
 	{
@@ -1645,7 +1645,7 @@ void R_RenderView( const viewParms_t *parms ) {
 	R_RotateForViewer( &tr.ori, &tr.viewParms );
 
 	R_SetupProjection(&tr.viewParms, r_zproj->value, qtrue);
-	
+
 	R_GenerateDrawSurfs();
 
 	// if we overflowed MAX_DRAWSURFS, the drawsurfs

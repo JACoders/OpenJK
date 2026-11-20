@@ -242,7 +242,7 @@ static void vk_render_splash( void )
 		&imageBlit, VK_FILTER_LINEAR );
 
 	vk_record_image_layout_transition( vk.cmd->command_buffer, imageBuffer, VK_IMAGE_ASPECT_COLOR_BIT,
-		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 
+		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 		VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
 		0, 0 );
 
@@ -278,7 +278,7 @@ static void vk_render_splash( void )
 void vk_set_clearcolor( void ) {
 	vec4_t clr = { 0.75, 0.75, 0.75, 1.0 };
 
-	if ( r_fastsky->integer ) 
+	if ( r_fastsky->integer )
 	{
 		vec4_t *out;
 
@@ -304,7 +304,7 @@ void vk_set_clearcolor( void ) {
 		return;
 	}
 
-	if ( tr.world && tr.world->globalFog != -1 ) 
+	if ( tr.world && tr.world->globalFog != -1 )
 	{
 		const fog_t	*fog = &tr.world->fogs[tr.world->globalFog];
 		Com_Memcpy(clr, (float*)fog->color, sizeof(vec3_t));
@@ -343,7 +343,7 @@ void vk_create_window( void ) {
 
 			gls.captureWidth = glConfig.vidWidth;
 			gls.captureHeight = glConfig.vidHeight;
-		
+
 			//ri.CL_SetScaling(1.0, gls.captureWidth, gls.captureHeight);	// consolefont and avi capture
 
 			if (r_ext_supersample->integer){
@@ -465,7 +465,7 @@ void vk_initialize( void )
 		glConfig.maxTextureSize = MAX_TEXTURE_SIZE; // ResampleTexture() relies on that maximum
 
 	// default chunk size, may be doubled on demand
-	vk.image_chunk_size = IMAGE_CHUNK_SIZE; 
+	vk.image_chunk_size = IMAGE_CHUNK_SIZE;
 
 	// maxActiveTextures must not exceed MAX_TEXTURE_UNITS
 	if ( props.limits.maxPerStageDescriptorSamplers != 0xFFFFFFFF )
@@ -502,7 +502,7 @@ void vk_initialize( void )
 	vk_set_render_scale();
 
 	if ( r_fbo->integer )
-		vk.fboActive = qtrue;		
+		vk.fboActive = qtrue;
 
 #ifdef USE_VBO
 	if ( r_vbo->integer )
@@ -535,7 +535,7 @@ void vk_initialize( void )
 
 	// Anisotropy
 	ri.Printf( PRINT_ALL, "Anisotropy max: %dx, using %dx\n\n", r_ext_max_anisotropy->integer, r_ext_texture_filter_anisotropic->integer );
-		
+
 	// Bloom
 	if ( vk.fboActive && r_bloom->integer )
 		vk.bloomActive = qtrue;
@@ -557,8 +557,8 @@ void vk_initialize( void )
 	vk.screenMapHeight = (float)glConfig.vidHeight / 16.0;	
 
 	if ( vk.screenMapWidth < 4 )
-		vk.screenMapWidth = 4;	
-	
+		vk.screenMapWidth = 4;
+
 	if ( vk.screenMapHeight < 4 )
 		vk.screenMapHeight = 4;
 
@@ -642,7 +642,7 @@ void vk_shutdown( void )
 	qvkDestroyPipelineLayout(vk.device, vk.pipeline_layout_post_process, NULL);
 	qvkDestroyPipelineLayout(vk.device, vk.pipeline_layout_blend, NULL);
 
-#ifdef USE_VBO	
+#ifdef USE_VBO
 	vk_release_world_vbo();
 	vk_release_model_vbo();
 #endif
@@ -655,7 +655,7 @@ void vk_shutdown( void )
 	vk_destroy_samplers();
 
     vk_destroy_sync_primitives();
-   
+
 	// storage buffer
 	VK_DESTROY_BUFFER(vk.device, vk.storage.buffer);
 	VK_FREE_MEMORY(vk.device, vk.storage.memory);

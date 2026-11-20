@@ -376,9 +376,9 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			if ( vk.refractionActive && vk.renderPassIndex != RENDER_PASS_REFRACTION && !backEnd.hasRefractionSurfaces )
 				backEnd.hasRefractionSurfaces = qtrue;
 
-			// skip refracted surfaces in main pass, 
-			// and non-refracted surfaces in refraction pass 
-			continue;	
+			// skip refracted surfaces in main pass,
+			// and non-refracted surfaces in refraction pass
+			continue;
 		}
 
 		// add the triangles for this surface
@@ -868,7 +868,7 @@ static void RB_LightingPass( void )
 }
 #endif
 
-static void vk_update_camera_constants( const trRefdef_t *refdef, const viewParms_t *viewParms ) 
+static void vk_update_camera_constants( const trRefdef_t *refdef, const viewParms_t *viewParms )
 {
 	// set
 	vkUniformCamera_t uniform = {};
@@ -889,7 +889,7 @@ static void vk_update_camera_constants( const trRefdef_t *refdef, const viewParm
 	vk.cmd->camera_ubo_offset = vk_append_uniform( &uniform, sizeof(uniform), vk.uniform_camera_item_size );
 }
 
-static void vk_update_entity_light_constants( vkUniformEntity_t &uniform, const trRefEntity_t *refEntity ) 
+static void vk_update_entity_light_constants( vkUniformEntity_t &uniform, const trRefEntity_t *refEntity )
 {
 	static const float normalizeFactor = 1.0f / 255.0f;
 
@@ -900,7 +900,7 @@ static void vk_update_entity_light_constants( vkUniformEntity_t &uniform, const 
 	uniform.localLightOrigin[3] = 0.0f;
 }
 
-static void vk_update_entity_matrix_constants( vkUniformEntity_t &uniform, const trRefEntity_t *refEntity ) 
+static void vk_update_entity_matrix_constants( vkUniformEntity_t &uniform, const trRefEntity_t *refEntity )
 {
 	orientationr_t ori;
 
@@ -1082,11 +1082,11 @@ const void	*RB_DrawSurfs( const void *data ) {
 	// refraction / distortion pass
 	if ( backEnd.hasRefractionSurfaces ) {
 		vk_end_render_pass();
-	
+
 		// extract/copy offscreen color attachment to make it usable as input
 		vk_refraction_extract();
 
-		backEnd.refractionFill = qtrue;	
+		backEnd.refractionFill = qtrue;
 		vk_begin_post_refraction_extract_render_pass();
 
 		RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );

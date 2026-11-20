@@ -119,7 +119,7 @@ void main() {
 		int u_fogIndex = int(fogDistanceVector[1]);
 		vec4 fog_color = CalcFog( u_camera.viewOrigin.rgb, fog_tex_coord, u_fogs.fogs[u_fogIndex] );
 		ApplyACFF( base, fog_color, fog_color.a );
-	} 
+	}
 	else {
 		vec4 fog = texture( fog_texture, fog_tex_coord.xy );
 		vec4 fog_color = fog * fogColor;

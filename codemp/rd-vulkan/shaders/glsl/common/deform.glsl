@@ -129,7 +129,7 @@
 
 		vec3 outNormal = normal;
 		const float scale = 0.98;
-	
+
 		outNormal.x += amplitude * GetNoiseValue(
 			position.x * scale,
 			position.y * scale,

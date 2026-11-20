@@ -114,7 +114,7 @@ void vk_end_command_buffer( VkCommandBuffer command_buffer, const char *location
 		submit_info.waitSemaphoreCount = 1;
 		submit_info.pWaitSemaphores = &waits;
 		submit_info.pWaitDstStageMask = &wait_dst_stage_mask;
-	} else 
+	} else
 #endif
 	{
 		submit_info.waitSemaphoreCount = 0;

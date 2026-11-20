@@ -111,18 +111,18 @@ bool vk_try_merge_surface_sprite_cmd(vk_ss_group_t *group, int firstInstance, in
 }
 #endif
 
-void vk_push_surface_sprites_cmd( const vk_ss_group_def_t *def, int firstInstance, int instanceCount ) 
+void vk_push_surface_sprites_cmd( const vk_ss_group_def_t *def, int firstInstance, int instanceCount )
 {
 	uint32_t group_id = vk_find_ss_group_ext( def );
 
 	vk_ss_group_t *group = &tr.ss.groups[group_id];
-    
+
 #if 0
-	if ( vk_try_merge_surface_sprite_cmd( group, firstInstance, instanceCount ) ) 
+	if ( vk_try_merge_surface_sprite_cmd( group, firstInstance, instanceCount ) )
         return;
 #endif
 
-	if ( group->num_commands < SS_MAX_GROUP_CMD ) 
+	if ( group->num_commands < SS_MAX_GROUP_CMD )
 	{
 		vk_ss_group_cmd_t *cmd = &group->cmd[group->num_commands++];
 
@@ -134,7 +134,7 @@ void vk_push_surface_sprites_cmd( const vk_ss_group_def_t *def, int firstInstanc
 
 //
 // storage buffer
-// 
+//
 static void vk_destroy_surface_sprites_ssbo( vk_storage_buffer_t *buffer )
 {
 	if ( buffer->memory && buffer->buffer_ptr )
@@ -157,7 +157,7 @@ static void vk_destroy_surface_sprites_ssbos( void )
 	uint32_t i;
 	const uint32_t max_ssbos = (MAX_SUB_BSP + 1);
 
-	for ( i = 0; i < max_ssbos; i++ ) 
+	for ( i = 0; i < max_ssbos; i++ )
 		vk_destroy_surface_sprites_ssbo( &vk.surface_sprites_ssbo[i] );
 }
 
@@ -198,10 +198,10 @@ static qboolean vk_create_surface_sprites_ssbo( const world_t &worldData, const 
 	uint32_t i, j;
 	uint32_t num_stages = 0;
 
-	for ( i = 0; i < tr.numShaders; ++i ) 
+	for ( i = 0; i < tr.numShaders; ++i )
 	{
 		const shader_t *shader = tr.shaders[i];
-		
+
 		if ( shader->surface_sprites.num_stages && shader->surface_sprites.ssbo_index == ~0U )
 		{
 			num_stages += shader->surface_sprites.num_stages;
@@ -291,13 +291,13 @@ static void vk_surface_sprites_estimate_in_triangle(const vec3_t *p0, const vec3
 	}
 }
 
-static void vk_surface_sprites_estimate_face( srfSurfaceFace_t *face, float density, const shaderStage_t *stage, uint32_t *count ) 
+static void vk_surface_sprites_estimate_face( srfSurfaceFace_t *face, float density, const shaderStage_t *stage, uint32_t *count )
 {
 	int i, *indices, i0, i1, i2;
 
 	indices = ( (int*)( (byte*)face + face->ofsIndices ) );
 
-	for ( i = 0; i < face->numIndices; i += 3 ) 
+	for ( i = 0; i < face->numIndices; i += 3 )
 	{
 		i0 = indices[i + 0];
 		i1 = indices[i + 1];
@@ -310,11 +310,11 @@ static void vk_surface_sprites_estimate_face( srfSurfaceFace_t *face, float dens
 	}
 }
 
-static void vk_surface_sprites_estimate_tri( srfTriangles_t *tri, float density, const shaderStage_t *stage, uint32_t *count ) 
+static void vk_surface_sprites_estimate_tri( srfTriangles_t *tri, float density, const shaderStage_t *stage, uint32_t *count )
 {
 	int			i, i0, i1, i2;
 
-	for ( i = 0; i < tri->numIndexes; i += 3 ) 
+	for ( i = 0; i < tri->numIndexes; i += 3 )
 	{
 		i0 = tri->indexes[ i + 0 ];
 		i1 = tri->indexes[ i + 1 ];
@@ -327,7 +327,7 @@ static void vk_surface_sprites_estimate_tri( srfTriangles_t *tri, float density,
 	}
 }
 
-static void vk_surface_sprites_estimate_grid( srfGridMesh_t *grid, float density, const shaderStage_t *stage, uint32_t *count ) 
+static void vk_surface_sprites_estimate_grid( srfGridMesh_t *grid, float density, const shaderStage_t *stage, uint32_t *count )
 {
 	(*count) = 0;
 	return;
@@ -358,8 +358,8 @@ static uint32_t vk_surface_sprites_estimate( const msurface_t *surf, float densi
 //
 // create vertex data - thanks to OpenJK rend2 - tr_bsp.cpp: R_CreateSurfaceSpritesVertexData()
 //
-static void vk_surface_sprites_create_vertex_data_in_triangle( float density, 
-	const shaderStage_t *stage, sprite_t *sprites, 
+static void vk_surface_sprites_create_vertex_data_in_triangle( float density,
+	const shaderStage_t *stage, sprite_t *sprites,
 	uint32_t *count, vec4_t *color, bool vertexLit,
 	vec3_t *p0, vec3_t *p1, vec3_t *p2, vec4_t *c0, vec4_t *c1, vec4_t *c2 )
 {
@@ -374,9 +374,9 @@ static void vk_surface_sprites_create_vertex_data_in_triangle( float density,
 
 	const float step = density * Q_rsqrt( zarea );
 
-	for ( float a = 0.0f; a < 1.0f; a += step ) 
+	for ( float a = 0.0f; a < 1.0f; a += step )
 	{
-		for ( float b = 0.0f, bend = 1.0f - a; b < bend; b += step ) 
+		for ( float b = 0.0f, bend = 1.0f - a; b < bend; b += step )
 		{
 			float x = flrand( 0.0f, 1.0f ) * step + a;
 			float y = flrand( 0.0f, 1.0f ) * step + b;
@@ -404,9 +404,9 @@ static void vk_surface_sprites_create_vertex_data_in_triangle( float density,
 			}
 			else
 				VectorCopy( *color, cl );
-			
+
 			// upload as color4ub_t
-			for ( i = 0; i < 4; ++i )	
+			for ( i = 0; i < 4; ++i )
 				sprite.color[i] = (byte)( Com_Clamp( 0.0f, 1.0f, cl[i] ) * 255.0f );
 
 			// x*x + y*y = 1.0
@@ -431,14 +431,14 @@ static void vk_surface_sprites_create_vertex_data_in_triangle( float density,
 	}
 }
 
-static void vk_surface_sprites_create_vertex_data_face( const srfSurfaceFace_t *face, float density, 
+static void vk_surface_sprites_create_vertex_data_face( const srfSurfaceFace_t *face, float density,
 	const shaderStage_t *stage, sprite_t *sprites, uint32_t *count, vec4_t *color, bool vertexLit )
 {
 	int i, j, i0, i1, i2, *indices;
 
 	indices = ( (int*)( (byte*)face + face->ofsIndices ) );
 
-	for ( i = 0; i < face->numIndices; i += 3 ) 
+	for ( i = 0; i < face->numIndices; i += 3 )
 	{
 		i0 = indices[i + 0];
 		i1 = indices[i + 1];
@@ -450,11 +450,11 @@ static void vk_surface_sprites_create_vertex_data_face( const srfSurfaceFace_t *
 		vec3_t p0, p1, p2;
 		vec4_t c0, c1, c2;
 
-		VectorCopy( face->points[i0], p0 );	
+		VectorCopy( face->points[i0], p0 );
 		VectorCopy( face->points[i1], p1 );
 		VectorCopy( face->points[i2], p2 );
 
-		for ( j = 0; j < 4; j++ ) 
+		for ( j = 0; j < 4; j++ )
 		{
 			c0[j] = ((byte*)&face->points[i0][VERTEX_COLOR])[j] / 255.0f;
 			c1[j] = ((byte*)&face->points[i1][VERTEX_COLOR])[j] / 255.0f;
@@ -465,12 +465,12 @@ static void vk_surface_sprites_create_vertex_data_face( const srfSurfaceFace_t *
 	}
 }
 
-static void vk_surface_sprites_create_vertex_data_tri( const srfTriangles_t *tri, float density, 
+static void vk_surface_sprites_create_vertex_data_tri( const srfTriangles_t *tri, float density,
 	const shaderStage_t *stage, sprite_t *sprites, uint32_t *count, vec4_t *color, bool vertexLit )
 {
 	int	i, j, i0, i1, i2;
 
-	for ( i = 0; i < tri->numIndexes; i += 3 ) 
+	for ( i = 0; i < tri->numIndexes; i += 3 )
 	{
 		i0 = tri->indexes[ i + 0 ];
 		i1 = tri->indexes[ i + 1 ];
@@ -482,11 +482,11 @@ static void vk_surface_sprites_create_vertex_data_tri( const srfTriangles_t *tri
 		vec3_t p0, p1, p2;
 		vec4_t c0, c1, c2;
 
-		VectorCopy( tri->verts[i0].xyz, p0 );	
+		VectorCopy( tri->verts[i0].xyz, p0 );
 		VectorCopy( tri->verts[i1].xyz, p1 );
 		VectorCopy( tri->verts[i2].xyz, p2 );
 
-		for ( j = 0; j < 4; j++ ) 
+		for ( j = 0; j < 4; j++ )
 		{
 			c0[j] = tri->verts[i0].color[0][j] / 255.0f;
 			c1[j] = tri->verts[i1].color[0][j] / 255.0f;
@@ -497,7 +497,7 @@ static void vk_surface_sprites_create_vertex_data_tri( const srfTriangles_t *tri
 	}
 }
 
-static uint32_t vk_surface_sprites_create_vertex_data( const msurface_t *surf, float density, 
+static uint32_t vk_surface_sprites_create_vertex_data( const msurface_t *surf, float density,
 	const shaderStage_t *stage, sprite_t *sprites )
 {
 	vec4_t color = { 1.0, 1.0, 1.0, 1.0 };
@@ -540,7 +540,7 @@ static void vk_flush_surface_sprites_instances( int index, sprite_t *instances, 
 
 	uint32_t i;
 	sprite_t attr = {};
-	int stride = 0;	
+	int stride = 0;
 
 	VBO_t *vbo = R_CreateVBO( va("ssprite instances [%d]", index), (byte *)instances, sizeof(sprite_t) * (*instance_count) );
 
@@ -554,7 +554,7 @@ static void vk_flush_surface_sprites_instances( int index, sprite_t *instances, 
 	{
 		batch[i]->vbo = vbo;
 	}
-	
+
 	*instance_count = 0;
 	*surf_count = 0;
 }
@@ -563,9 +563,9 @@ static void vk_flush_surface_sprites_instances( int index, sprite_t *instances, 
 // surface sprites can be affected by weather stage settings 'ssFXWeather'
 //
 static float vk_adjust_surface_sprites_stage_for_weather( int type, float density )
-{	
+{
 	// cannot account for R_IsRaining() || R_IsPuffing() during preload.
-	// 	
+	//
 	// no weather affecting this stage
 	if ( type != SURFSPRITE_WEATHERFX )
 		return density;
@@ -637,7 +637,7 @@ static uint32_t UpdateHash( const char *text, uint32_t hash )
 	return (hash ^ (hash >> 10) ^ (hash >> 20));
 }
 
-static spriteStage_t* vk_build_surface_sprite_stage( const int index, msurface_t *surf, const shaderStage_t *stage, uint32_t sprite_index, 
+static spriteStage_t* vk_build_surface_sprite_stage( const int index, msurface_t *surf, const shaderStage_t *stage, uint32_t sprite_index,
 	uint32_t num_instances, uint32_t num_surf_instances )
 {
 	uint32_t i;
@@ -716,7 +716,7 @@ static spriteStage_t* vk_build_surface_sprite_stage( const int index, msurface_t
 	return sprite_stage;
 }
 
-void R_BuildSurfaceSpritesVBO( const world_t &worldData, int index ) 
+void R_BuildSurfaceSpritesVBO( const world_t &worldData, int index )
 {
 	uint32_t i, j;
 
@@ -758,7 +758,7 @@ void R_BuildSurfaceSpritesVBO( const world_t &worldData, int index )
 		surf->surface_sprites.num_stages = shader->surface_sprites.num_stages;
 		// ~sunny, is this freed later?
 		surf->surface_sprites.stage = (spriteStage_t *)ri.Hunk_Alloc( sizeof(spriteStage_t) * surf->surface_sprites.num_stages, h_low );
-		
+
 		uint32_t sprite_index = 0;
 
 		for ( j = 0; j < shader->numUnfoggedPasses; j++ )
@@ -784,22 +784,22 @@ void R_BuildSurfaceSpritesVBO( const world_t &worldData, int index )
 
 			uint32_t num_surf_instances = vk_surface_sprites_create_vertex_data( surf, density, stage, &sprite_instances[num_instances] );
 
-			if ( !num_surf_instances ) 
+			if ( !num_surf_instances )
 				continue;
 
-			if ( (num_instances + num_surf_instances) > estimate_num_instances ) 
+			if ( (num_instances + num_surf_instances) > estimate_num_instances )
 				ri.Error( ERR_DROP, "Too many sprite instances: %d > %d", num_instances + num_surf_instances, estimate_num_instances );
 
 			if ( num_surfs > estimate_num_surfs )
 				ri.Error(ERR_DROP, "sprites surf overflow");
 
-			sprites_surf[num_surfs++] = vk_build_surface_sprite_stage( 
+			sprites_surf[num_surfs++] = vk_build_surface_sprite_stage(
 				index,
-				surf, 
-				stage, 
-				sprite_index, 
-				num_instances, 
-				num_surf_instances 
+				surf,
+				stage,
+				sprite_index,
+				num_instances,
+				num_surf_instances
 			);
 
 			num_instances += num_surf_instances;
@@ -810,7 +810,7 @@ void R_BuildSurfaceSpritesVBO( const world_t &worldData, int index )
 #endif // USE_FOG_COLLAPSE
 	}
 
-	Com_Printf( S_COLOR_MAGENTA "world: %d - max estimated sprites: %d actual sprites: %d - num surfs %d \n", 
+	Com_Printf( S_COLOR_MAGENTA "world: %d - max estimated sprites: %d actual sprites: %d - num surfs %d \n",
 		index, estimate_num_instances, num_instances, num_surfs );
 
 	vk_flush_surface_sprites_instances( index, sprite_instances, &num_instances, sprites_surf, &num_surfs );
@@ -822,9 +822,9 @@ void R_BuildSurfaceSpritesVBO( const world_t &worldData, int index )
 void vk_clean_surface_sprites( void )
 {
 	vk_destroy_surface_sprites_ssbos();
-	
+
 	// instance quad mesh
-	tr.ss.vbo = nullptr;	
+	tr.ss.vbo = nullptr;
 	tr.ss.ibo = nullptr;
 
 	tr.ss.groups_count = 0;

@@ -16,7 +16,7 @@ layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UB
 	vec4 lightPos;
 	vec4 lightColor;
 	vec4 lightVector;
-	
+
 #if !defined(USE_VBO_MODEL)
 	// refraction parameters:
 	vktcMod_t u_tcMod;
@@ -132,12 +132,12 @@ void main() {
 	vec3 new_pos = (distance * refraction_vec) + ws_Position;
 	var_RefractPosR = vec4(inverseModel * new_pos, 1.0);
 	var_RefractPosR = mvp * var_RefractPosR;
-	
+
 	refraction_vec = normalize(refract(ws_ViewDir, ws_Normal, etaG));
 	new_pos = (distance * refraction_vec) + ws_Position;
 	var_RefractPosG = vec4(inverseModel * new_pos, 1.0);
 	var_RefractPosG = mvp * var_RefractPosG;
-	
+
 	refraction_vec = normalize(refract(ws_ViewDir, ws_Normal, etaB));
 	new_pos = (distance * refraction_vec) + ws_Position;
 	var_RefractPosB = vec4(inverseModel * new_pos, 1.0);

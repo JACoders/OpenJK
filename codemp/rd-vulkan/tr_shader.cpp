@@ -1404,7 +1404,7 @@ static qboolean ParseStage(shaderStage_t *stage, const char **text)
 			handle = ri.CIN_PlayCinematic(token, 0, 0, 256, 256, (CIN_loop | CIN_silent | CIN_shader));
 			if (handle != -1) {
 				if (!tr.scratchImage[handle]) {
-					tr.scratchImage[handle] = R_CreateImage(va("*scratch%i", handle), NULL, 256, 256, 
+					tr.scratchImage[handle] = R_CreateImage(va("*scratch%i", handle), NULL, 256, 256,
 						IMGFLAG_CLAMPTOEDGE | IMGFLAG_RGB | IMGFLAG_NOSCALE | IMGFLAG_NO_COMPRESSION);
 				}
 
@@ -2697,7 +2697,7 @@ static qboolean ParseShader( const char **text )
 	// functioned because rgbGen identity doesn't work with setcolor.
 	//
 	// We match against retail version of gfx/menus/radar/arrow_w by calculating
-	// the hash value of the shader text, and comparing it against a 
+	// the hash value of the shader text, and comparing it against a
 	// precalculated value.
 	if (shaderHash == RETAIL_ARROW_W_SHADER_HASH &&
 		Q_stricmp(shader.name, "gfx/menus/radar/arrow_w") == 0)
@@ -3136,7 +3136,7 @@ shader_t *R_FindShader( const char *name, const int *lightmapIndex, const byte *
 	const char	*shaderText;
 	image_t		*image;
 	shader_t	*sh;
-	
+
 	if (name[0] == '\0') {
 		return tr.defaultShader;
 	}
@@ -3149,9 +3149,9 @@ shader_t *R_FindShader( const char *name, const int *lightmapIndex, const byte *
 		vk_debug("WARNING: shader '%s' has invalid lightmap index of %d\n", name, lightmapIndex[0]);
 		lightmapIndex = lightmapsVertex;
 	}
-	
+
 	lightmapIndex = R_FindLightmap(lightmapIndex);
-	
+
 	COM_StripExtension(name, strippedName, sizeof(strippedName));
 
 	hash = generateHashValue(strippedName, FILE_HASH_SIZE);
@@ -3178,7 +3178,7 @@ shader_t *R_FindShader( const char *name, const int *lightmapIndex, const byte *
 	// attempt to define shader from an explicit parameter file
 	//
 	shaderText = FindShaderInShaderText(strippedName);
-	
+
 	if (shaderText) {
 		//vk_debug("shader [%s] pre load\n", strippedName);
 
@@ -3419,7 +3419,7 @@ static int CollapseMultitexture( unsigned int st0bits, shaderStage_t *st0, shade
 	// in case this makes sense: ..
 	// vanilla only collapses first 2 stages and skips non matching color gen ..
 	// so, if the first shader stage is not glow but the second stage is and has matching color gen, disable glow stage
-	if ( !r_DynamicGlowAllStages->integer 
+	if ( !r_DynamicGlowAllStages->integer
 		&& firstStage && !st0->mtEnv && !nonIdenticalColors && !st0->glow && st1->glow )
 	{
 		st1->glow = st1->bundle[0].glow = false;
@@ -4022,7 +4022,7 @@ shader_t *FinishShader( void )
 			for( i = 0; i <numStyles; i++ )
 			{
 				stages[lmStage+i+1] = stages[lmStage];
-				
+
 				shaderStage_t *pStage = &stages[lmStage+i+1];
 
 				if ( shader.lightmapIndex[ i + 1 ] == LIGHTMAP_BY_VERTEX ) {
@@ -4599,12 +4599,12 @@ shader_t *FinishShader( void )
 			if (stages[i].bundle[n].image[0] != NULL) {
 				lastStage[n] = &stages[i];
 			}
-			// collapsed multi-stage shaders during glow pass: 
+			// collapsed multi-stage shaders during glow pass:
 			// blackimage texture is used on a non-glow bundle and ComputeTexCoords(), ComputeColors() are skipped.
-			// TESS_ST0 or TESS_RGBA0 are removed on a glow bundle in the next stage 
+			// TESS_ST0 or TESS_RGBA0 are removed on a glow bundle in the next stage
 			// when tc and rgb are equal to the non-glow bundle in the previous stage, it will use stale tc and/or rgb data.
 			// Most noticable shader: textures/rooftop/building_ext3 in t2_rogue (green buildings)
-			// 
+			//
 			// note: leaving flags here also affects the main render pass, that is undesired behaivior
 			// moved to vk_shade_geometry: RB_StageIteratorGeneric()
 #if 0
@@ -4826,7 +4826,7 @@ shader_t *GeneratePermanentShader( void )
 					newShader->stages[i]->bundle[b].texMods = (texModInfo_t*)ri.Hunk_Alloc( size, h_low );
 					Com_Memcpy( newShader->stages[i]->bundle[b].texMods, stages[i].bundle[b].texMods, size );
 				}
-			} 
+			}
 			else {
 				newShader->stages[i]->bundle[b].texMods = 0;	//clear the globabl ptr jic
 			}
@@ -4956,13 +4956,13 @@ static void CreateInternalShaders( void )
 	stages[0].stateBits = GLS_DEFAULT;
 	shader.sort = SS_BLEND0;
 
-	if ( vk.refractionActive ) 
+	if ( vk.refractionActive )
 	{
 		shader.defaultShader = qfalse;
 		tr.distortionShader = FinishShader();
 		tr.distortionShader->useDistortion = qtrue;
-	} 
-	else 
+	}
+	else
 	{
 		// https://github.com/MBII/OpenJK/blob/8cf83b7a522bb7675074b576de929d6e149b429b/codemp/rd-vulkan/tr_shader.cpp#L4607
 		stages[0].bundle[0].rgbGen = CGEN_CONST;

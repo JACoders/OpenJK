@@ -458,14 +458,14 @@ static void AutospriteDeform( void ) {
 		}
 
 	  // compensate for scale in the axes if necessary
-  	if ( backEnd.currentEntity->e.nonNormalizedAxes ) {
+	if ( backEnd.currentEntity->e.nonNormalizedAxes ) {
       float axisLength;
 		  axisLength = VectorLength( backEnd.currentEntity->e.axis[0] );
-  		if ( !axisLength ) {
-	  		axisLength = 0;
-  		} else {
-	  		axisLength = 1.0f / axisLength;
-  		}
+		if ( !axisLength ) {
+			axisLength = 0;
+		} else {
+			axisLength = 1.0f / axisLength;
+		}
       VectorScale(left, axisLength, left);
       VectorScale(up, axisLength, up);
     }
@@ -835,7 +835,7 @@ float RB_CalcWaveColorSingle( const waveForm_t *wf )
 	} else {
 		glow = EvalWaveForm( wf ) * tr.identityLight;
 	}
-	
+
 	if ( glow < 0 ) {
 		glow = 0;
 	}
@@ -1006,7 +1006,7 @@ void RB_CalcFogTexCoords( float *st ) {
 		}
 
 		st[0] = Q_isnan (s) ? 0.0f : s;
-		st[1] = Q_isnan (s) ? 0.0f : t;
+		st[1] = Q_isnan (t) ? 0.0f : t;
 		st += 2;
 	}
 }

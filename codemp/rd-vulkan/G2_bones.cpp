@@ -49,7 +49,7 @@ int G2_Find_Bone(const model_t *mod, boneInfo_v &blist, const char *boneName)
 	mdxaSkel_t			*skel;
 	mdxaSkelOffsets_t	*offsets;
 	mdxaHeader_t *mdxa = mod->data.gla;
-   	offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
+	offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
 	skel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[0]);
 
 	// look through entire list
@@ -88,14 +88,14 @@ int G2_Add_Bone (const model_t *mod, boneInfo_v &blist, const char *boneName)
 	memset(&tempBone, 0, sizeof(tempBone));
 	//rww - RAGDOLL_END
 
-   	offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
+	offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
 
- 	// walk the entire list of bones in the gla file for this model and see if any match the name of the bone we want to find
- 	for (x=0; x< mdxa->numBones; x++)
- 	{
- 		skel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[x]);
- 		// if name is the same, we found it
- 		if (!Q_stricmp(skel->name, boneName))
+	// walk the entire list of bones in the gla file for this model and see if any match the name of the bone we want to find
+	for (x=0; x< mdxa->numBones; x++)
+	{
+		skel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[x]);
+		// if name is the same, we found it
+		if (!Q_stricmp(skel->name, boneName))
 		{
 			break;
 		}
@@ -134,7 +134,7 @@ int G2_Add_Bone (const model_t *mod, boneInfo_v &blist, const char *boneName)
 			// if we found an entry that had a -1 for the bonenumber, then we hit a bone slot that was empty
 			blist[i].boneNumber = x;
 			blist[i].flags = 0;
-	 		return i;
+			return i;
 		}
 	}
 
@@ -170,7 +170,7 @@ qboolean G2_Remove_Bone_Index ( boneInfo_v &blist, int index)
 			// set this bone to not used
 			blist[index].boneNumber = -1;
 
-		   	unsigned int newSize = blist.size();
+			unsigned int newSize = blist.size();
 			// now look through the list from the back and see if there is a block of -1's we can resize off the end of the list
 			for (int i=blist.size()-1; i>-1; i--)
 			{
@@ -987,7 +987,7 @@ qboolean G2_Pause_Bone_Anim(CGhoul2Info *ghlInfo, boneInfo_v &blist, const char 
 
 qboolean	G2_IsPaused(const char *fileName, boneInfo_v &blist, const char *boneName)
 {
-  	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
+	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
 	model_t		*mod_a = R_GetModelByHandle(mod_m->data.glm->header->animIndex);
 	int			index = G2_Find_Bone(mod_a, blist, boneName);
 
@@ -1025,7 +1025,7 @@ qboolean G2_Stop_Bone_Anim_Index(boneInfo_v &blist, const int index)
 // given a model, bonelist and bonename, lets stop an anim if it's playing.
 qboolean G2_Stop_Bone_Anim(const char *fileName, boneInfo_v &blist, const char *boneName)
 {
-  	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
+	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
 	model_t		*mod_a = R_GetModelByHandle(mod_m->data.glm->header->animIndex);
 	int			index = G2_Find_Bone(mod_a, blist, boneName);
 
@@ -1061,7 +1061,7 @@ qboolean G2_Stop_Bone_Angles_Index(boneInfo_v &blist, const int index)
 // given a model, bonelist and bonename, lets stop an anim if it's playing.
 qboolean G2_Stop_Bone_Angles(const char *fileName, boneInfo_v &blist, const char *boneName)
 {
-  	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
+	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
 	model_t		*mod_a = R_GetModelByHandle(mod_m->data.glm->header->animIndex);
 	int			index = G2_Find_Bone(mod_a, blist, boneName);
 
@@ -1287,7 +1287,7 @@ int G2_Find_Bone_Rag(CGhoul2Info *ghlInfo, boneInfo_v &blist, const char *boneNa
 	mdxaSkel_t			*skel;
 	mdxaSkelOffsets_t	*offsets;
 
-   	offsets = (mdxaSkelOffsets_t *)((byte *)ghlInfo->aHeader + sizeof(mdxaHeader_t));
+	offsets = (mdxaSkelOffsets_t *)((byte *)ghlInfo->aHeader + sizeof(mdxaHeader_t));
 	skel = (mdxaSkel_t *)((byte *)ghlInfo->aHeader + sizeof(mdxaHeader_t) + offsets->offsets[0]);
 
 	/*
@@ -1302,7 +1302,7 @@ int G2_Find_Bone_Rag(CGhoul2Info *ghlInfo, boneInfo_v &blist, const char *boneNa
 	aHeader = animModel->mdxa;
 	assert(aHeader);
 
-   	offsets = (mdxaSkelOffsets_t *)((byte *)aHeader + sizeof(mdxaHeader_t));
+	offsets = (mdxaSkelOffsets_t *)((byte *)aHeader + sizeof(mdxaHeader_t));
 	skel = (mdxaSkel_t *)((byte *)aHeader + sizeof(mdxaHeader_t) + offsets->offsets[0]);
 	*/
 
@@ -2595,7 +2595,7 @@ static inline char *G2_Get_Bone_Name(CGhoul2Info *ghlInfo, boneInfo_v &blist, in
 {
 	mdxaSkel_t			*skel;
 	mdxaSkelOffsets_t	*offsets;
-   	offsets = (mdxaSkelOffsets_t *)((byte *)ghlInfo->aHeader + sizeof(mdxaHeader_t));
+	offsets = (mdxaSkelOffsets_t *)((byte *)ghlInfo->aHeader + sizeof(mdxaHeader_t));
 	skel = (mdxaSkel_t *)((byte *)ghlInfo->aHeader + sizeof(mdxaHeader_t) + offsets->offsets[0]);
 
 	// look through entire list
@@ -4885,7 +4885,7 @@ void G2_RemoveRedundantBoneOverrides(boneInfo_v &blist, int *activeBones)
 
 int	G2_Get_Bone_Index(CGhoul2Info *ghoul2, const char *boneName)
 {
-  	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(ghoul2->mFileName));
+	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(ghoul2->mFileName));
 	model_t		*mod_a = R_GetModelByHandle(mod_m->data.glm->header->animIndex);
 
 	return (G2_Find_Bone(mod_a, ghoul2->mBlist, boneName));

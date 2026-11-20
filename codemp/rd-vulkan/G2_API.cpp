@@ -1034,7 +1034,7 @@ qboolean G2API_RemoveGhoul2Model(CGhoul2Info_v **ghlRemove, const int modelIndex
 		ghlInfo[modelIndex].mBltlist.clear();
 		ghlInfo[modelIndex].mSlist.clear();
 
-	   	 // set us to be the 'not active' state
+		 // set us to be the 'not active' state
 		ghlInfo[modelIndex].mModelindex = -1;
 		ghlInfo[modelIndex].mValid = false;
 		ghlInfo[modelIndex].mMeshFrameNum = 0;
@@ -1123,7 +1123,7 @@ qboolean G2API_RemoveGhoul2Models(CGhoul2Info_v **ghlRemove)
 		ghlInfo[modelIndex].mBltlist.clear();
 		ghlInfo[modelIndex].mSlist.clear();
 
-	   	 // set us to be the 'not active' state
+		 // set us to be the 'not active' state
 		ghlInfo[modelIndex].mModelindex = -1;
 	}
 
@@ -1184,10 +1184,10 @@ qboolean G2API_DoesBoneExist(CGhoul2Info_v& ghoul2, int modelIndex, const char *
 
 			offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
 
- 			for (i = 0; i < mdxa->numBones; i++)
- 			{
- 				skel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
- 				if (!Q_stricmp(skel->name, boneName))
+			for (i = 0; i < mdxa->numBones; i++)
+			{
+				skel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
+				if (!Q_stricmp(skel->name, boneName))
 				{ //got it
 					return qtrue;
 				}
@@ -1267,7 +1267,7 @@ qboolean G2API_SetBoneAnimIndex(CGhoul2Info *ghlInfo, const int index, const int
 	{
 		// ensure we flush the cache
 		ghlInfo->mSkelFrameNum = 0;
- 		return G2_Set_Bone_Anim_Index(ghlInfo->mBlist, index, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime, ghlInfo->aHeader->numFrames);
+		return G2_Set_Bone_Anim_Index(ghlInfo->mBlist, index, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime, ghlInfo->aHeader->numFrames);
 	}
 	return qfalse;
 }
@@ -1342,7 +1342,7 @@ qboolean G2API_SetBoneAnim(CGhoul2Info_v &ghoul2, const int modelIndex, const ch
 		{
 			// ensure we flush the cache
 			ghlInfo->mSkelFrameNum = 0;
- 			return G2_Set_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime);
+			return G2_Set_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, startFrame, endFrame, flags, animSpeed, currentTime, setFrame, blendTime);
 		}
 	}
 	return qfalse;
@@ -1361,7 +1361,7 @@ qboolean G2API_GetBoneAnim(CGhoul2Info_v& ghoul2, int modelIndex, const char *bo
 	if (G2_SetupModelPointers(ghlInfo))
 	{
 		int aCurrentTime=G2API_GetTime(currentTime);
- 		qboolean ret=G2_Get_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, aCurrentTime, currentFrame,
+		qboolean ret=G2_Get_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, aCurrentTime, currentFrame,
 			startFrame, endFrame, flags, animSpeed, modelList, ghlInfo->mModelindex);
 #ifdef _DEBUG
 		/*
@@ -1407,7 +1407,7 @@ qboolean G2API_GetAnimRange(CGhoul2Info *ghlInfo, const char *boneName,	int *sta
 	assert(startFrame!=endFrame); //this is bad
 	if (G2_SetupModelPointers(ghlInfo))
 	{
- 		qboolean ret=G2_Get_Bone_Anim_Range(ghlInfo, ghlInfo->mBlist, boneName, startFrame, endFrame);
+		qboolean ret=G2_Get_Bone_Anim_Range(ghlInfo, ghlInfo->mBlist, boneName, startFrame, endFrame);
 #ifdef _DEBUG
 		assert(*endFrame>0);
 		assert(*endFrame<100000);
@@ -1440,7 +1440,7 @@ qboolean G2API_PauseBoneAnim(CGhoul2Info *ghlInfo, const char *boneName, const i
 {
 	if (G2_SetupModelPointers(ghlInfo))
 	{
- 		return G2_Pause_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, currentTime);
+		return G2_Pause_Bone_Anim(ghlInfo, ghlInfo->mBlist, boneName, currentTime);
 	}
 	return qfalse;
 }
@@ -1449,7 +1449,7 @@ qboolean	G2API_IsPaused(CGhoul2Info *ghlInfo, const char *boneName)
 {
 	if (G2_SetupModelPointers(ghlInfo))
 	{
- 		return G2_IsPaused(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
+		return G2_IsPaused(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
 	}
 	return qfalse;
 }
@@ -1458,7 +1458,7 @@ qboolean G2API_StopBoneAnimIndex(CGhoul2Info *ghlInfo, const int index)
 {
 	if (G2_SetupModelPointers(ghlInfo))
 	{
- 		return G2_Stop_Bone_Anim_Index(ghlInfo->mBlist, index);
+		return G2_Stop_Bone_Anim_Index(ghlInfo->mBlist, index);
 	}
 	return qfalse;
 }
@@ -1467,7 +1467,7 @@ qboolean G2API_StopBoneAnim(CGhoul2Info *ghlInfo, const char *boneName)
 {
 	if (G2_SetupModelPointers(ghlInfo))
 	{
- 		return G2_Stop_Bone_Anim(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
+		return G2_Stop_Bone_Anim(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
 	}
 	return qfalse;
 }
@@ -1580,7 +1580,7 @@ qboolean G2API_StopBoneAnglesIndex(CGhoul2Info *ghlInfo, const int index)
 	{
 		// ensure we flush the cache
 		ghlInfo->mSkelFrameNum = 0;
- 		return G2_Stop_Bone_Angles_Index(ghlInfo->mBlist, index);
+		return G2_Stop_Bone_Angles_Index(ghlInfo->mBlist, index);
 	}
 	return qfalse;
 }
@@ -1591,7 +1591,7 @@ qboolean G2API_StopBoneAngles(CGhoul2Info *ghlInfo, const char *boneName)
 	{
 		// ensure we flush the cache
 		ghlInfo->mSkelFrameNum = 0;
- 		return G2_Stop_Bone_Angles(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
+		return G2_Stop_Bone_Angles(ghlInfo->mFileName, ghlInfo->mBlist, boneName);
 	}
 	return qfalse;
 }
@@ -1635,7 +1635,7 @@ qboolean G2API_RemoveBone(CGhoul2Info_v& ghoul2, int modelIndex, const char *bon
 	{
 		// ensure we flush the cache
 		ghlInfo->mSkelFrameNum = 0;
- 		return G2_Remove_Bone(ghlInfo, ghlInfo->mBlist, boneName);
+		return G2_Remove_Bone(ghlInfo, ghlInfo->mBlist, boneName);
 	}
 	return qfalse;
 }
@@ -2421,7 +2421,7 @@ void G2API_GiveMeVectorFromMatrix(mdxaBone_t *boltMatrix, Eorientations flags, v
 		vec[0] = boltMatrix->matrix[0][1];
 		vec[1] = boltMatrix->matrix[1][1];
 		vec[2] = boltMatrix->matrix[2][1];
- 		break;
+		break;
 	case POSITIVE_X:
 		vec[0] = boltMatrix->matrix[0][0];
 		vec[1] = boltMatrix->matrix[1][0];
@@ -2736,7 +2736,7 @@ qboolean G2API_SkinlessModel(CGhoul2Info_v& ghoul2, int modelIndex)
                     return qfalse;
 				}
 
-  				surf = (mdxmSurfHierarchy_t *)( (byte *)surf + (intptr_t)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surf->numChildren ] ));
+				surf = (mdxmSurfHierarchy_t *)( (byte *)surf + (intptr_t)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surf->numChildren ] ));
 			}
 		}
 	}
@@ -2922,7 +2922,7 @@ qboolean G2_SetupModelPointers(CGhoul2Info *ghlInfo) // returns true if the mode
 	// below re-registers the model by name and re-fetches its handles, which cannot change
 	// within a frame - and CG_Player asks for it 8 to 25 times per character.
 	const int ptrFrameBits = (tr.frameCount << VK_G2_POINTER_FRAME_SHIFT) | (tr.g2PtrInvalidation & VK_G2_POINTER_INVALIDATE_MASK);
-	
+
 	// A slot freed by G2API_RemoveGhoul2Model keeps its stale mValid/stamp; never trust it.
 	if ( ghlInfo->mValid && ghlInfo->mModelindex != -1 && ghlInfo->mMeshFrameNum == ptrFrameBits)
 	{

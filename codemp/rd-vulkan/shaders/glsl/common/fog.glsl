@@ -6,16 +6,16 @@
 		void ApplyACFF(inout vec4 base, in vec4 fogColor, in float fogAlpha)
 		{
 			if ( acff == 1 )		// ACFF_RGB
-				base.rgb *= ( 1.0 - fogAlpha );        
+				base.rgb *= ( 1.0 - fogAlpha );
 
 			else if ( acff == 2 )		// ACFF_RGBA
-				base *= ( 1.0 - fogAlpha );            
+				base *= ( 1.0 - fogAlpha );
 
 			else if ( acff == 3 )		// ACFF_ALPHA
-				base.a *= ( 1.0 - fogAlpha );         
+				base.a *= ( 1.0 - fogAlpha );
 
 			else			// default: ACFF_NONE
-				base = mix( base, fogColor, fogAlpha ); 
+				base = mix( base, fogColor, fogAlpha );
 		}
 	#endif
 

@@ -240,17 +240,17 @@ MIP maps
 
 In computer graphics, mipmaps (also MIP maps) or pyramids are pre-calculated,
 optimized sequences of images, each of which is a progressively lower resolution
-representation of the same image. The height and width of each image, or level, 
-in the mipmap is a power of two smaller than the previous level. 
+representation of the same image. The height and width of each image, or level,
+in the mipmap is a power of two smaller than the previous level.
 Mipmaps do not have to be square. They are intended to increase rendering speed
 and reduce aliasing artifacts.
-A high-resolution mipmap image is used for high-density samples, such as for 
+A high-resolution mipmap image is used for high-density samples, such as for
 objects close to the camera. Lower-resolution images are used as the object
 appears farther away.
 This is a more efficient way of downfiltering (minifying) a texture than
-sampling all texels in the original texture that would contribute to a 
+sampling all texels in the original texture that would contribute to a
 screen pixel; it is faster to take a constant number of samples from the
-appropriately downfiltered textures. Mipmaps are widely used in 3D computer games. 
+appropriately downfiltered textures. Mipmaps are widely used in 3D computer games.
 
 The letters "MIP" in the name are an acronym of the Latin phrase multum in parvo, 
 meaning "much in little".Since mipmaps, by definition, are pre-allocated, 

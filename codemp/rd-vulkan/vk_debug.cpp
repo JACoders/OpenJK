@@ -139,7 +139,7 @@ void vk_create_debug_callback(void)
 
 		VkResult result = qvkCreateDebugUtilsMessengerEXT(vk.instance, &desc, nullptr, &vk.debug_utils_messenger);
 	}
-#endif	
+#endif
 
 	return;
 }
@@ -203,7 +203,7 @@ void DrawTris( const shaderCommands_t *pInput){
 	else
 #endif
 	{
-#ifdef USE_PMLIGHT 
+#ifdef USE_PMLIGHT
 		if (tess.dlightPass)
 			pipeline = backEnd.viewParms.portalView == PV_MIRROR ? vk.std_pipeline.tris_mirror_debug_red_pipeline : vk.std_pipeline.tris_debug_red_pipeline;
 		else

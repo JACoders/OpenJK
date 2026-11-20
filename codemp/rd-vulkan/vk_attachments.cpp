@@ -250,7 +250,7 @@ static void create_depth_attachment( uint32_t width, uint32_t height, VkSampleCo
     VkImageAspectFlags image_aspect_flags;
 
     vk_debug("Create depth image: %d x %d. \n", width, height);
-  
+
     desc.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     desc.pNext = NULL;
     desc.flags = 0;
@@ -289,7 +289,7 @@ void vk_create_attachments( void )
 
     vk_clear_attachment_pool();
 
-    if ( vk.fboActive ) 
+    if ( vk.fboActive )
     {
         VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
@@ -351,7 +351,7 @@ void vk_create_attachments( void )
         // screenmap depth
         create_depth_attachment( vk.screenMapWidth, vk.screenMapHeight, (VkSampleCountFlagBits)vk.screenMapSamples,
             &vk.screenMap.depth_image, &vk.screenMap.depth_image_view, qtrue );
-        
+
         // refraction
         if ( vk.refractionActive )
 		{
@@ -361,7 +361,7 @@ void vk_create_attachments( void )
             usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
             create_color_attachment( width, height, VK_SAMPLE_COUNT_1_BIT, vk.capture_format,
-                usage, &vk.refraction_extract_image, &vk.refraction_extract_image_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, qfalse );     
+                usage, &vk.refraction_extract_image, &vk.refraction_extract_image_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, qfalse );
         }
 
         // MSAA
@@ -388,7 +388,7 @@ void vk_create_attachments( void )
 
     // depth
     create_depth_attachment( glConfig.vidWidth, glConfig.vidHeight, (VkSampleCountFlagBits)vkSamples,
-        &vk.depth_image, &vk.depth_image_view, 
+        &vk.depth_image, &vk.depth_image_view,
         ( vk.fboActive && ( vk.bloomActive || vk.dglowActive ) ) ? qfalse : qtrue );
 
     vk_alloc_attachment_memory();
@@ -463,10 +463,10 @@ void vk_clear_color_attachments( const vec4_t color )
 {
     VkClearAttachment attachment;
     VkClearRect clear_rect;
-    
+
     if ( !vk.active )
         return;
-  
+
     attachment.colorAttachment = 0;
     attachment.clearValue.color.float32[0] = color[0];
     attachment.clearValue.color.float32[1] = color[1];

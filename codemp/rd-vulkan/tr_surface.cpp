@@ -537,7 +537,7 @@ static void RB_SurfaceBeam(void)
 		VectorCopy(points[i][1], tess.xyz[i * 2 + 1]);
 	}
 	tess.numVertexes = (NUM_BEAM_SEGS + 1) * 2;
-	
+
 	vk_bind_pipeline(vk.std_pipeline.surface_beam_pipeline);
 	vk_bind_geometry(TESS_XYZ | TESS_RGBA0);
 	vk_draw_geometry(DEPTH_RANGE_NORMAL, qfalse);
@@ -935,7 +935,7 @@ static void RB_SurfaceCylinder( void )
 		else
 			nextSegment = 0;
 
- 		VectorCopy( upper_points[i].xyz, verts[0].xyz );
+		VectorCopy( upper_points[i].xyz, verts[0].xyz );
 		verts[0].st[1] = 1.0f;
 		verts[0].st[0] = detail * i;
 		verts[0].modulate[0] = (byte)(e->shaderRGBA[0]);
@@ -1342,8 +1342,8 @@ static void LerpMeshVertexes_ ( md3Surface_t *surf, float backlerp )
 
 //			VectorNormalize (outNormal);
 		}
-    	VectorArrayNormalize((vec4_t *)tess.normal[tess.numVertexes], numVerts);
-   	}
+	VectorArrayNormalize((vec4_t *)tess.normal[tess.numVertexes], numVerts);
+	}
 }
 #endif
 
@@ -1647,7 +1647,7 @@ void RB_SurfaceFace( srfSurfaceFace_t *surf ) {
 		VectorCopy( v, tess.xyz[ndx]);
 		tess.texCoords[0][ndx][0] = v[3];
 		tess.texCoords[0][ndx][1] = v[4];
-		
+
 		for(k=0;k<MAXLIGHTMAPS;k++)
 		{
 			if (tess.shader->lightmapIndex[k] >= 0)

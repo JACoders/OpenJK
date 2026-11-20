@@ -26,7 +26,7 @@ layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UB
 	vec4 lightPos;
 	vec4 lightColor;
 	vec4 lightVector;
-	
+
 	// fog parameters:
 	vec4 fogDistanceVector;
 	vec4 fogDepthVector;
@@ -107,7 +107,7 @@ void main() {
 
 	#if 0
 		// prototyping with non-indexed indirect with vertexCount 6
-		// work fine, but having a VBO and IBO is more flexible and 
+		// work fine, but having a VBO and IBO is more flexible and
 		// using GPU fixed-function index fetching might be more performant
 		//const int idxs[6] = int[6](0, 1, 2, 2, 3, 0);
 		//int idx = idxs[gl_VertexIndex];
@@ -152,12 +152,12 @@ void main() {
 	frag_color0.rgb = in_color.rgb;
 	frag_tex_coord0 = texcoords[idx];
 
-#ifdef USE_FOG	
-	if ( hw_fog == 1 ) 
+#ifdef USE_FOG
+	if ( hw_fog == 1 )
 	{
 		fog_tex_coord = worldPos.xyz;
 	}
-	else 
+	else
 	{
 		float s = dot(worldPos.xyz, fogDistanceVector.xyz) + fogDistanceVector.w;
 		float t = dot(worldPos.xyz, fogDepthVector.xyz) + fogDepthVector.w;

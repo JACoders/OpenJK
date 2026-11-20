@@ -190,7 +190,7 @@ static void vk_create_main_renderpass( void )
         def->dependencyCount = 1;
         def->dependencies[0] = vk.render_pass.subpass_deps.present_final;
     }
-    else 
+    else
     {
         def->dependencies[0] = vk.render_pass.subpass_deps.shader_to_color;
         def->dependencies[1] = vk.render_pass.subpass_deps.color_to_shader;
@@ -292,15 +292,15 @@ static void vk_create_dglow_renderpasses( void )
         def->attachments[0].stencilStoreOp   = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         def->attachments[0].initialLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         def->attachments[0].finalLayout      = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        
+
         // desc
         def->dependencyCount = 2;
         def->dependencies[0] = vk.render_pass.subpass_deps.shader_to_color;
         def->dependencies[1] = vk.render_pass.subpass_deps.color_to_shader;
         def->attachmentCount = 1;
         def->subpass_count   = 1;
-        
-        vk_create_render_pass( rp );    
+
+        vk_create_render_pass( rp );
     }
 
     //
@@ -414,8 +414,8 @@ static void vk_create_bloom_renderpasses( void )
         def->dependencies[1] = vk.render_pass.subpass_deps.color_to_shader;
         def->attachmentCount = 1;
         def->subpass_count = 1;
-        
-        vk_create_render_pass( rp );      
+
+        vk_create_render_pass( rp );
     }
 
     //
@@ -573,17 +573,17 @@ static void vk_create_screenmap_renderpass( void )
     def->attachments[1].initialLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     def->attachments[1].finalLayout      = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
-    if ((VkSampleCountFlagBits)vk.screenMapSamples > VK_SAMPLE_COUNT_1_BIT) 
+    if ((VkSampleCountFlagBits)vk.screenMapSamples > VK_SAMPLE_COUNT_1_BIT)
     {
         def->attachments[2].flags                = 0;
         def->attachments[2].format               = vk.color_format;
         def->attachments[2].samples              = (VkSampleCountFlagBits)vk.screenMapSamples;
         def->attachments[2].loadOp               = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-#ifdef USE_BUFFER_CLEAR                             
+#ifdef USE_BUFFER_CLEAR
         def->attachments[2].loadOp               = VK_ATTACHMENT_LOAD_OP_CLEAR;
-#else                                               
+#else
         def->attachments[2].loadOp               = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-#endif                                              
+#endif
         def->attachments[2].storeOp              = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         def->attachments[2].stencilLoadOp        = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         def->attachments[2].stencilStoreOp       = VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -595,7 +595,7 @@ static void vk_create_screenmap_renderpass( void )
         def->attachment_ref.color.layout         = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         def->attachment_ref.resolve.attachment   = 0; // screenmap resolve image attachment
         def->attachment_ref.resolve.layout       = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        
+
         // subpass
         def->subpass.pResolveAttachments = &def->attachment_ref.resolve;
     }
@@ -619,7 +619,7 @@ void vk_create_render_passes()
         return;
 
     vk_create_gamma_renderpass();
-    vk_create_screenmap_renderpass();    
+    vk_create_screenmap_renderpass();
     vk_create_refraction_extract_renderpass();
 
     if ( vk.bloomActive )
@@ -666,7 +666,7 @@ void vk_destroy_render_passes( void )
 //
 // rendering
 //
-void vk_begin_render_pass( VkRenderPass renderPass, VkFramebuffer frameBuffer, 
+void vk_begin_render_pass( VkRenderPass renderPass, VkFramebuffer frameBuffer,
     qboolean clearValues, uint32_t width, uint32_t height )
 {
     VkRenderPassBeginInfo render_pass_begin_info;
@@ -711,7 +711,7 @@ void vk_begin_render_pass( VkRenderPass renderPass, VkFramebuffer frameBuffer,
         render_pass_begin_info.clearValueCount = vk.msaaActive ? 3 : 2;
         render_pass_begin_info.pClearValues = clear_values;
 
-        vk_world.dirty_depth_attachment = 0;  
+        vk_world.dirty_depth_attachment = 0;
     }
     else {
         render_pass_begin_info.clearValueCount = 0;
@@ -744,7 +744,7 @@ void vk_refraction_extract( void ) {
 		srcImageLayout,
 		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
 		0, 0 );
-	
+
 	vk_record_image_layout_transition( vk.cmd->command_buffer, dstImage, VK_IMAGE_ASPECT_COLOR_BIT,
 		VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
 		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -788,9 +788,9 @@ void vk_refraction_extract( void ) {
 		region.extent.height = glConfig.vidHeight;
 		region.extent.depth = 1;
 
-		qvkCmdCopyImage(vk.cmd->command_buffer, srcImage, 
-			VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, 
-			dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, 
+		qvkCmdCopyImage(vk.cmd->command_buffer, srcImage,
+			VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+			dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
 			&region);
 	}
 
@@ -799,7 +799,7 @@ void vk_refraction_extract( void ) {
 		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 		VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
 		0, 0 );
-	
+
 	vk_record_image_layout_transition( vk.cmd->command_buffer, srcImage, VK_IMAGE_ASPECT_COLOR_BIT,
 		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
 		srcImageLayout,

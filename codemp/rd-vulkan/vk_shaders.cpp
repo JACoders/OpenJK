@@ -76,11 +76,11 @@ static void vk_test_generated_shaders( void )
                 assert (vk.shaders.frag.gen[i][j][0][l] != VK_NULL_HANDLE);
                 for ( m = 0; m < 2; m++ )   // fog
                     assert(vk.shaders.vert.gen[i][j][0][l][m] != VK_NULL_HANDLE);
-                
+
                 // only tx1 && tx2 require cl
-                if ( j == 0 ) 
-                    continue;    
-               
+                if ( j == 0 )
+                    continue;
+
                 assert (vk.shaders.frag.gen[i][j][1][l] != VK_NULL_HANDLE);
                 for ( m = 0; m < 2; m++ )   // fog
                     assert(vk.shaders.vert.gen[i][j][1][l][m] != VK_NULL_HANDLE);

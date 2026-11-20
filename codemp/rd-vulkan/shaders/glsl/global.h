@@ -79,7 +79,7 @@
 #endif
 
 // entity
-STRUCT (  
+STRUCT (
     VEC4	( ambientLight )
     VEC4	( directedLight )
     VEC4	( localLightOrigin )
@@ -105,7 +105,7 @@ STRUCT(
 // fog
 #define FOG_ENTRY_T(n) vkUniformFogEntry_t n;
 
-STRUCT (  
+STRUCT (
     VEC4	( plane )
     VEC4	( color )
     FLOAT	( depthToOpaque )
@@ -113,7 +113,7 @@ STRUCT (
     PAD2	( pad0 )
 , vkUniformFogEntry_t )
 
-STRUCT (  
+STRUCT (
 	INT		        ( num_fogs )
     PAD3	        ( pad0 )
     FOG_ENTRY_T     ( fogs[16] )
@@ -122,7 +122,7 @@ STRUCT (
 #undef FOG_ENTRY_T
 
 // surface sprites
-STRUCT (  
+STRUCT (
     VEC2	( fxGrow )
     FLOAT	( fxDuration )
     FLOAT	( fadeStartDistance )
@@ -136,26 +136,26 @@ STRUCT (
 , SurfaceSpriteBlock )
 
 // global
-STRUCT (  
+STRUCT (
     VEC4	( matrix )
     VEC4	( offTurb )
 , vktcMod_t )
 
-STRUCT (  
+STRUCT (
     VEC3	( vector0 )
     PAD1    ( pad0 )
     VEC3	( vector1 )
     INT	    ( type )
 , vktcGen_t )
 
-#if defined( USE_VBO_MODEL ) 
+#if defined( USE_VBO_MODEL )
     #define TCMOD_T(n)          vktcMod_t n;
     #define TCGEN_T(n)          vktcGen_t n;
     #define BUMDLE_T(n)         vkBundle_t n;
     #define DISINTEGRATION_T(n) vkDisintegration_t n;
     #define DEFORM_T(n)         vkDeform_t n;
 
-    STRUCT (  
+    STRUCT (
         VEC4	( baseColor )
         VEC4	( vertColor )
         TCMOD_T	( tcMod )
@@ -166,12 +166,12 @@ STRUCT (
         PAD1    ( pad0 )
     , vkBundle_t )
 
-    STRUCT (  
+    STRUCT (
         VEC3	( origin )
         FLOAT	( threshold )
     , vkDisintegration_t )
 
-    STRUCT (  
+    STRUCT (
 	    FLOAT	( base )
 	    FLOAT	( amplitude )
 	    FLOAT	( phase )
@@ -185,7 +185,7 @@ STRUCT (
         PAD2    ( pad0 )
     , vkDeform_t )
 
-    STRUCT (  
+    STRUCT (
         BUMDLE_T            ( bundle[3] )
         DISINTEGRATION_T    ( disintegration )
         DEFORM_T            ( deform )

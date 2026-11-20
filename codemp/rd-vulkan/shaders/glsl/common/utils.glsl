@@ -34,10 +34,10 @@ float CorrectAlpha(float threshold, float alpha, vec2 tc)
 		st2.y = st.x * texMatrix.y + (st.y * texMatrix.w + offTurb.y);
 
 		vec2 offsetPos = vec2(position.x + position.z, position.y);
-	
+
 		vec2 texOffset = sin(offsetPos * (2.0 * M_PI / 1024.0) + vec2(phase));
-	
-		return st2 + texOffset * amplitude;	
+
+		return st2 + texOffset * amplitude;
 	}
 #endif
 

@@ -149,10 +149,10 @@ void RB_AddFlare( void *surface, int fogNum, vec3_t point, vec3_t color, vec3_t 
 		//	d = -d;
 		//}
 	}
-	
+
 	// if the point is off the screen, don't bother adding it
 	// calculate screen coordinates and depth
-	R_TransformModelToClip(point, backEnd.ori.modelViewMatrix, 
+	R_TransformModelToClip(point, backEnd.ori.modelViewMatrix,
 		backEnd.viewParms.projectionMatrix, eye, clip);
 
 	// check to see if the point is completely off screen
@@ -164,7 +164,7 @@ void RB_AddFlare( void *surface, int fogNum, vec3_t point, vec3_t color, vec3_t 
 
 	R_TransformClipToWindow(clip, &backEnd.viewParms, normalized, window);
 
-	if (window[0] < 0 || window[0] >= backEnd.viewParms.viewportWidth 
+	if (window[0] < 0 || window[0] >= backEnd.viewParms.viewportWidth
 		|| window[1] < 0 || window[1] >= backEnd.viewParms.viewportHeight) {
 		return;	// shouldn't happen, since we check the clip[] above, except for FP rounding
 	}
@@ -241,7 +241,7 @@ void RB_AddDlightFlares( void ) {
 
 		if (fog)
 		{
-			// find which fog volume the light is in 
+			// find which fog volume the light is in
 			for (j = 1; j < tr.world->numfogs; j++) {
 				fog = &tr.world->fogs[j];
 				for (k = 0; k < 3; k++) {
@@ -274,7 +274,7 @@ FLARE BACK END
 
 static float *vk_ortho(	float x1, float x2,
 						float y2, float y1,
-						float z1, float z2) 
+						float z1, float z2)
 {
 	static float m[16] = { 0 };
 
@@ -426,7 +426,7 @@ void RB_RenderFlare( flare_t *f ) {
 	color[1] = d * 255.0f;
 	color[2] = d * 255.0f;
 	color[3] = 255.0f;	//only gets used if the shader has cgen exact_vertex!
-	
+
 	float radius = tess.shader->portalRange ? tess.shader->portalRange : 30;
 	if ( dist < 512.0f )
 		radius = radius * dist / 512.0f;

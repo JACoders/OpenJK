@@ -355,13 +355,13 @@ static void GfxInfo ( void )
 
     ri.Printf( PRINT_ALL, "\n\nVK_MAX_TEXTURE_SIZE: %d\n", glConfig.maxTextureSize );
     ri.Printf( PRINT_ALL, "VK_MAX_TEXTURE_UNITS: %d\n", glConfig.maxActiveTextures );
-    ri.Printf( PRINT_ALL, "\nPIXELFORMAT: color(%d-bits) Z(%d-bit) stencil(%d-bits)\n", 
+    ri.Printf( PRINT_ALL, "\nPIXELFORMAT: color(%d-bits) Z(%d-bit) stencil(%d-bits)\n",
         glConfig.colorBits, glConfig.depthBits, glConfig.stencilBits );
 
     ri.Printf( PRINT_ALL, " presentation: %s\n", vk_format_string( vk.present_format.format ) );
     if ( vk.color_format != vk.present_format.format )
         ri.Printf( PRINT_ALL, " color: %s\n", vk_format_string( vk.color_format ));
-  
+
     if ( vk.capture_format != vk.present_format.format || vk.capture_format != vk.color_format )
         ri.Printf( PRINT_ALL, " capture: %s\n", vk_format_string( vk.capture_format ) );
 
@@ -463,7 +463,7 @@ void vk_info_f( void ) {
     ri.Printf(PRINT_ALL, "image chunks: %i\n", vk_world.num_image_chunks);
 
     for ( uint32_t i = 0; i < vk_world.num_image_chunks; i++ )
-        ri.Printf( PRINT_ALL, "image chunk[%i] items: %i size: %ikbytes used: %ikbytes\n", 
+        ri.Printf( PRINT_ALL, "image chunk[%i] items: %i size: %ikbytes used: %ikbytes\n",
             i, vk_world.image_chunks[i].items, (int)(vk_world.image_chunks[i].size / 1024), (int)(vk_world.image_chunks[i].used / 1024));
 
 #ifdef USE_VBO

@@ -10,7 +10,7 @@
 		vec4 lightPos;
 		vec4 lightColor;
 		vec4 lightVector;
-	//#ifdef USE_FOG	
+	//#ifdef USE_FOG
 		// fog parameters:
 		vec4 fogDistanceVector;
 		vec4 fogDepthVector;
@@ -39,7 +39,7 @@
 
 	layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_GLOBAL_BINDING) uniform Global {
 		vkUniformGlobal_t u_global;
-	};	
+	};
 
 	layout(location = 7) in vec4 var_Normal;
 	layout(location = 8) in vec4 var_LightDir;
@@ -299,7 +299,7 @@ void main() {
 #endif
 		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
 	}
-	else 
+	else
 	{
 		// default case, modulate
 		vec4 color1 = texture(texture1, frag_tex_coord1);
@@ -501,7 +501,7 @@ void main() {
 		int u_fogIndex = int(fogDistanceVector[1]);
 		vec4 fog_color = CalcFog( u_camera.viewOrigin.rgb, fog_tex_coord, u_fogs.fogs[u_fogIndex] );
 		ApplyACFF( base, fog_color, fog_color.a );
-	} 
+	}
 	else {
 		vec4 fog = texture( fog_texture, fog_tex_coord.xy );
 		vec4 fog_color = fog * fogColor;

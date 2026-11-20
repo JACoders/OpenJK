@@ -199,7 +199,7 @@ cvar_t	*r_bloom;
 cvar_t	*r_bloom_threshold;
 cvar_t	*r_bloom_intensity;
 cvar_t	*r_bloom_threshold_mode;
-cvar_t	*r_bloom_modulate; 
+cvar_t	*r_bloom_modulate;
 cvar_t	*r_renderWidth;
 cvar_t	*r_renderHeight;
 cvar_t	*r_renderScale;
@@ -615,7 +615,7 @@ void R_ScreenShot_f ( void ) {
 		if ( ri.FS_FileExists( checkname ) ) {
 			vk_debug("ScreenShot: Couldn't create a file\n" );
 			return;
- 		}
+		}
 	}
 
 	// we will make the screenshot right at the end of RE_EndFrame()
@@ -1108,7 +1108,7 @@ void R_Init( void ) {
 #endif
 
 	R_Set2DRatio();
-	R_InitImages();	
+	R_InitImages();
 
 #ifdef _G2_GORE
 	R_CreateGoreVBO();
@@ -1199,7 +1199,7 @@ void RE_GetLightStyle( int style, color4ub_t color )
 		return;
 	}
 
-	byteAlias_t *baDest = (byteAlias_t *)&color, 
+	byteAlias_t *baDest = (byteAlias_t *)&color,
 				*baSource = (byteAlias_t *)&styleColors[style];
 	baDest->i = baSource->i;
 }

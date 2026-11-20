@@ -238,7 +238,7 @@ public:
 	rootSList(initrootSList),
 	currentModel(initcurrentModel),
 	lod(initlod),
- 	collRecMap(initcollRecMap),
+	collRecMap(initcollRecMap),
 	entNum(initentNum),
 	modelIndex(initmodelIndex),
 	skin(initskin),
@@ -269,7 +269,7 @@ public:
 void G2_List_Model_Surfaces(const char *fileName)
 {
 	int			i, x;
-  	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
+	model_t		*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
 	mdxmSurfHierarchy_t	*surf;
 	mdxmHeader_t *mdxm = mod_m->data.glm->header;
 
@@ -288,8 +288,8 @@ void G2_List_Model_Surfaces(const char *fileName)
 			}
 		}
 		// find the next surface
-  		surf = (mdxmSurfHierarchy_t *)( (byte *)surf + (size_t)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surf->numChildren ] ));
-  		surface =(mdxmSurface_t *)( (byte *)surface + surface->ofsEnd );
+		surf = (mdxmSurfHierarchy_t *)( (byte *)surf + (size_t)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surf->numChildren ] ));
+		surface =(mdxmSurface_t *)( (byte *)surface + surface->ofsEnd );
 	}
 
 }
@@ -300,7 +300,7 @@ void G2_List_Model_Bones(const char *fileName, int frame)
 	int				x, i;
 	mdxaSkel_t		*skel;
 	mdxaSkelOffsets_t	*offsets;
-  	model_t			*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
+	model_t			*mod_m = R_GetModelByHandle(RE_RegisterModel(fileName));
 	model_t			*mod_a = R_GetModelByHandle(mod_m->data.glm->header->animIndex);
 // 	mdxaFrame_t		*aframe=0;
 //	int				frameSize;
@@ -372,11 +372,11 @@ int G2_DecideTraceLod(CGhoul2Info &ghoul2, int useLod)
 {
 	int returnLod = useLod;
 
-   	// if we are overriding the LOD at top level, then we can afford to only check this level of model
-   	if (ghoul2.mLodBias > returnLod)
-   	{
-   		returnLod =  ghoul2.mLodBias;
-   	}
+	// if we are overriding the LOD at top level, then we can afford to only check this level of model
+	if (ghoul2.mLodBias > returnLod)
+	{
+		returnLod =  ghoul2.mLodBias;
+	}
 //	assert(G2_MODEL_OK(&ghoul2));
 
 	mdxmHeader_t *mdxm = ghoul2.currentModel->data.glm->header;
@@ -386,9 +386,9 @@ int G2_DecideTraceLod(CGhoul2Info &ghoul2, int useLod)
 
 	// now ensure that we haven't selected a lod that doesn't exist for this model
 	if ( returnLod >= mdxm->numLODs )
- 	{
- 		returnLod = mdxm->numLODs - 1;
- 	}
+	{
+		returnLod = mdxm->numLODs - 1;
+	}
 
 	return returnLod;
 }
@@ -463,7 +463,7 @@ void R_TransformEachSurface( const mdxmSurface_t *surface, vec3_t scale, IHeapAl
 	else
 	{
 		int pos = 0;
-	  	for ( j = 0; j < numVerts; j++ )
+		for ( j = 0; j < numVerts; j++ )
 		{
 			vec3_t			tempVert, tempNormal;
 //			const mdxmWeight_t	*w;
@@ -521,7 +521,7 @@ void G2_TransformSurfaces(int surfaceNum, surfaceInfo_v &rootSList,
 	// really, we should use the default flags for this surface unless it's been overriden
 	int offFlags = surfInfo->flags;
 
-  	if (surfOverride)
+	if (surfOverride)
 	{
 		offFlags = surfOverride->offFlags;
 	}
@@ -1052,7 +1052,7 @@ void G2_GorePolys( const mdxmSurface_t *surface, CTraceSurface &TS, const mdxmSu
 
 			R_UpdateGoreVBO(goreSurface);
 
-			return; // skip vanilla (non-vbo) below 
+			return; // skip vanilla (non-vbo) below
 		}
 
 		assert(sizeof(float)==sizeof(int));
@@ -1222,7 +1222,7 @@ static bool G2_TracePolys(const mdxmSurface_t *surface, const mdxmSurfHierarchy_
 					// do we even care to decide what the hit or location area's are? If we don't have them in the shader there is little point
 					if ((shader->hitLocation) || (shader->hitMaterial))
 					{
- 						// ok, we have a floating point position. - determine location in data we need to look at
+						// ok, we have a floating point position. - determine location in data we need to look at
 						if (shader->hitLocation)
 						{
 							newCol.mLocation = *(hitMatReg[shader->hitLocation].loc +

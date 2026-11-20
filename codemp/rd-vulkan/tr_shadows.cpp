@@ -153,7 +153,7 @@ void RB_ShadowTessEnd(void) {
 	//This presets no chance of screwups and still looks better than a stupid
 	//shader blob.
 	VectorSet(lightDir, entLight[0] * 0.3f, entLight[1] * 0.3f, 1.0f);
-	
+
 	// project vertexes away from light direction
 	for (i = 0; i < tess.numVertexes; i++) {
 		//add or.origin to vert xyz to end up with world oriented coord, then figure
@@ -181,7 +181,7 @@ void RB_ShadowTessEnd(void) {
 	for (i = 0; i < tess.numVertexes; i++) {
 		VectorMA(tess.xyz[i], -512, lightDir, tess.xyz[i + tess.numVertexes]);
 	}
-#endif 
+#endif
 
 	// decide which triangles face the light
 	Com_Memset(numEdgeDefs, 0, tess.numVertexes * sizeof(numEdgeDefs[0]));
@@ -219,7 +219,7 @@ void RB_ShadowTessEnd(void) {
 		R_AddEdgeDef( i2, i3, facing[i] );
 		R_AddEdgeDef( i3, i1, facing[i] );
 	}
-	
+
 	R_CalcShadowEdges();
 
 	// draw the silhouette edges
@@ -271,7 +271,7 @@ void RB_ShadowFinish(void)
 
 	if (r_shadows->integer != 2)
 		return;
-	
+
 	if (glConfig.stencilBits < 4)
 		return;
 

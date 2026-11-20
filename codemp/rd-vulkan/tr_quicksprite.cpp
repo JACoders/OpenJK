@@ -77,7 +77,7 @@ void CQuickSpriteSystem::Flush( void )
 	R_BindAnimatedImage(mTexBundle);
 
 	tess.svars.texcoordPtr[0] = mTextureCoords;
-	
+
 	vk_bind_pipeline(vk_pipeline);
 	vk_bind_index();
 	vk_bind_geometry(TESS_XYZ | TESS_RGBA0 | TESS_ST0);

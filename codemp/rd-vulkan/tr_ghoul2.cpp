@@ -916,9 +916,9 @@ static int G2_ComputeLOD( trRefEntity_t *ent, const model_t *currentModel, int l
 
 	// model has only 1 LOD level, skip computations and bias
 #ifdef RF_NOLOD
-	if ( currentModel->numLods < 2 || ent->e.renderfx & RF_NOLOD )	
+	if ( currentModel->numLods < 2 || ent->e.renderfx & RF_NOLOD )
 #else
-	if ( currentModel->numLods < 2 )	
+	if ( currentModel->numLods < 2 )
 #endif
 		return(0);
 
@@ -934,7 +934,7 @@ static int G2_ComputeLOD( trRefEntity_t *ent, const model_t *currentModel, int l
 		largestScale = ent->e.modelScale[2];
 	if (!largestScale)
 		largestScale = 1;
-	
+
 #if 0
 	float radius = Q_fabs(0.75 * largestScale * ent->e.radius);
 
@@ -949,14 +949,14 @@ static int G2_ComputeLOD( trRefEntity_t *ent, const model_t *currentModel, int l
 
 		projectedRadius = width / depth;
 
-		//if (projectedRadius > 1.0f) 
+		//if (projectedRadius > 1.0f)
 		//	projectedRadius = 1.0f;
 
 		if (projectedRadius != 0) {
 			lodscale = (r_lodscale->value + r_autolodscalevalue->value);
-			if (lodscale > 20) 
+			if (lodscale > 20)
 				lodscale = 20;
-			else if (lodscale < 0) 
+			else if (lodscale < 0)
 				lodscale = 0;
 
 			flod = 1.0f - projectedRadius * lodscale;
@@ -974,35 +974,35 @@ static int G2_ComputeLOD( trRefEntity_t *ent, const model_t *currentModel, int l
 
 	// we reduce the radius to make the LOD match other model types which use
 	// the actual bound box size
-	if ( projectedRadius != 0 )	
- 	{
- 		lodscale = (r_lodscale->value+r_autolodscalevalue->value);
- 		if ( lodscale > 20 ) 
+	if ( projectedRadius != 0 )
+	{
+		lodscale = (r_lodscale->value+r_autolodscalevalue->value);
+		if ( lodscale > 20 )
 		{
-			lodscale = 20;	 
+			lodscale = 20;
 		}
 		else if ( lodscale < 0 )
 		{
 			lodscale = 0;
 		}
- 		flod = 1.0f - projectedRadius * lodscale;
- 	}
- 	else
- 	{
- 		// object intersects near view plane, e.g. view weapon
- 		flod = 0;
- 	}
- 	flod *= currentModel->numLods;
+		flod = 1.0f - projectedRadius * lodscale;
+	}
+	else
+	{
+		// object intersects near view plane, e.g. view weapon
+		flod = 0;
+	}
+	flod *= currentModel->numLods;
 	lod = Q_ftol( flod );
 
- 	if ( lod < 0 )
- 	{
- 		lod = 0;
- 	}
- 	else if ( lod >= currentModel->numLods )
- 	{
- 		lod = currentModel->numLods - 1;
- 	}
+	if ( lod < 0 )
+	{
+		lod = 0;
+	}
+	else if ( lod >= currentModel->numLods )
+	{
+		lod = currentModel->numLods - 1;
+	}
 #endif
 	lod += lodBias;
 
@@ -1307,7 +1307,7 @@ void G2_TimingModel(boneInfo_t &bone,int currentTime,int numFramesInFile,int &cu
 					// we only want to lerp with the first frame of the anim if we are looping
 					if (bone.flags & BONE_ANIM_OVERRIDE_LOOP)
 					{
-					  	newFrame = bone.startFrame;
+						newFrame = bone.startFrame;
 						assert(newFrame>=0&&newFrame<numFramesInFile);
 					}
 					// if we intend to end this anim or freeze after this, then just keep on the last frame
@@ -1339,7 +1339,7 @@ void G2_TimingModel(boneInfo_t &bone,int currentTime,int numFramesInFile,int &cu
 						// we only want to lerp with the first frame of the anim if we are looping
 						if (bone.flags & BONE_ANIM_OVERRIDE_LOOP)
 						{
-					  		newFrame = bone.startFrame;
+							newFrame = bone.startFrame;
 							assert(newFrame>=0&&newFrame<numFramesInFile);
 						}
 						// if we intend to end this anim or freeze after this, then just keep on the last frame
@@ -1683,16 +1683,16 @@ void G2_TransformBone (int child,CBoneCache &BC)
 
 		for ( j = 0 ; j < 12 ; j++ )
 		{
-  			((float *)&tbone[5])[j] = (backlerp * ((float *)&tbone[3])[j])
+			((float *)&tbone[5])[j] = (backlerp * ((float *)&tbone[3])[j])
 				+ (frontlerp * ((float *)&tbone[4])[j]);
 		}
 	}
 
-  	//
-  	// lerp this bone - use the temp space on the ref entity to put the bone transforms into
-  	//
-  	if (!TB.backlerp)
-  	{
+	//
+	// lerp this bone - use the temp space on the ref entity to put the bone transforms into
+	//
+	if (!TB.backlerp)
+	{
 // 		MC_UnCompress(tbone[2].matrix,compBonePointer[aoldFrame->boneIndexes[child]].Comp);
 		UnCompressBone(tbone[2].matrix, child, BC.header, TB.currentFrame);
 
@@ -1700,21 +1700,21 @@ void G2_TransformBone (int child,CBoneCache &BC)
 		if (TB.blendMode)
 		{
 			float blendFrontlerp = 1.0 - TB.blendLerp;
-	  		for ( j = 0 ; j < 12 ; j++ )
+			for ( j = 0 ; j < 12 ; j++ )
 			{
-  				((float *)&tbone[2])[j] = (TB.blendLerp * ((float *)&tbone[2])[j])
+				((float *)&tbone[2])[j] = (TB.blendLerp * ((float *)&tbone[2])[j])
 					+ (blendFrontlerp * ((float *)&tbone[5])[j]);
 			}
 		}
 
-  		if (!child)
+		if (!child)
 		{
 			// now multiply by the root matrix, so we can offset this model should we need to
 			Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.rootMatrix, &tbone[2]);
- 		}
-  	}
+		}
+	}
 	else
-  	{
+	{
 		float frontlerp = 1.0 - TB.backlerp;
 // 		MC_UnCompress(tbone[0].matrix,compBonePointer[aFrame->boneIndexes[child]].Comp);
 //		MC_UnCompress(tbone[1].matrix,compBonePointer[aoldFrame->boneIndexes[child]].Comp);
@@ -1723,7 +1723,7 @@ void G2_TransformBone (int child,CBoneCache &BC)
 
 		for ( j = 0 ; j < 12 ; j++ )
 		{
-  			((float *)&tbone[2])[j] = (TB.backlerp * ((float *)&tbone[0])[j])
+			((float *)&tbone[2])[j] = (TB.backlerp * ((float *)&tbone[0])[j])
 				+ (frontlerp * ((float *)&tbone[1])[j]);
 		}
 
@@ -1731,18 +1731,18 @@ void G2_TransformBone (int child,CBoneCache &BC)
 		if (TB.blendMode)
 		{
 			float blendFrontlerp = 1.0 - TB.blendLerp;
-	  		for ( j = 0 ; j < 12 ; j++ )
+			for ( j = 0 ; j < 12 ; j++ )
 			{
-  				((float *)&tbone[2])[j] = (TB.blendLerp * ((float *)&tbone[2])[j])
+				((float *)&tbone[2])[j] = (TB.blendLerp * ((float *)&tbone[2])[j])
 					+ (blendFrontlerp * ((float *)&tbone[5])[j]);
 			}
 		}
 
-  		if (!child)
-  		{
+		if (!child)
+		{
 			// now multiply by the root matrix, so we can offset this model should we need to
 			Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.rootMatrix, &tbone[2]);
-  		}
+		}
 	}
 	// figure out where the bone hirearchy info is
 	offsets = (mdxaSkelOffsets_t *)((byte *)BC.header + sizeof(mdxaHeader_t));
@@ -1786,7 +1786,7 @@ void G2_TransformBone (int child,CBoneCache &BC)
 			toMatrix.matrix[1][3]=temp.matrix[1][3];
 			toMatrix.matrix[2][3]=temp.matrix[2][3];
 
- 			Multiply_3x4Matrix(&temp, &toMatrix,&skel->BasePoseMatInv); //dest first arg
+			Multiply_3x4Matrix(&temp, &toMatrix,&skel->BasePoseMatInv); //dest first arg
 
 			float blendTime = BC.incomingTime - boneList[boneListIndex].boneBlendStart;
 			float blendLerp = (blendTime / boneList[boneListIndex].boneBlendTime);
@@ -1804,9 +1804,9 @@ void G2_TransformBone (int child,CBoneCache &BC)
 //					mdxaBone_t lerp;
 					// now do the blend into the destination
 					float blendFrontlerp = 1.0 - blendLerp;
-	  				for ( j = 0 ; j < 12 ; j++ )
+					for ( j = 0 ; j < 12 ; j++ )
 					{
-  						((float *)&bone)[j] = (blendLerp * ((float *)&temp)[j])
+						((float *)&bone)[j] = (blendLerp * ((float *)&temp)[j])
 							+ (blendFrontlerp * ((float *)&tbone[2])[j]);
 					}
 //					Multiply_3x4Matrix(&bone, &BC.mFinalBones[parent].boneMatrix,&lerp);
@@ -1870,13 +1870,13 @@ void G2_TransformBone (int child,CBoneCache &BC)
 						newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
 					}
 
- 					Multiply_3x4Matrix(&temp, &newMatrixTemp,&skel->BasePoseMatInv);
+					Multiply_3x4Matrix(&temp, &newMatrixTemp,&skel->BasePoseMatInv);
 
 					// now do the blend into the destination
 					float blendFrontlerp = 1.0 - blendLerp;
-	  				for ( j = 0 ; j < 12 ; j++ )
+					for ( j = 0 ; j < 12 ; j++ )
 					{
-  						((float *)&bone)[j] = (blendLerp * ((float *)&temp)[j])
+						((float *)&bone)[j] = (blendLerp * ((float *)&temp)[j])
 							+ (blendFrontlerp * ((float *)&firstPass)[j]);
 					}
 				}
@@ -1923,7 +1923,7 @@ void G2_TransformBone (int child,CBoneCache &BC)
 					newMatrixTemp.matrix[2][3] = temp.matrix[2][3];
 				}
 
- 				Multiply_3x4Matrix(&bone, &newMatrixTemp,&skel->BasePoseMatInv);
+				Multiply_3x4Matrix(&bone, &newMatrixTemp,&skel->BasePoseMatInv);
 			}
 		}
 	}
@@ -1969,7 +1969,7 @@ void G2_TransformBone (int child,CBoneCache &BC)
 				{
 					Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &BC.rootMatrix, &boneList[boneListIndex].matrix);
 				}
- 			}
+			}
 			else
 			{
 				// convert from 3x4 matrix to a 4x4 matrix
@@ -1998,11 +1998,11 @@ void G2_TransformBone (int child,CBoneCache &BC)
 		memcpy (&tempMatrix,&BC.mFinalBones[child].boneMatrix, sizeof(mdxaBone_t));
 		if (HackadelicOnClient)
 		{
-		  	Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &tempMatrix, &boneList[boneListIndex].newMatrix);
+			Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &tempMatrix, &boneList[boneListIndex].newMatrix);
 		}
 		else
 		{
-		  	Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &tempMatrix, &boneList[boneListIndex].matrix);
+			Multiply_3x4Matrix(&BC.mFinalBones[child].boneMatrix, &tempMatrix, &boneList[boneListIndex].matrix);
 		}
 	}
 	/*
@@ -2220,10 +2220,10 @@ void G2_TransformGhoulBones(boneInfo_v &rootBoneList,mdxaBone_t &rootMatrix, CGh
 // We've come across a surface that's designated as a bolt surface, process it and put it in the appropriate bolt place
 void G2_ProcessSurfaceBolt(mdxaBone_v &bonePtr, mdxmSurface_t *surface, int boltNum, boltInfo_v &boltList, surfaceInfo_t *surfInfo, model_t *mod)
 {
- 	mdxmVertex_t 	*v, *vert0, *vert1, *vert2;
- 	matrix3_t		axes, sides;
- 	float			pTri[3][3], d;
- 	int				j, k;
+	mdxmVertex_t 	*v, *vert0, *vert1, *vert2;
+	matrix3_t		axes, sides;
+	float			pTri[3][3], d;
+	int				j, k;
 
 	// now there are two types of tag surface - model ones and procedural generated types - lets decide which one we have here.
 	if (surfInfo && surfInfo->offFlags == G2SURFACEFLAG_GENERATED)
@@ -2242,19 +2242,19 @@ void G2_ProcessSurfaceBolt(mdxaBone_v &bonePtr, mdxmSurface_t *surface, int bolt
 
 		// decide where the original verts are
 
- 		vert0 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
+		vert0 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
 		vert0+= index0;
 
- 		vert1 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
+		vert1 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
 		vert1+= index1;
 
- 		vert2 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
+		vert2 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
 		vert2+= index2;
 
 		// clear out the triangle verts to be
- 	   	VectorClear( pTri[0] );
- 	   	VectorClear( pTri[1] );
- 	   	VectorClear( pTri[2] );
+		VectorClear( pTri[0] );
+		VectorClear( pTri[1] );
+		VectorClear( pTri[2] );
 
 //		mdxmWeight_t	*w;
 
@@ -2264,41 +2264,41 @@ void G2_ProcessSurfaceBolt(mdxaBone_v &bonePtr, mdxmSurface_t *surface, int bolt
 //		w = vert0->weights;
 		float fTotalWeight = 0.0f;
 		int iNumWeights = G2_GetVertWeights( vert0 );
- 		for ( k = 0 ; k < iNumWeights ; k++ )
- 		{
+		for ( k = 0 ; k < iNumWeights ; k++ )
+		{
 			int		iBoneIndex	= G2_GetVertBoneIndex( vert0, k );
 			float	fBoneWeight	= G2_GetVertBoneWeight( vert0, k, fTotalWeight, iNumWeights );
 
- 			pTri[0][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert0->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
- 			pTri[0][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert0->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
- 			pTri[0][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert0->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
+			pTri[0][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert0->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
+			pTri[0][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert0->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
+			pTri[0][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert0->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
 		}
 //		w = vert1->weights;
 		fTotalWeight = 0.0f;
 		iNumWeights = G2_GetVertWeights( vert1 );
- 		for ( k = 0 ; k < iNumWeights ; k++ )
- 		{
+		for ( k = 0 ; k < iNumWeights ; k++ )
+		{
 			int		iBoneIndex	= G2_GetVertBoneIndex( vert1, k );
 			float	fBoneWeight	= G2_GetVertBoneWeight( vert1, k, fTotalWeight, iNumWeights );
 
- 			pTri[1][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert1->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
- 			pTri[1][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert1->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
- 			pTri[1][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert1->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
+			pTri[1][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert1->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
+			pTri[1][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert1->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
+			pTri[1][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert1->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
 		}
 //		w = vert2->weights;
 		fTotalWeight = 0.0f;
 		iNumWeights = G2_GetVertWeights( vert2 );
- 		for ( k = 0 ; k < iNumWeights ; k++ )
- 		{
+		for ( k = 0 ; k < iNumWeights ; k++ )
+		{
 			int		iBoneIndex	= G2_GetVertBoneIndex( vert2, k );
 			float	fBoneWeight	= G2_GetVertBoneWeight( vert2, k, fTotalWeight, iNumWeights );
 
- 			pTri[2][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert2->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
- 			pTri[2][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert2->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
- 			pTri[2][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert2->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
+			pTri[2][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], vert2->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
+			pTri[2][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], vert2->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
+			pTri[2][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], vert2->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
 		}
 
-   		vec3_t normal;
+		vec3_t normal;
 		vec3_t up;
 		vec3_t right;
 		vec3_t vec0, vec1;
@@ -2351,61 +2351,61 @@ void G2_ProcessSurfaceBolt(mdxaBone_v &bonePtr, mdxmSurface_t *surface, int bolt
 	{
 		int *piBoneRefs = (int*) ((byte*)surface + surface->ofsBoneReferences);
 
-	 	// whip through and actually transform each vertex
- 		v = (mdxmVertex_t *) ((byte *)surface + surface->ofsVerts);
- 		for ( j = 0; j < 3; j++ )
- 		{
+		// whip through and actually transform each vertex
+		v = (mdxmVertex_t *) ((byte *)surface + surface->ofsVerts);
+		for ( j = 0; j < 3; j++ )
+		{
 // 			mdxmWeight_t	*w;
 
- 			VectorClear( pTri[j] );
+			VectorClear( pTri[j] );
  //			w = v->weights;
 
 			const int iNumWeights = G2_GetVertWeights( v );
 			float fTotalWeight = 0.0f;
- 			for ( k = 0 ; k < iNumWeights ; k++ )
- 			{
+			for ( k = 0 ; k < iNumWeights ; k++ )
+			{
 				int		iBoneIndex	= G2_GetVertBoneIndex( v, k );
 				float	fBoneWeight	= G2_GetVertBoneWeight( v, k, fTotalWeight, iNumWeights );
 
- 				//bone = bonePtr + piBoneRefs[w->boneIndex];
- 				pTri[j][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], v->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
- 				pTri[j][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], v->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
- 				pTri[j][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], v->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
- 			}
+				//bone = bonePtr + piBoneRefs[w->boneIndex];
+				pTri[j][0] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0], v->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[0][3] );
+				pTri[j][1] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1], v->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[1][3] );
+				pTri[j][2] += fBoneWeight * ( DotProduct( bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2], v->vertCoords ) + bonePtr[piBoneRefs[iBoneIndex]].second.matrix[2][3] );
+			}
 
- 			v++;// = (mdxmVertex_t *)&v->weights[/*v->numWeights*/surface->maxVertBoneWeights];
- 		}
+			v++;// = (mdxmVertex_t *)&v->weights[/*v->numWeights*/surface->maxVertBoneWeights];
+		}
 
- 		// clear out used arrays
- 		memset( axes, 0, sizeof( axes ) );
- 		memset( sides, 0, sizeof( sides ) );
+		// clear out used arrays
+		memset( axes, 0, sizeof( axes ) );
+		memset( sides, 0, sizeof( sides ) );
 
- 		// work out actual sides of the tag triangle
- 		for ( j = 0; j < 3; j++ )
- 		{
- 			sides[j][0] = pTri[(j+1)%3][0] - pTri[j][0];
- 			sides[j][1] = pTri[(j+1)%3][1] - pTri[j][1];
- 			sides[j][2] = pTri[(j+1)%3][2] - pTri[j][2];
- 		}
+		// work out actual sides of the tag triangle
+		for ( j = 0; j < 3; j++ )
+		{
+			sides[j][0] = pTri[(j+1)%3][0] - pTri[j][0];
+			sides[j][1] = pTri[(j+1)%3][1] - pTri[j][1];
+			sides[j][2] = pTri[(j+1)%3][2] - pTri[j][2];
+		}
 
- 		// do math trig to work out what the matrix will be from this triangle's translated position
- 		VectorNormalize2( sides[iG2_TRISIDE_LONGEST], axes[0] );
- 		VectorNormalize2( sides[iG2_TRISIDE_SHORTEST], axes[1] );
+		// do math trig to work out what the matrix will be from this triangle's translated position
+		VectorNormalize2( sides[iG2_TRISIDE_LONGEST], axes[0] );
+		VectorNormalize2( sides[iG2_TRISIDE_SHORTEST], axes[1] );
 
- 		// project shortest side so that it is exactly 90 degrees to the longer side
- 		d = DotProduct( axes[0], axes[1] );
- 		VectorMA( axes[0], -d, axes[1], axes[0] );
- 		VectorNormalize2( axes[0], axes[0] );
+		// project shortest side so that it is exactly 90 degrees to the longer side
+		d = DotProduct( axes[0], axes[1] );
+		VectorMA( axes[0], -d, axes[1], axes[0] );
+		VectorNormalize2( axes[0], axes[0] );
 
- 		CrossProduct( sides[iG2_TRISIDE_LONGEST], sides[iG2_TRISIDE_SHORTEST], axes[2] );
- 		VectorNormalize2( axes[2], axes[2] );
+		CrossProduct( sides[iG2_TRISIDE_LONGEST], sides[iG2_TRISIDE_SHORTEST], axes[2] );
+		VectorNormalize2( axes[2], axes[2] );
 
- 		// set up location in world space of the origin point in out going matrix
- 		boltList[boltNum].position.matrix[0][3] = pTri[MDX_TAG_ORIGIN][0];
- 		boltList[boltNum].position.matrix[1][3] = pTri[MDX_TAG_ORIGIN][1];
- 		boltList[boltNum].position.matrix[2][3] = pTri[MDX_TAG_ORIGIN][2];
+		// set up location in world space of the origin point in out going matrix
+		boltList[boltNum].position.matrix[0][3] = pTri[MDX_TAG_ORIGIN][0];
+		boltList[boltNum].position.matrix[1][3] = pTri[MDX_TAG_ORIGIN][1];
+		boltList[boltNum].position.matrix[2][3] = pTri[MDX_TAG_ORIGIN][2];
 
- 		// copy axis to matrix - do some magic to orient minus Y to positive X and so on so bolt on stuff is oriented correctly
+		// copy axis to matrix - do some magic to orient minus Y to positive X and so on so bolt on stuff is oriented correctly
 		boltList[boltNum].position.matrix[0][0] = axes[1][0];
 		boltList[boltNum].position.matrix[0][1] = axes[0][0];
 		boltList[boltNum].position.matrix[0][2] = -axes[2][0];
@@ -2434,7 +2434,7 @@ void G2_ProcessGeneratedSurfaceBolts(CGhoul2Info &ghoul2, mdxaBone_v &bonePtr, m
 		// only look for bolts if we are actually a generated surface, and not just an overriden one
 		if (ghoul2.mSlist[i].offFlags & G2SURFACEFLAG_GENERATED)
 		{
-	   		// well alrighty then. Lets see if there is a bolt that is attempting to use it
+			// well alrighty then. Lets see if there is a bolt that is attempting to use it
 			int boltNum = G2_Find_Bolt_Surface_Num(ghoul2.mBltlist, i, G2SURFACEFLAG_GENERATED);
 			// yes - ok, processing time.
 			if (boltNum != -1)
@@ -2495,7 +2495,7 @@ void RenderSurfaces(CRenderSurface &RS) //also ended up just ripping right from 
 	// if this surface is not off, add it to the shader render list
 	if (!offFlags)
 	{
- 		if ( RS.cust_shader )
+		if ( RS.cust_shader )
 		{
 			shader = RS.cust_shader;
 		}
@@ -2591,7 +2591,7 @@ void RenderSurfaces(CRenderSurface &RS) //also ended up just ripping right from 
 						shader_t *gshader;
 						if ((*kcur).second.shader)
 						{
- 							gshader=R_GetShaderByHandle((*kcur).second.shader);
+							gshader=R_GetShaderByHandle((*kcur).second.shader);
 						}
 						else
 						{
@@ -2790,13 +2790,13 @@ void G2_ConstructUsedBoneList(CConstructBoneList &CBL)
 			CBL.boneUsedList[iBoneIndex] = 1;
 
 			// now go and check all the descendant bones attached to this bone and see if any have the always flag on them. If so, activate them
- 			skel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[iBoneIndex]);
+			skel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[iBoneIndex]);
 
 			// for every child bone...
 			for (j=0; j< skel->numChildren; j++)
 			{
 				// get the skel data struct for each child bone of the referenced bone
- 				childSkel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[skel->children[j]]);
+				childSkel = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[skel->children[j]]);
 
 				// does it have the always on flag on?
 				if (childSkel->flags & G2BONEFLAG_ALWAYSXFORM)
@@ -2819,7 +2819,7 @@ void G2_ConstructUsedBoneList(CConstructBoneList &CBL)
 			}
 		}
 	}
- 	else
+	else
 	// if we are turning off all descendants, then stop this recursion now
 	if (offFlags & G2SURFACEFLAG_NODESCENDANTS)
 	{
@@ -2868,7 +2868,7 @@ static void G2_Sort_Models(CGhoul2Info_v &ghoul2, int * const modelList, int mod
 		{
 			// no, insert us first
 			modelList[(*modelCount)++] = i;
-	 	}
+		}
 	}
 
 	startPoint = 0;
@@ -2947,10 +2947,10 @@ void *G2_FindSurface_BC(const model_s *mod, int index, int lod)
 // We've come across a surface that's designated as a bolt surface, process it and put it in the appropriate bolt place
 void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface, int boltNum, boltInfo_v &boltList, const surfaceInfo_t *surfInfo, const model_t *mod,mdxaBone_t &retMatrix)
 {
- 	mdxmVertex_t 	*v, *vert0, *vert1, *vert2;
- 	matrix3_t		axes, sides;
- 	float			pTri[3][3], d;
- 	int				j, k;
+	mdxmVertex_t 	*v, *vert0, *vert1, *vert2;
+	matrix3_t		axes, sides;
+	float			pTri[3][3], d;
+	int				j, k;
 
 	// now there are two types of tag surface - model ones and procedural generated types - lets decide which one we have here.
 	if (surfInfo && surfInfo->offFlags == G2SURFACEFLAG_GENERATED)
@@ -2968,7 +2968,7 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 		int index2 = originalTriangleIndexes[polyNumber].indexes[2];
 
 		// decide where the original verts are
- 		vert0 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
+		vert0 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
 		vert0+=index0;
 
 		vert1 = (mdxmVertex_t *) ((byte *)originalSurf + originalSurf->ofsVerts);
@@ -2978,9 +2978,9 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 		vert2+=index2;
 
 		// clear out the triangle verts to be
- 	   	VectorClear( pTri[0] );
- 	   	VectorClear( pTri[1] );
- 	   	VectorClear( pTri[2] );
+		VectorClear( pTri[0] );
+		VectorClear( pTri[1] );
+		VectorClear( pTri[2] );
 		int *piBoneReferences = (int*) ((byte*)originalSurf + originalSurf->ofsBoneReferences);
 
 //		mdxmWeight_t	*w;
@@ -2989,8 +2989,8 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 //		w = vert0->weights;
 		float fTotalWeight = 0.0f;
 		int iNumWeights = G2_GetVertWeights( vert0 );
- 		for ( k = 0 ; k < iNumWeights ; k++ )
- 		{
+		for ( k = 0 ; k < iNumWeights ; k++ )
+		{
 			int		iBoneIndex	= G2_GetVertBoneIndex( vert0, k );
 			float	fBoneWeight	= G2_GetVertBoneWeight( vert0, k, fTotalWeight, iNumWeights );
 
@@ -3001,15 +3001,15 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 #endif
 
 			pTri[0][0] += fBoneWeight * ( DotProduct( bone.matrix[0], vert0->vertCoords ) + bone.matrix[0][3] );
- 			pTri[0][1] += fBoneWeight * ( DotProduct( bone.matrix[1], vert0->vertCoords ) + bone.matrix[1][3] );
- 			pTri[0][2] += fBoneWeight * ( DotProduct( bone.matrix[2], vert0->vertCoords ) + bone.matrix[2][3] );
+			pTri[0][1] += fBoneWeight * ( DotProduct( bone.matrix[1], vert0->vertCoords ) + bone.matrix[1][3] );
+			pTri[0][2] += fBoneWeight * ( DotProduct( bone.matrix[2], vert0->vertCoords ) + bone.matrix[2][3] );
 		}
 
 //		w = vert1->weights;
 		fTotalWeight = 0.0f;
 		iNumWeights = G2_GetVertWeights( vert1 );
- 		for ( k = 0 ; k < iNumWeights ; k++)
- 		{
+		for ( k = 0 ; k < iNumWeights ; k++)
+		{
 			int		iBoneIndex	= G2_GetVertBoneIndex( vert1, k );
 			float	fBoneWeight	= G2_GetVertBoneWeight( vert1, k, fTotalWeight, iNumWeights );
 
@@ -3019,16 +3019,16 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 			const mdxaBone_t &bone=boneCache.Eval(piBoneReferences[iBoneIndex]);
 #endif
 
- 			pTri[1][0] += fBoneWeight * ( DotProduct( bone.matrix[0], vert1->vertCoords ) + bone.matrix[0][3] );
- 			pTri[1][1] += fBoneWeight * ( DotProduct( bone.matrix[1], vert1->vertCoords ) + bone.matrix[1][3] );
- 			pTri[1][2] += fBoneWeight * ( DotProduct( bone.matrix[2], vert1->vertCoords ) + bone.matrix[2][3] );
+			pTri[1][0] += fBoneWeight * ( DotProduct( bone.matrix[0], vert1->vertCoords ) + bone.matrix[0][3] );
+			pTri[1][1] += fBoneWeight * ( DotProduct( bone.matrix[1], vert1->vertCoords ) + bone.matrix[1][3] );
+			pTri[1][2] += fBoneWeight * ( DotProduct( bone.matrix[2], vert1->vertCoords ) + bone.matrix[2][3] );
 		}
 
 //		w = vert2->weights;
 		fTotalWeight = 0.0f;
 		iNumWeights = G2_GetVertWeights( vert2 );
- 		for ( k = 0 ; k < iNumWeights ; k++)
- 		{
+		for ( k = 0 ; k < iNumWeights ; k++)
+		{
 			int		iBoneIndex	= G2_GetVertBoneIndex( vert2, k );
 			float	fBoneWeight	= G2_GetVertBoneWeight( vert2, k, fTotalWeight, iNumWeights );
 
@@ -3038,12 +3038,12 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 			const mdxaBone_t &bone=boneCache.Eval(piBoneReferences[iBoneIndex]);
 #endif
 
- 			pTri[2][0] += fBoneWeight * ( DotProduct( bone.matrix[0], vert2->vertCoords ) + bone.matrix[0][3] );
- 			pTri[2][1] += fBoneWeight * ( DotProduct( bone.matrix[1], vert2->vertCoords ) + bone.matrix[1][3] );
- 			pTri[2][2] += fBoneWeight * ( DotProduct( bone.matrix[2], vert2->vertCoords ) + bone.matrix[2][3] );
+			pTri[2][0] += fBoneWeight * ( DotProduct( bone.matrix[0], vert2->vertCoords ) + bone.matrix[0][3] );
+			pTri[2][1] += fBoneWeight * ( DotProduct( bone.matrix[1], vert2->vertCoords ) + bone.matrix[1][3] );
+			pTri[2][2] += fBoneWeight * ( DotProduct( bone.matrix[2], vert2->vertCoords ) + bone.matrix[2][3] );
 		}
 
-   		vec3_t normal;
+		vec3_t normal;
 		vec3_t up;
 		vec3_t right;
 		vec3_t vec0, vec1;
@@ -3094,21 +3094,21 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 	// no, we are looking at a normal model tag
 	else
 	{
-	 	// whip through and actually transform each vertex
- 		v = (mdxmVertex_t *) ((byte *)surface + surface->ofsVerts);
+		// whip through and actually transform each vertex
+		v = (mdxmVertex_t *) ((byte *)surface + surface->ofsVerts);
 		int *piBoneReferences = (int*) ((byte*)surface + surface->ofsBoneReferences);
- 		for ( j = 0; j < 3; j++ )
- 		{
+		for ( j = 0; j < 3; j++ )
+		{
 // 			mdxmWeight_t	*w;
 
- 			VectorClear( pTri[j] );
+			VectorClear( pTri[j] );
  //			w = v->weights;
 
 			const int iNumWeights = G2_GetVertWeights( v );
 
 			float fTotalWeight = 0.0f;
- 			for ( k = 0 ; k < iNumWeights ; k++)
- 			{
+			for ( k = 0 ; k < iNumWeights ; k++)
+			{
 				int		iBoneIndex	= G2_GetVertBoneIndex( v, k );
 				float	fBoneWeight	= G2_GetVertBoneWeight( v, k, fTotalWeight, iNumWeights );
 
@@ -3118,44 +3118,44 @@ void G2_ProcessSurfaceBolt2(CBoneCache &boneCache, const mdxmSurface_t *surface,
 				const mdxaBone_t &bone=boneCache.Eval(piBoneReferences[iBoneIndex]);
 #endif
 
- 				pTri[j][0] += fBoneWeight * ( DotProduct( bone.matrix[0], v->vertCoords ) + bone.matrix[0][3] );
- 				pTri[j][1] += fBoneWeight * ( DotProduct( bone.matrix[1], v->vertCoords ) + bone.matrix[1][3] );
- 				pTri[j][2] += fBoneWeight * ( DotProduct( bone.matrix[2], v->vertCoords ) + bone.matrix[2][3] );
- 			}
+				pTri[j][0] += fBoneWeight * ( DotProduct( bone.matrix[0], v->vertCoords ) + bone.matrix[0][3] );
+				pTri[j][1] += fBoneWeight * ( DotProduct( bone.matrix[1], v->vertCoords ) + bone.matrix[1][3] );
+				pTri[j][2] += fBoneWeight * ( DotProduct( bone.matrix[2], v->vertCoords ) + bone.matrix[2][3] );
+			}
 
- 			v++;// = (mdxmVertex_t *)&v->weights[/*v->numWeights*/surface->maxVertBoneWeights];
- 		}
+			v++;// = (mdxmVertex_t *)&v->weights[/*v->numWeights*/surface->maxVertBoneWeights];
+		}
 
- 		// clear out used arrays
- 		memset( axes, 0, sizeof( axes ) );
- 		memset( sides, 0, sizeof( sides ) );
+		// clear out used arrays
+		memset( axes, 0, sizeof( axes ) );
+		memset( sides, 0, sizeof( sides ) );
 
- 		// work out actual sides of the tag triangle
- 		for ( j = 0; j < 3; j++ )
- 		{
- 			sides[j][0] = pTri[(j+1)%3][0] - pTri[j][0];
- 			sides[j][1] = pTri[(j+1)%3][1] - pTri[j][1];
- 			sides[j][2] = pTri[(j+1)%3][2] - pTri[j][2];
- 		}
+		// work out actual sides of the tag triangle
+		for ( j = 0; j < 3; j++ )
+		{
+			sides[j][0] = pTri[(j+1)%3][0] - pTri[j][0];
+			sides[j][1] = pTri[(j+1)%3][1] - pTri[j][1];
+			sides[j][2] = pTri[(j+1)%3][2] - pTri[j][2];
+		}
 
- 		// do math trig to work out what the matrix will be from this triangle's translated position
- 		VectorNormalize2( sides[iG2_TRISIDE_LONGEST], axes[0] );
- 		VectorNormalize2( sides[iG2_TRISIDE_SHORTEST], axes[1] );
+		// do math trig to work out what the matrix will be from this triangle's translated position
+		VectorNormalize2( sides[iG2_TRISIDE_LONGEST], axes[0] );
+		VectorNormalize2( sides[iG2_TRISIDE_SHORTEST], axes[1] );
 
- 		// project shortest side so that it is exactly 90 degrees to the longer side
- 		d = DotProduct( axes[0], axes[1] );
- 		VectorMA( axes[0], -d, axes[1], axes[0] );
- 		VectorNormalize2( axes[0], axes[0] );
+		// project shortest side so that it is exactly 90 degrees to the longer side
+		d = DotProduct( axes[0], axes[1] );
+		VectorMA( axes[0], -d, axes[1], axes[0] );
+		VectorNormalize2( axes[0], axes[0] );
 
- 		CrossProduct( sides[iG2_TRISIDE_LONGEST], sides[iG2_TRISIDE_SHORTEST], axes[2] );
- 		VectorNormalize2( axes[2], axes[2] );
+		CrossProduct( sides[iG2_TRISIDE_LONGEST], sides[iG2_TRISIDE_SHORTEST], axes[2] );
+		VectorNormalize2( axes[2], axes[2] );
 
- 		// set up location in world space of the origin point in out going matrix
- 		retMatrix.matrix[0][3] = pTri[MDX_TAG_ORIGIN][0];
- 		retMatrix.matrix[1][3] = pTri[MDX_TAG_ORIGIN][1];
- 		retMatrix.matrix[2][3] = pTri[MDX_TAG_ORIGIN][2];
+		// set up location in world space of the origin point in out going matrix
+		retMatrix.matrix[0][3] = pTri[MDX_TAG_ORIGIN][0];
+		retMatrix.matrix[1][3] = pTri[MDX_TAG_ORIGIN][1];
+		retMatrix.matrix[2][3] = pTri[MDX_TAG_ORIGIN][2];
 
- 		// copy axis to matrix - do some magic to orient minus Y to positive X and so on so bolt on stuff is oriented correctly
+		// copy axis to matrix - do some magic to orient minus Y to positive X and so on so bolt on stuff is oriented correctly
 		retMatrix.matrix[0][0] = axes[1][0];
 		retMatrix.matrix[0][1] = axes[0][0];
 		retMatrix.matrix[0][2] = -axes[2][0];
@@ -3352,7 +3352,7 @@ void R_AddGhoulSurfaces( trRefEntity_t *ent ) {
 	// are any of these models setting a new origin?
 	RootMatrix(ghoul2,currentTime, ent->e.modelScale,rootMatrix);
 
-   	// don't add third_person objects if not in a portal
+	// don't add third_person objects if not in a portal
 	personalModel = (qboolean)((ent->e.renderfx & RF_THIRD_PERSON) && (tr.viewParms.portalView == PV_NONE));
 
 	int modelList[256];
@@ -3654,7 +3654,7 @@ uint32_t RB_GetBoneUboOffset( CRenderableSurface *surf )
 //This is a slightly mangled version of the same function from the sof2sp base.
 //It provides a pretty significant performance increase over the existing one.
 void RB_SurfaceGhoul(CRenderableSurface* surf)
-{	
+{
 #ifdef USE_VBO_GHOUL2
 	if ( surf->vboMesh != NULL  )
 	{
@@ -3768,15 +3768,15 @@ void RB_SurfaceGhoul(CRenderableSurface* surf)
 				tess.multiDrawMaxIndex[tess.multiDrawPrimitives] = maxIndex;
 				tess.multiDrawPrimitives++;
 			}
-			
+
 
 			tess.numIndexes = numIndexes;
 			tess.numVertexes = numVertexes;
-			return;	
-		}	
+			return;
+		}
 	}
 #endif
-	
+
 	mdxmSurface_t	*surface;
 
 #ifdef G2_PERFORMANCE_ANALYSIS
@@ -4494,8 +4494,8 @@ qboolean R_LoadMDXM( model_t *mod, void *buffer, const char *mod_name, qboolean 
 	if (bAlreadyFound)
 	{
 #ifdef USE_VBO_GHOUL2
-		// hotfix, returning here, results in an invalid vbo mesh pointer. 
-		// test using model kyle 
+		// hotfix, returning here, results in an invalid vbo mesh pointer.
+		// test using model kyle
 		if ( !vk.vboGhoul2Active )
 			return qtrue;	// All done. Stop, go no further, do not LittleLong(), do not pass Go...
 #else
@@ -4513,7 +4513,7 @@ qboolean R_LoadMDXM( model_t *mod, void *buffer, const char *mod_name, qboolean 
 #ifdef Q3_BIG_ENDIAN
 	surfIndexes = (mdxmHierarchyOffsets_t *)((byte *)mdxm + sizeof(mdxmHeader_t));
 #endif
- 	for ( i = 0 ; i < mdxm->numSurfaces ; i++)
+	for ( i = 0 ; i < mdxm->numSurfaces ; i++)
 	{
 		LL(surfInfo->flags);
 		LL(surfInfo->numChildren);
@@ -4554,7 +4554,7 @@ qboolean R_LoadMDXM( model_t *mod, void *buffer, const char *mod_name, qboolean 
 
 		// find the next surface
 		surfInfo = (mdxmSurfHierarchy_t *)( (byte *)surfInfo + (size_t)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surfInfo->numChildren ] ));
-  	}
+	}
 
 	// swap all the LOD's	(we need to do the middle part of this even for intel, because of shader reg and err-check)
 	lod = (mdxmLOD_t *) ( (byte *)mdxm + mdxm->ofsLODs );
@@ -4885,7 +4885,7 @@ qboolean R_LoadMDXA( model_t *mod, void *buffer, const char *mod_name, qboolean 
 	int					tmp;
 #endif
 
- 	pinmodel = (mdxaHeader_t *)buffer;
+	pinmodel = (mdxaHeader_t *)buffer;
 	//
 	// read some fields from the binary, but only LittleLong() them when we know this wasn't an already-cached model...
 	//
@@ -4961,7 +4961,7 @@ qboolean R_LoadMDXA( model_t *mod, void *buffer, const char *mod_name, qboolean 
 
 		//rww - This is probably temporary until we put actual hierarchy in for the models.
 		//It is necessary for the correct operation of ragdoll.
-   		mdxaSkelOffsets_t *offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
+		mdxaSkelOffsets_t *offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
 
 		for ( i = 0 ; i < mdxa->numBones ; i++)
 		{
@@ -5061,7 +5061,7 @@ qboolean R_LoadMDXA( model_t *mod, void *buffer, const char *mod_name, qboolean 
 	}
 #endif //CREATE_LIMB_HIERARCHY
 
- 	if ( mdxa->numFrames < 1 ) {
+	if ( mdxa->numFrames < 1 ) {
 		ri.Printf( PRINT_ALL, S_COLOR_YELLOW  "R_LoadMDXA: %s has no frames\n", mod_name );
 		return qfalse;
 	}
@@ -5074,10 +5074,10 @@ qboolean R_LoadMDXA( model_t *mod, void *buffer, const char *mod_name, qboolean 
 #ifdef Q3_BIG_ENDIAN
 	// swap the bone info
 	offsets = (mdxaSkelOffsets_t *)((byte *)mdxa + sizeof(mdxaHeader_t));
- 	for ( i = 0; i < mdxa->numBones ; i++ )
- 	{
+	for ( i = 0; i < mdxa->numBones ; i++ )
+	{
 		LL(offsets->offsets[i]);
- 		boneInfo = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
+		boneInfo = (mdxaSkel_t *)((byte *)mdxa + sizeof(mdxaHeader_t) + offsets->offsets[i]);
 		LL(boneInfo->flags);
 		LL(boneInfo->parent);
 		for ( j = 0; j < 3; j++ )
@@ -5125,10 +5125,3 @@ qboolean R_LoadMDXA( model_t *mod, void *buffer, const char *mod_name, qboolean 
 #endif
 	return qtrue;
 }
-
-
-
-
-
-
-

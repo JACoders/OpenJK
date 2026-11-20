@@ -339,7 +339,7 @@ R_AddWorldSurface
 */
 static void R_AddWorldSurface( msurface_t *surf, int dlightBits, qboolean noViewCount = qfalse )
 {
-	if ( !noViewCount ) 
+	if ( !noViewCount )
 	{
 		if ( surf->viewCount == tr.viewCount ) {
 			return;
@@ -373,7 +373,7 @@ static void R_AddWorldSurface( msurface_t *surf, int dlightBits, qboolean noView
 	{
 		surf->vcVisible = tr.viewCount;
 		R_AddDrawSurf( surf->data, surf->shader, surf->fogIndex, 0 );
-		
+
 #if defined(USE_VBO_SS)
 		if ( vk.vboWorldActive && r_surfaceSprites->integer )
 		{
@@ -1198,8 +1198,8 @@ const void *R_DrawWireframeAutomap( const void *data )
 
 	// TEMP
 	return (const void*)(cmd + 1);
-	
-	
+
+
 	if (!r_autoMap || !r_autoMap->integer)
 	{
 		return (const void *)(cmd + 1);

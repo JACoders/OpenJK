@@ -74,8 +74,8 @@ static const char *vk_pmode_to_str( VkPresentModeKHR mode )
     };
 }
 
-void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device, 
-    VkSurfaceKHR surface, VkSurfaceFormatKHR surface_format, VkSwapchainKHR *swapchain ) 
+void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
+    VkSurfaceKHR surface, VkSurfaceFormatKHR surface_format, VkSwapchainKHR *swapchain )
 {
     int                         v;
     VkImageViewCreateInfo       view;
@@ -130,7 +130,7 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
 
     for ( i = 0; i < present_mode_count; i++ ) {
         ri.Printf( PRINT_ALL, " %s\n", vk_pmode_to_str( present_modes[i] ) );
-        
+
         switch ( present_modes[i] ) {
             case VK_PRESENT_MODE_MAILBOX_KHR: mailbox_supported = qtrue; break;
             case VK_PRESENT_MODE_IMMEDIATE_KHR: immediate_supported = qtrue; break;
@@ -253,7 +253,7 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
                 VK_IMAGE_LAYOUT_UNDEFINED,
                 vk.initSwapchainLayout, 0, 0 );
         }
-        
+
         vk_end_command_buffer( command_buffer, __func__ );
     }
 #endif

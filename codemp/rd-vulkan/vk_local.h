@@ -21,7 +21,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// Sunny: known issues/notes that I havent really looked into yet 
+// Sunny: known issues/notes that I havent really looked into yet
 /*
 	known issues:
 -	broken capturebuffer on stopvideo avi recording
@@ -452,7 +452,7 @@ typedef struct {
 	qboolean				vbo_ghoul2;
 	qboolean				vbo_mdv;
 #endif
-	Vk_Shader_Type			shader_type;	
+	Vk_Shader_Type			shader_type;
 	Vk_Shadow_Phase			shadow_phase;
 	Vk_Primitive_Topology	primitives;
 	uint32_t				surface_sprite_flags;
@@ -582,7 +582,7 @@ typedef struct vk_tess_s {
 #endif
 	VkFence				rendering_finished_fence;
 	qboolean			waitForFence;
-	
+
 	VkBuffer			vertex_buffer;
 	byte				*vertex_buffer_ptr; // pointer to mapped vertex buffer
 	VkDeviceSize		vertex_buffer_offset; // moved to uint32_t in q3e:63d6d7402d78254bebe28035006fe600f645c8de
@@ -603,7 +603,7 @@ typedef struct vk_tess_s {
 		VkDescriptorSet	current[VK_DESC_COUNT];			// 0:uniform, 1:color0, 2:color1, 3:color2, 4:fog
 		uint32_t		offset[VK_DESC_UNIFORM_COUNT];	// 0:uniform, 1:data uniform, 2:bones uniform
 	} descriptor_set;
-	
+
 	uint32_t			num_indexes; // value from most recent vk_bind_index() call
 	VkPipeline			last_pipeline;
 	Vk_Depth_Range		depth_range;
@@ -665,7 +665,7 @@ typedef struct {
 	VkDescriptorSet	color_descriptor;
 	VkDescriptorSet bloom_image_descriptor[1 + VK_NUM_BLUR_PASSES * 2];
 	VkDescriptorSet dglow_image_descriptor[1 + VK_NUM_BLUR_PASSES * 2];
-	
+
 	VkImage			depth_image;
 	VkImageView		depth_image_view;
 
@@ -674,7 +674,7 @@ typedef struct {
 
 	VkImage			color_image;
 	VkImageView		color_image_view;
-	
+
 	VkImage			refraction_extract_image;
 	VkImageView		refraction_extract_image_view;
 	VkDescriptorSet	refraction_extract_descriptor;
@@ -704,8 +704,8 @@ typedef struct {
 	struct {
 		struct {
 			VkSubpassDependency shader_to_color;
-			VkSubpassDependency color_to_shader; 
-			VkSubpassDependency present_final; 
+			VkSubpassDependency color_to_shader;
+			VkSubpassDependency present_final;
 		} subpass_deps;
 
 		vkRenderPass_t main;
@@ -741,7 +741,7 @@ typedef struct {
 		VkFramebuffer gamma[MAX_SWAPCHAIN_IMAGES];
 		VkFramebuffer screenmap;
 		VkFramebuffer capture;
-		
+
 		struct {
 			VkFramebuffer blur[VK_NUM_BLUR_PASSES * 2];
 			VkFramebuffer extract;
@@ -876,7 +876,7 @@ typedef struct {
 	uint32_t	pipelines_world_base;
 	int32_t		pipeline_create_count;
 
-	
+
 	// shader modules.
 	struct {
 		struct {
@@ -974,7 +974,7 @@ typedef struct {
 
 	uint32_t image_chunk_size;
 	uint32_t maxBoundDescriptorSets;
-	
+
 #ifdef USE_UPLOAD_QUEUE
 	VkFence aux_fence;
 	qboolean aux_fence_wait;
@@ -1208,7 +1208,7 @@ void		R_DebugGraphics( void );
 	VkResult	vk_allocate_tracked_memory( VkDevice device, const VkMemoryAllocateInfo* allocInfo, VkDeviceMemory* outMemory, const char* debugName, const char* file, int line, const char* function );
 	void		vk_allocate_tracked_memory_checked( VkDevice device, const VkMemoryAllocateInfo* allocInfo, VkDeviceMemory* outMemory, const char* debugName, const char* file, int line, const char* function );
 	void		vk_free_tracked_memory( VkDevice device, VkDeviceMemory memory );
-	
+
 	#define VK_CREATE_BUFFER( device, info, outBuffer, name )				vk_create_tracked_buffer( device, info, outBuffer, name, __FILE__, __LINE__, __func__ )
 	#define	VK_DESTROY_BUFFER( device, buffer )								vk_destroy_tracked_buffer( device, buffer )
 

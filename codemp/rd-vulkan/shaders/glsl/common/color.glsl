@@ -22,7 +22,7 @@
 #define AGEN_PORTAL						8
 
 #if defined(SHADER_FRAG) && defined(USE_VBO_MODEL)
-	bool needsShading( in int rgbType ) 
+	bool needsShading( in int rgbType )
 	{
 		return rgbType >= CGEN_LIGHTING_DIFFUSE &&
 			   rgbType != CGEN_FOG &&
@@ -40,7 +40,7 @@
 #endif
 
 #if defined(SHADER_VERT) && defined(USE_VBO_MODEL)
-	vec4 CalcColor( in int index, in vec3 position, in vec3 normal ) 
+	vec4 CalcColor( in int index, in vec3 position, in vec3 normal )
 	{
 		vec4 color = u_global.bundle[index].baseColor;
 		// ~sunny, tess.vertexColors is not uploaded to GPU for VBO models.
@@ -50,13 +50,13 @@
 		// vec3 _in_color = vec3(0.0); // unused vertColor
 	    // vec4 color = u_global.bundle[index].vertColor * _in_color + u_global.bundle[index].baseColor;
 
-		switch ( u_global.bundle[index].rgbGen ) 
+		switch ( u_global.bundle[index].rgbGen )
 		{
 			case CGEN_EXACT_VERTEX:
-				color = u_global.bundle[index].vertColor; // vec4(1.0)
+				color += u_global.bundle[index].vertColor; // white model vertices; preserve explicit alpha
 				break;
 			case CGEN_VERTEX:
-				color = u_global.bundle[index].vertColor; // tr.identityLight
+				color += u_global.bundle[index].vertColor; // tr.identityLight, with separately prepared alpha
 				break;
 			case CGEN_ONE_MINUS_VERTEX:
 				color += u_global.bundle[index].vertColor;

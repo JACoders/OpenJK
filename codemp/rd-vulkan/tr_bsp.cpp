@@ -278,14 +278,14 @@ static void R_LoadLightmaps( lump_t *l, lump_t *surfs, world_t &worldData ) {
 			int lightmapHeight = lightmapSize;
 			bool foundLightmap = true;
 
-			
+
 			if (!tr.worldInternalLightmapping)
 			{
 				Com_sprintf(filename, sizeof(filename), "maps/%s/lm_%04d.tga", worldData.baseName, i );
 
 				R_LoadImage(filename, &externalLightmap, &lightmapWidth, &lightmapHeight);
 			}
-			
+
 			if ( externalLightmap )
 			{
 				int newImageSize = lightmapWidth * lightmapHeight * 4 * 2;
@@ -366,7 +366,7 @@ static void R_LoadLightmaps( lump_t *l, lump_t *surfs, world_t &worldData ) {
 				}
 
 				if ( tr.worldInternalLightmapping )
-					vk_upload_image_data( 
+					vk_upload_image_data(
 						tr.lightmaps[lightmapnum],
 						xoff,
 						yoff,
@@ -436,7 +436,7 @@ static int FatLightmap(int lightmapnum)
 
 	if (tr.lightmapAtlasSize[0] > 0)
 		return 0;
-	
+
 	return lightmapnum;
 }
 
@@ -623,7 +623,7 @@ static void ParseFace( const dsurface_t *ds, const mapVert_t *verts, msurface_t 
 	cv->numIndices = numIndexes;
 	cv->ofsIndices = ofsIndexes;
 
-	
+
 	verts += LittleLong( ds->firstVert );
 
 	for ( i = 0 ; i < numPoints ; i++ ) {
@@ -637,10 +637,10 @@ static void ParseFace( const dsurface_t *ds, const mapVert_t *verts, msurface_t 
 
 		for ( j = 0; j < MAXLIGHTMAPS; j++ )
 		{
-			cv->points[i][VERTEX_LM+0+(j*2)] = FatPackU( 
+			cv->points[i][VERTEX_LM+0+(j*2)] = FatPackU(
 				LittleFloat( verts[i].lightmap[j][0] ), ds->lightmapNum[j] );
 
-			cv->points[i][VERTEX_LM+1+(j*2)] = FatPackV( 
+			cv->points[i][VERTEX_LM+1+(j*2)] = FatPackV(
 				LittleFloat( verts[i].lightmap[j][1] ), ds->lightmapNum[j] );
 
 			R_ColorShiftLightingBytes( verts[i].color[j], (byte *)&cv->points[i][VERTEX_COLOR+j], qtrue );
@@ -745,10 +745,10 @@ static void ParseMesh ( const dsurface_t *ds, const mapVert_t *verts, msurface_t
 		}
 		for ( j = 0; j < MAXLIGHTMAPS; j++ )
 		{
-			points[i].lightmap[j][0] = FatPackU( 
+			points[i].lightmap[j][0] = FatPackU(
 				LittleFloat( verts[i].lightmap[j][0] ), ds->lightmapNum[j] );
 
-			points[i].lightmap[j][1] = FatPackV( 
+			points[i].lightmap[j][1] = FatPackV(
 				LittleFloat( verts[i].lightmap[j][1] ), ds->lightmapNum[j] );
 
 			R_ColorShiftLightingBytes( verts[i].color[j], points[i].color[j], qtrue );
@@ -839,10 +839,10 @@ static void ParseTriSurf( const dsurface_t *ds, const mapVert_t *verts, msurface
 		}
 		for ( j = 0; j < MAXLIGHTMAPS; j++ )
 		{
-			tri->verts[i].lightmap[j][0] = FatPackU( 
+			tri->verts[i].lightmap[j][0] = FatPackU(
 				LittleFloat( verts[i].lightmap[j][0] ), ds->lightmapNum[j] );
 
-			tri->verts[i].lightmap[j][1] = FatPackV( 
+			tri->verts[i].lightmap[j][1] = FatPackV(
 				LittleFloat( verts[i].lightmap[j][1] ), ds->lightmapNum[j] );
 
 			R_ColorShiftLightingBytes( verts[i].color[j], tri->verts[i].color[j], qtrue );
@@ -2255,7 +2255,7 @@ static void R_LoadEntities( const lump_t *l, world_t &worldData ) {
 			R_RemapShader(value, s, "0");
 			continue;
 		}
- 		if (!Q_stricmp(keyname, "distanceCull")) {
+		if (!Q_stricmp(keyname, "distanceCull")) {
 			sscanf(value, "%f", &tr.distanceCull );
 			if (r_distanceCull && r_distanceCull->value)
 				tr.distanceCull = r_distanceCull->value;

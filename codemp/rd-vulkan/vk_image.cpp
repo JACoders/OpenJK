@@ -74,7 +74,7 @@ static imageScratch_t s_imageScratch;
 
 static byte* R_ImageScratchAlloc( imageScratchBuffer_t *scratch, size_t size )
 {
-	if ( scratch->size < size ) 
+	if ( scratch->size < size )
 	{
 		ri.Printf(
 			PRINT_ALL,
@@ -93,7 +93,7 @@ static byte* R_ImageScratchAlloc( imageScratchBuffer_t *scratch, size_t size )
 	return scratch->buffer;
 }
 
-void R_InitImageScratch(void) 
+void R_InitImageScratch(void)
 {
 	Com_Memset( &s_imageScratch, 0, sizeof(s_imageScratch) );
 }
@@ -107,7 +107,7 @@ static void R_FreeScratch( imageScratchBuffer_t* scratch )
 	scratch->size = 0;
 }
 
-void R_DestroyImageScratch( void ) 
+void R_DestroyImageScratch( void )
 {
 	R_FreeScratch( &s_imageScratch.upload );
 	R_FreeScratch( &s_imageScratch.resample );
@@ -370,7 +370,7 @@ VkSampler vk_find_sampler( const Vk_Sampler_Def *def ) {
 	return sampler;
 }
 
-uint32_t vk_find_memory_type_lazy( uint32_t memory_type_bits, VkMemoryPropertyFlags properties, 
+uint32_t vk_find_memory_type_lazy( uint32_t memory_type_bits, VkMemoryPropertyFlags properties,
 	VkMemoryPropertyFlags *outprops ) {
     VkPhysicalDeviceMemoryProperties memory_properties;
     uint32_t i;
@@ -426,7 +426,7 @@ static qboolean RawImage_HasAlpha( const byte *scan, const int numPixels )
 }
 #if 0
 void vk_record_buffer_memory_barrier( VkCommandBuffer cb, VkBuffer buffer, VkDeviceSize size, VkDeviceSize offset,
-	VkPipelineStageFlags src_stages, VkPipelineStageFlags dst_stages, 
+	VkPipelineStageFlags src_stages, VkPipelineStageFlags dst_stages,
 	VkAccessFlags src_access, VkAccessFlags dst_access ) {
 
 	VkBufferMemoryBarrier barrier;
@@ -443,8 +443,8 @@ void vk_record_buffer_memory_barrier( VkCommandBuffer cb, VkBuffer buffer, VkDev
 	qvkCmdPipelineBarrier(cb, src_stages, dst_stages, 0, 0, NULL, 1, &barrier, 0, NULL);
 }
 #endif
-void vk_record_image_layout_transition( VkCommandBuffer cmdBuf, VkImage image, 
-	VkImageAspectFlags image_aspect_flags, 
+void vk_record_image_layout_transition( VkCommandBuffer cmdBuf, VkImage image,
+	VkImageAspectFlags image_aspect_flags,
 	VkImageLayout old_layout, VkImageLayout new_layout, uint32_t src_stage_override, uint32_t dst_stage_override )
 {
 	VkImageMemoryBarrier barrier;
@@ -534,7 +534,7 @@ void vk_record_image_layout_transition( VkCommandBuffer cmdBuf, VkImage image,
 
 void vk_upload_image( image_t *image, byte *pic ) {
 
-	Image_Upload_Data upload_data;
+	Image_Upload_Data upload_data = {};
 	int w, h;
 
 	vk_generate_image_upload_data( image, pic, &upload_data );
@@ -598,7 +598,7 @@ void vk_generate_image_upload_data(image_t* image, byte* data, Image_Upload_Data
 	int miplevel;
 
 	qboolean compressed = qfalse;
-	int bytesPerPixel = 4;
+	const int bytesPerPixel = 4;
 	int write_offset = 0;
 
 	if (image->flags & IMGFLAG_NOSCALE) {
@@ -653,7 +653,8 @@ void vk_generate_image_upload_data(image_t* image, byte* data, Image_Upload_Data
 			VK_FORMAT_B4G4R4A4_UNORM_PACK16 :
 			VK_FORMAT_A1R5G5B5_UNORM_PACK16;
 
-		//bytesPerPixel = 2;
+		// Keep CPU mip data in RGBA. vk_upload_image_data converts the complete
+		// mip chain to the selected 16-bit GPU format exactly once.
 	}
 
 	upload_data->buffer_size = R_CalcUploadSize(
@@ -1196,7 +1197,7 @@ static void allocate_and_bind_image_memory( VkImage image ) {
 		alloc_info.memoryTypeIndex = vk_find_memory_type(memory_requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
 		result = VK_ALLOCATE_MEMORY(vk.device, &alloc_info, &memory, "imag memory" );
-		
+
 		if (result < 0) {
 			ri.Error(ERR_DROP, "%s", va("GPU memory heap overflow: Code %i", result));
 			vk_restart_swapchain( __func__ );
@@ -1436,7 +1437,7 @@ image_t *R_CreateImage( const char *name, byte *pic, int width, int height, imgF
 	const char *psNewName = GenerateImageMappingName(name);
 	//Q_strncpyz(image->imgName, psNewName, sizeof(image->imgName));
 	R_Add_AllocatedImage(image);
-#endif 
+#endif
 
     return image;
 }
@@ -1519,7 +1520,7 @@ void RE_UploadCinematic( int cols, int rows, const byte *data, int client, qbool
 	image_t *image;
 
     if ( !tr.scratchImage[client] ) {
-		tr.scratchImage[client] = R_CreateImage(va("*scratch%i", client), (byte*)data, cols, rows, 
+		tr.scratchImage[client] = R_CreateImage(va("*scratch%i", client), (byte*)data, cols, rows,
 			IMGFLAG_CLAMPTOEDGE | IMGFLAG_RGB | IMGFLAG_NOSCALE | IMGFLAG_NO_COMPRESSION);
 		return;
     }

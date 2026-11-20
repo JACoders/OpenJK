@@ -444,7 +444,7 @@ void VBO_PushData( int itemIndex, shaderCommands_t *input)
 	input->shader->curVertexes += input->numVertexes;
 	input->shader->curIndexes += input->numIndexes;
 
-	//Com_Printf( "%s: vert %i (of %i), ind %i (of %i)\n", input->shader->name, 
+	//Com_Printf( "%s: vert %i (of %i), ind %i (of %i)\n", input->shader->name,
 	//	input->shader->curVertexes, input->shader->numVertexes,
 	//	input->shader->curIndexes, input->shader->numIndexes );
 }
@@ -487,7 +487,7 @@ static void vk_release_model_vbo( uint32_t index )
 
 	if ( tr.vbos[index]->buffer )
 		VK_DESTROY_BUFFER( vk.device, tr.vbos[index]->buffer );
-	
+
 	if ( tr.vbos[index]->memory )
 		VK_FREE_MEMORY( vk.device, tr.vbos[index]->memory );
 
@@ -511,7 +511,7 @@ static void vk_release_model_ibo( uint32_t index )
 
 	if ( tr.ibos[index]->buffer )
 		VK_DESTROY_BUFFER( vk.device, tr.ibos[index]->buffer );
-	
+
 	if ( tr.ibos[index]->memory )
 		VK_FREE_MEMORY( vk.device, tr.ibos[index]->memory );
 
@@ -912,7 +912,7 @@ int get_mdxm_stride( void ) {
 	stride += sizeof (*attr.bonerefs) * 4;
 	stride += sizeof (*attr.weights) * 4;
 	stride += sizeof (*attr.tangents);
-	
+
 	vk.ghoul2_vbo_stride = stride;
 
 	return stride;
@@ -930,7 +930,7 @@ int get_mdv_stride( void ) {
 	stride += sizeof(*attr.normals);
 	stride += sizeof(*attr.texcoords);
 	stride += sizeof(*attr.tangents);
-	
+
 	vk.mdv_vbo_stride = stride;
 
 	return stride;
@@ -958,9 +958,9 @@ void R_BuildMDXM( model_t *mod, mdxmHeader_t *mdxm )
 		vboModel->numVBOMeshes = mdxm->numSurfaces;
 		vboModel->vboMeshes = (mdxmVBOMesh_t *)ri.Hunk_Alloc( sizeof (mdxmVBOMesh_t) * (mdxm->numSurfaces ), h_low );
 		vboMeshes = vboModel->vboMeshes;
-		
-		surf = (mdxmSurface_t *)( (byte *)lod + sizeof (mdxmLOD_t) + ( mdxm->numSurfaces * sizeof (mdxmLODSurfOffset_t) ) );		
-		
+
+		surf = (mdxmSurface_t *)( (byte *)lod + sizeof (mdxmLOD_t) + ( mdxm->numSurfaces * sizeof (mdxmLODSurfOffset_t) ) );
+
 		mdxm_attributes_t attr = {};
 
 		byte *data;
@@ -1084,7 +1084,7 @@ void R_BuildMDXM( model_t *mod, mdxmHeader_t *mdxm )
 					float weight = G2_GetVertBoneWeightNotSlow( &v[k], w );
 					int packedIndex = G2_GetVertBoneIndex( &v[k], w );
 
-					attr.weights[w] = (byte)(weight * 255.0f);		
+					attr.weights[w] = (byte)(weight * 255.0f);
 					attr.bonerefs[w] = boneRef[packedIndex];
 
 					lastWeight -= attr.weights[w];
@@ -1177,7 +1177,7 @@ void R_BuildMDXM( model_t *mod, mdxmHeader_t *mdxm )
 }
 #endif
 
-void R_BuildMD3( model_t *mod, mdvModel_t *mdvModel ) 
+void R_BuildMD3( model_t *mod, mdvModel_t *mdvModel )
 {
 	if ( !vk.vboMdvActive )
 		return;
@@ -1280,7 +1280,7 @@ void R_BuildMD3( model_t *mod, mdvModel_t *mdvModel )
 		ri.Hunk_FreeTempMemory(tangentsf);
 
 		st = surf->st;
-		for ( j = 0; j < surf->numVerts; j++, st++ ) 
+		for ( j = 0; j < surf->numVerts; j++, st++ )
 		{
 			(*attr.texcoords)[0] = st->st[0];
 			(*attr.texcoords)[1] = st->st[1];
@@ -1459,7 +1459,7 @@ void R_BuildWorldVBO(msurface_t *surf, int surfCount)
 	}
 
 	VBO_Cleanup();
-	
+
 	Com_Memset( vbo, 0, sizeof( *vbo ) );
 
 	vbo_size = 0;
