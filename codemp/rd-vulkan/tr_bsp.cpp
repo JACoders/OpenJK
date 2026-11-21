@@ -1612,7 +1612,7 @@ static void R_MovePatchSurfacesToHunk( world_t &worldData ) {
 		memcpy( hunkgrid->widthLodError, grid->widthLodError, grid->width * 4 );
 
 		hunkgrid->heightLodError = (float *)Hunk_Alloc( grid->height * 4, h_low );
-		memcpy( grid->heightLodError, grid->heightLodError, grid->height * 4 );
+		memcpy( hunkgrid->heightLodError, grid->heightLodError, grid->height * 4 );
 
 		R_FreeSurfaceGridMesh( grid );
 
@@ -2394,7 +2394,11 @@ void RE_LoadWorldMap_Actual( const char *name, world_t &worldData, int index )
 	R_LoadVisibility( &header->lumps[LUMP_VISIBILITY], worldData );
 
 #ifdef USE_VBO
-	R_BuildWorldVBO(s_worldData.surfaces, s_worldData.numsurfaces);
+	// The single global world VBO belongs to the main map. Registering an
+	// instanced BSP must not rebuild it outside the map-loading phase: large
+	// grid flushes then take the runtime path and lose the VBO's geometry.
+	if (!index)
+		R_BuildWorldVBO(worldData.surfaces, worldData.numsurfaces);
 #endif
 
 	worldData.dataSize = (byte *)Hunk_Alloc(0, h_low) - startMarker;

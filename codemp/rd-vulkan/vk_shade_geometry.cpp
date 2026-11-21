@@ -1546,9 +1546,12 @@ void R_BindAnimatedImage( const textureBundle_t *bundle ) {
 		index = Q_ftol( tess.shaderTime * bundle->imageAnimationSpeed * FUNCTABLE_SIZE );
 		index >>= FUNCTABLE_SIZE2;
 
-		if ( index < 0 ) {
-			index = 0;	// may happen with shader time offsets
-		}
+	}
+
+	// Both shader-time offsets and explicit entity animation indices can be negative.
+	// Clamp before either one-shot selection or modulo, which preserves the sign.
+	if ( index < 0 ) {
+		index = 0;
 	}
 
 	if ( bundle->oneShotAnimMap )
@@ -2216,6 +2219,7 @@ void RB_SurfaceSpritesVBO( srfSprites_t *surf )
 		return;
 
 	RB_EndSurface();
+	if (vk.geometry_buffer_size_new) return;
 
 	int current_ent = -1;
 	uint32_t i, j, offset, firstOffset, pipeline;
@@ -2290,6 +2294,7 @@ void RB_SurfaceSpritesVBO( srfSprites_t *surf )
 			0,											// global (drawcall)
 			SS_UNPACK_SSBO_OFFSET( group->def.ssbo_bits )	// surface sprite stage
 		};
+		if (offsets[0] == ~0U || vk.geometry_buffer_size_new) break;
 
 		VkDescriptorSet sets[4] = {
 			vk.cmd->uniform_descriptor,

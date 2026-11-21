@@ -176,8 +176,10 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
     if ( surface_caps.maxImageCount == 0 && present_mode == VK_PRESENT_MODE_FIFO_KHR ) {
 		image_count = MAX( MIN_SWAPCHAIN_IMAGES_FIFO_0, surface_caps.minImageCount );
 	} else if ( surface_caps.maxImageCount > 0 ) {
-        image_count = MIN( MIN( image_count, surface_caps.maxImageCount ), MAX_SWAPCHAIN_IMAGES );
+        image_count = MIN( image_count, surface_caps.maxImageCount );
     }
+    if (image_count > MAX_SWAPCHAIN_IMAGES)
+        ri.Error(ERR_FATAL, "Vulkan: surface requires %u swapchain images, renderer supports %u", image_count, MAX_SWAPCHAIN_IMAGES);
 
     ri.Printf( PRINT_ALL, "selected presentation mode: %s, image count: %i\n", vk_pmode_to_str( present_mode ), image_count );
 

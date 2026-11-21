@@ -932,7 +932,7 @@ typedef struct srfFlare_s {
 #define SS_MAX_GROUP_CMD					1024
 
 #define SS_ENT_BITS							11
-#define SS_VBO_BITS							10
+#define SS_VBO_BITS							12
 #define SS_FOG_BITS							7
 #define SS_ENT_MASK							((1U << SS_ENT_BITS) - 1)
 #define SS_VBO_MASK							((1U << SS_VBO_BITS) - 1)
@@ -1696,10 +1696,10 @@ typedef struct trGlobals_s {
 	int						currentLevel;
 
 	int						numVBOs;
-	VBO_t					*vbos[4069];
+	VBO_t					*vbos[MAX_VBOS];
 
 	int						numIBOs;
-	IBO_t					*ibos[4069];
+	IBO_t					*ibos[MAX_VBOS];
 
 #ifdef _G2_GORE
 	VBO_t					*goreVBO;
@@ -2093,7 +2093,8 @@ typedef byte color4ub_t[4];
 
 typedef struct stageVars
 {
-	color4ub_t	colors[NUM_TEXTURE_BUNDLES][SHADER_MAX_VERTEXES];
+	// Stencil shadow volumes upload original and extruded vertex colors together.
+	color4ub_t	colors[NUM_TEXTURE_BUNDLES][SHADER_MAX_VERTEXES * 2];
 	vec2_t		texcoords[NUM_TEXTURE_BUNDLES][SHADER_MAX_VERTEXES];
     vec2_t      *texcoordPtr[NUM_TEXTURE_BUNDLES];
 } stageVars_t;
