@@ -177,6 +177,9 @@ static void vk_render_splash( void )
 	VkImageBlit					imageBlit;
 	float						ratio;
 
+	if (!vk.swapchainTransferDst || ri.VK_IsMinimized())
+		return;
+
 	ratio = ( (float)( SCREEN_WIDTH * glConfig.vidHeight ) / (float)( SCREEN_HEIGHT * glConfig.vidWidth ) );
 
 	if ( cl_ratioFix->integer && ratio >= 0.74f && ratio <= 0.76f ){
@@ -201,7 +204,11 @@ static void vk_render_splash( void )
 	vk_flush_staging_buffer( qfalse );
 #endif
 
-	qvkAcquireNextImageKHR( vk.device, vk.swapchain, 1 * 1000000000ULL, vk.cmd->image_acquired, VK_NULL_HANDLE, &vk.cmd->swapchain_image_index );
+	const VkResult acquired = qvkAcquireNextImageKHR( vk.device, vk.swapchain, 1 * 1000000000ULL, vk.cmd->image_acquired, VK_NULL_HANDLE, &vk.cmd->swapchain_image_index );
+	if (acquired != VK_SUCCESS && acquired != VK_SUBOPTIMAL_KHR) {
+		ri.Printf(PRINT_WARNING, "Skipping Vulkan splash: %s\n", vk_result_string(acquired));
+		return;
+	}
 	imageBuffer = vk.swapchain_images[vk.cmd->swapchain_image_index];
 
 	// begin the command buffer

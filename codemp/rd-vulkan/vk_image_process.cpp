@@ -259,20 +259,19 @@ Mipmap textures are used in 3D scenes to decrease the time required to
 render a scene. They also improve the scene's realism.
 ================
 */
-void R_MipMap( byte *out, byte *in, int width, int height ) {
+bool R_MipMap( byte *out, byte *in, int width, int height ) {
     int		i, j;
     int		row;
 
     if (in == NULL)
-        return;
+        return true;
 
     if (!r_simpleMipMaps->integer) {
-        R_MipMap2((unsigned*)out, (unsigned*)in, width, height);
-        return;
+        return R_MipMap2((unsigned*)out, (unsigned*)in, width, height);
     }
 
     if (width == 1 && height == 1) {
-        return;
+        return true;
     }
 
     row = width * 4;
@@ -287,7 +286,7 @@ void R_MipMap( byte *out, byte *in, int width, int height ) {
             out[2] = (in[2] + in[6]) >> 1;
             out[3] = (in[3] + in[7]) >> 1;
         }
-        return;
+        return true;
     }
 
     for (i = 0; i < height; i++, in += row) {
@@ -298,9 +297,10 @@ void R_MipMap( byte *out, byte *in, int width, int height ) {
             out[3] = (in[3] + in[7] + in[row + 3] + in[row + 7]) >> 2;
         }
     }
+    return true;
 }
 
-void R_MipMap2( unsigned * const out, unsigned * const in, int inWidth, int inHeight ) {
+bool R_MipMap2( unsigned * const out, unsigned * const in, int inWidth, int inHeight ) {
     int			i, j, k;
     byte        *outpix;
     int			inWidthMask, inHeightMask;
@@ -308,8 +308,15 @@ void R_MipMap2( unsigned * const out, unsigned * const in, int inWidth, int inHe
     int			outWidth, outHeight;
     unsigned    *temp;
 
-    outWidth = inWidth >> 1;
-    outHeight = inHeight >> 1;
+    if (inWidth == 1 && inHeight == 1) {
+        if (out != in) Com_Memcpy(out, in, 4);
+        return true;
+    }
+    // The shorter axis reaches one before the longer axis for rectangular
+    // textures. Continue the same wrapped HQ filter through the remaining
+    // mip levels; the singleton axis simply contributes repeated samples.
+    outWidth = std::max(1, inWidth >> 1);
+    outHeight = std::max(1, inHeight >> 1);
 
     if (out == in)
         temp = (unsigned int*)ri.Hunk_AllocateTempMemory(outWidth * outHeight * 4);
@@ -352,6 +359,7 @@ void R_MipMap2( unsigned * const out, unsigned * const in, int inWidth, int inHe
         Com_Memcpy(out, temp, outWidth * outHeight * 4);
         ri.Hunk_FreeTempMemory(temp);
     }
+    return true;
 }
 
 /*

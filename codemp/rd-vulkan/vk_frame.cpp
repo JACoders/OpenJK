@@ -354,13 +354,19 @@ static qboolean vk_find_screenmap_drawsurfs( void )
     }
 }
 
-void vk_begin_frame( void )
+static void vk_frame_check_result(VkResult result, const char *operation)
+{
+	if (result != VK_SUCCESS)
+		ri.Error(ERR_FATAL, "Vulkan: %s returned %s", operation, vk_result_string(result));
+}
+
+qboolean vk_begin_frame( void )
 {
 	VkCommandBufferBeginInfo begin_info;
 	VkResult res;
 
 	if ( vk.frame_count++ ) // might happen during stereo rendering
-		return;
+		return qtrue;
 
 #ifdef USE_UPLOAD_QUEUE
 	vk_flush_staging_buffer( qtrue );
@@ -369,18 +375,11 @@ void vk_begin_frame( void )
 	vk.cmd = &vk.tess[ vk.cmd_index ];
 
 	if ( vk.cmd->waitForFence ) {
-		vk.cmd->waitForFence = qfalse;
 		res = qvkWaitForFences( vk.device, 1, &vk.cmd->rendering_finished_fence, VK_FALSE, 1e10 );
-		if ( res != VK_SUCCESS ) {
-			if ( res == VK_ERROR_DEVICE_LOST ) {
-				// silently discard previous command buffer
-				ri.Printf( PRINT_WARNING, "Vulkan: %s returned %s", "vkWaitForFences", vk_result_string( res ) );
-			}
-			else {
-				ri.Error( ERR_FATAL, "Vulkan: %s returned %s", "vkWaitForFences", vk_result_string( res ) );
-			}
-		}
-		VK_CHECK( qvkResetFences( vk.device, 1, &vk.cmd->rendering_finished_fence ) );
+		// A timeout or lost device does not release the pending command buffer.
+		vk_frame_check_result(res, "vkWaitForFences");
+		vk_frame_check_result(qvkResetFences(vk.device, 1, &vk.cmd->rendering_finished_fence), "vkResetFences");
+		vk.cmd->waitForFence = qfalse;
     }
 
 	if ( !ri.VK_IsMinimized() && !vk.cmd->swapchain_image_acquired ) {
@@ -389,17 +388,30 @@ _retry:
         res = qvkAcquireNextImageKHR( vk.device, vk.swapchain, 5 * 1000000000ULL, vk.cmd->image_acquired, VK_NULL_HANDLE, &vk.cmd->swapchain_image_index );
 		// when running via RDP: "Application has already acquired the maximum number of images (0x2)"
 		// probably caused by "device lost" errors
-		if ( res < 0 ) {
+		if ( res == VK_ERROR_OUT_OF_DATE_KHR && ri.VK_IsMinimized() ) {
+			// Recreate after restore, when the surface has a usable extent again.
+		} else if ( res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR ) {
 			if ( res == VK_ERROR_OUT_OF_DATE_KHR && retry == qfalse ) {
 				// swapchain re-creation needed
 				retry = qtrue;
 				vk_restart_swapchain( __func__ );
 				goto _retry;
-			} else {
+			} else if ( res != VK_TIMEOUT && res != VK_NOT_READY ) {
 				ri.Error( ERR_FATAL, "vkAcquireNextImageKHR returned %s", vk_result_string( res ) );
 			}
+		} else {
+			vk.cmd->swapchain_image_acquired = qtrue;
 		}
-        vk.cmd->swapchain_image_acquired = qtrue;
+	}
+
+	if ( !vk.cmd->swapchain_image_acquired ) {
+		// FBO rendering still supports background capture. Direct rendering
+		// cannot record a render pass against an unacquired swapchain image.
+		vk.cmd->swapchain_image_index = 0;
+		if ( !vk.fboActive ) {
+			vk.frame_count = 0;
+			return qfalse;
+		}
 	}
     
     begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -407,9 +419,9 @@ _retry:
     begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     begin_info.pInheritanceInfo = VK_NULL_HANDLE;
 
-    VK_CHECK( qvkBeginCommandBuffer( vk.cmd->command_buffer, &begin_info ) );
+    vk_frame_check_result(qvkBeginCommandBuffer(vk.cmd->command_buffer, &begin_info), "vkBeginCommandBuffer");
 
-	if ( vk.swapchain_images_inited[ vk.cmd->swapchain_image_index ] == qfalse ) {
+	if ( vk.cmd->swapchain_image_acquired && vk.swapchain_images_inited[ vk.cmd->swapchain_image_index ] == qfalse ) {
 		// perform initial swapchain image layout transition
 		vk.swapchain_images_inited[ vk.cmd->swapchain_image_index ] = qtrue;
 		vk_record_image_layout_transition( vk.cmd->command_buffer, vk.swapchain_images[ vk.cmd->swapchain_image_index ],
@@ -471,6 +483,7 @@ _retry:
     // other stats
     vk.stats.push_size = 0;
 #endif
+	return qtrue;
 }
 
 void vk_release_indirect_buffers( void )
@@ -505,8 +518,8 @@ static void vk_resize_geometry_buffer( void )
 
     vk_end_render_pass();
 
-    VK_CHECK(qvkEndCommandBuffer(vk.cmd->command_buffer));
-    
+    vk_frame_check_result(qvkEndCommandBuffer(vk.cmd->command_buffer), "vkEndCommandBuffer");
+
     //VK_CHECK(qvkResetCommandBuffer(vk.cmd->command_buffer, (VkCommandBufferResetFlagBits)1));
     //VK_CHECK(qvkResetCommandBuffer(vk.cmd->command_buffer, 0);
 
@@ -529,7 +542,7 @@ void vk_wait_idle( void )
 
 void vk_queue_wait_idle( void )
 {
-	VK_CHECK( qvkQueueWaitIdle( vk.queue ) );
+	vk_frame_check_result(qvkQueueWaitIdle(vk.queue), "vkQueueWaitIdle");
 }
 
 void vk_release_resources( void ) {
@@ -642,7 +655,7 @@ void vk_end_frame( void )
                 qvkCmdDraw(vk.cmd->command_buffer, 4, 1, 0, 0);
             }
 
-            if ( !ri.VK_IsMinimized() ) {
+            if ( vk.cmd->swapchain_image_acquired ) {
                 vk_end_render_pass();
 
                 vk.renderWidth = gls.windowWidth;
@@ -661,15 +674,15 @@ void vk_end_frame( void )
 
     vk_end_render_pass();
 
-    VK_CHECK( qvkEndCommandBuffer( vk.cmd->command_buffer ) );
- 
-    // Queue submission and synchronization 
+    vk_frame_check_result(qvkEndCommandBuffer(vk.cmd->command_buffer), "vkEndCommandBuffer");
+
+    // Queue submission and synchronization
     submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submit_info.pNext = NULL;
     submit_info.commandBufferCount = 1;
     submit_info.pCommandBuffers = &vk.cmd->command_buffer;
 
-    if ( !ri.VK_IsMinimized() ) {
+    if ( vk.cmd->swapchain_image_acquired ) {
 #ifdef USE_UPLOAD_QUEUE
 		if ( vk.image_uploaded != VK_NULL_HANDLE ) {
 			waits[0] = vk.cmd->image_acquired;
@@ -719,7 +732,7 @@ void vk_end_frame( void )
         submit_info.pSignalSemaphores = NULL;
     }
 
-    VK_CHECK( qvkQueueSubmit( vk.queue, 1, &submit_info, vk.cmd->rendering_finished_fence ) );
+    vk_frame_check_result(qvkQueueSubmit( vk.queue, 1, &submit_info, vk.cmd->rendering_finished_fence ), "vkQueueSubmit");
     vk.cmd->waitForFence = qtrue;
 
     // presentation may take undefined time to complete, we can't measure it in a reliable way
@@ -733,7 +746,7 @@ void vk_present_frame( void )
 	VkPresentInfoKHR present_info;
 	VkResult res;
 
-	if ( ri.VK_IsMinimized() || !vk.cmd->swapchain_image_acquired )
+	if ( !vk.cmd->swapchain_image_acquired )
 		return;
 
 	if ( !vk.cmd->waitForFence ) {
@@ -759,12 +772,10 @@ void vk_present_frame( void )
 		case VK_SUBOPTIMAL_KHR:
 		case VK_ERROR_OUT_OF_DATE_KHR:
 			// swapchain re-creation needed
-			vk_restart_swapchain( __func__ );
+			if ( !ri.VK_IsMinimized() )
+				vk_restart_swapchain( __func__ );
 			break;
 		case VK_ERROR_DEVICE_LOST:
-			// we can ignore that
-			ri.Printf( PRINT_DEVELOPER, "vkQueuePresentKHR: device lost\n" );
-			break;
 		default:
 			// or we don't
 			ri.Error( ERR_FATAL, "vkQueuePresentKHR returned %s", vk_result_string( res ) );
@@ -810,7 +821,22 @@ void vk_read_pixels( byte *buffer, uint32_t width, uint32_t height )
     uint32_t i, n;
     qboolean invalidate_ptr;
 
-    VK_CHECK(qvkWaitForFences(vk.device, 1, &vk.cmd->rendering_finished_fence, VK_FALSE, 1e12));
+    if (!buffer || width == 0 || height == 0)
+        return;
+
+    if (width > uint32_t(gls.captureWidth) || height > uint32_t(gls.captureHeight) ||
+        size_t(width) > SIZE_MAX / 3 / height)
+        ri.Error(ERR_DROP, "Vulkan: invalid framebuffer capture dimensions %u x %u", width, height);
+
+    // Levelshots/video commands may arrive before the first submitted frame,
+    // or after presentation released the direct-rendered image. Never wait on
+    // an unsignaled fence or read an image the presentation engine owns.
+    if (!vk.cmd || !vk.cmd->waitForFence || (!vk.fboActive && !vk.cmd->swapchain_image_acquired)) {
+        Com_Memset(buffer, 0, size_t(width) * height * 3);
+        return;
+    }
+
+    vk_frame_check_result(qvkWaitForFences(vk.device, 1, &vk.cmd->rendering_finished_fence, VK_FALSE, 1e12), "vkWaitForFences capture");
 
     if (vk.fboActive) {
         if (vk.capture.image) {

@@ -2222,7 +2222,7 @@ void RB_SurfaceSpritesVBO( srfSprites_t *surf )
 	if (vk.geometry_buffer_size_new) return;
 
 	int current_ent = -1;
-	uint32_t i, j, offset, firstOffset, pipeline;
+	uint32_t i, j, firstOffset, pipeline;
 	float push_constants[16]; // mvp transform
 
 	for ( i = 0; i < tr.ss.groups_count; i++ )

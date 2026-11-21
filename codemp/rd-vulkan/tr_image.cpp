@@ -126,8 +126,8 @@ R_SumOfUsedImages
 float R_SumOfUsedImages( qboolean bUseFormat )
 {
 	int	total = 0;
-	image_t *pImage;
 #if 0
+	image_t *pImage;
 					  R_Images_StartIteration();
 	while ( (pImage = R_Images_GetNextIteration()) != NULL)
 	{

@@ -629,8 +629,8 @@ void vk_generate_image_upload_data(image_t* image, byte* data, Image_Upload_Data
 
 	if (!(image->flags & IMGFLAG_LIGHTMAP)) {
 		while (scaled_width > glConfig.maxTextureSize || scaled_height > glConfig.maxTextureSize) {
-			scaled_width >>= 1;
-			scaled_height >>= 1;
+			scaled_width = std::max(1, scaled_width >> 1);
+			scaled_height = std::max(1, scaled_height >> 1);
 		}
 	}
 
