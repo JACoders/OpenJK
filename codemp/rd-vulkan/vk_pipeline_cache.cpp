@@ -3,12 +3,43 @@
 #include "vk_pipeline_cache_file.h"
 #include <vector>
 
-static void vk_pipeline_cache_path(char *path, size_t size,
-                                   const VkPhysicalDeviceProperties &props) {
+static void vk_pipeline_cache_path( char *path, size_t size, const VkPhysicalDeviceProperties &props ) 
+{
     // .dat is readable from the writable home even on pure servers. It is
     // renderer cache data and never participates in asset/pak checksums.
-    Com_sprintf(path, size, "cache/vulkan/pipelines-%s-%08x-%08x-%08x.dat",
-        ARCH_STRING, props.vendorID, props.deviceID, props.driverVersion);
+    Com_sprintf( path, size, "cache/vulkan/pipelines-%s-%08x-%08x-%08x.dat",
+        ARCH_STRING, props.vendorID, props.deviceID, props.driverVersion );
+}
+
+size_t vk_get_pipeline_cache_file_size( void )
+{
+    char                        path[MAX_QPATH];
+    fileHandle_t                handle = 0;
+    VkPhysicalDeviceProperties  props;
+
+    qvkGetPhysicalDeviceProperties( vk.physical_device, &props );
+    vk_pipeline_cache_path( path, sizeof(path), props );
+
+    const long size = ri.FS_FOpenFileRead( path, &handle, qfalse );
+
+    if ( handle )
+        ri.FS_FCloseFile(handle);
+
+    return
+        size > 0 ? (size_t)size : 0;
+}
+
+size_t vk_get_pipeline_cache_size( void )
+{
+    if ( vk.pipelineCache == VK_NULL_HANDLE )
+        return 0;
+
+    size_t size = 0;
+
+    if ( qvkGetPipelineCacheData( vk.device, vk.pipelineCache, &size, NULL ) != VK_SUCCESS )
+        return 0;
+
+    return size;
 }
 
 void vk_create_pipeline_cache(void) {

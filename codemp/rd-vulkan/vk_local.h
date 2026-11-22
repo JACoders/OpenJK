@@ -1033,9 +1033,13 @@ qboolean	vk_select_surface_format( VkPhysicalDevice physical_device, VkSurfaceKH
 void		vk_setup_surface_formats( VkPhysicalDevice physical_device );
 qboolean	R_CanMinimize( void );
 
-// pipeline
+// pipeline cache
 void		vk_create_pipeline_cache( void );
 void		vk_save_pipeline_cache( void );
+size_t		vk_get_pipeline_cache_file_size( void );
+size_t		vk_get_pipeline_cache_size( void );
+
+// pipeline
 void		vk_create_pipelines(void);
 void		vk_alloc_persistent_pipelines( void );
 void		vk_create_descriptor_layout( void );

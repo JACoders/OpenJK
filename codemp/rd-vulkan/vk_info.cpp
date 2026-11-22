@@ -460,6 +460,12 @@ void vk_info_f( void ) {
 
     ri.Printf(PRINT_ALL, "pipeline handles: %i\n", vk.pipeline_create_count);
     ri.Printf(PRINT_ALL, "pipeline descriptors: %i, base: %i\n", vk.pipelines_count, vk.pipelines_world_base);
+    ri.Printf(PRINT_ALL, "pipeline cache memory: %uKb\n", (unsigned)(vk_get_pipeline_cache_size() / 1024));  
+    if ( r_pipelineCache->integer )
+        ri.Printf(PRINT_ALL, "pipeline cache persistent: %uKb\n\n", (unsigned)(vk_get_pipeline_cache_file_size() / 1024));
+    else
+        ri.Printf(PRINT_ALL, "pipeline cache persistent: disabled\n\n");
+
     ri.Printf(PRINT_ALL, "image chunks: %i\n", vk_world.num_image_chunks);
 
     for ( uint32_t i = 0; i < vk_world.num_image_chunks; i++ )
