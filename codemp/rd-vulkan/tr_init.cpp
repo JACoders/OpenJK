@@ -184,6 +184,7 @@ cvar_t	*r_patchStitching;
 // Vulkan
 cvar_t	*r_defaultImage;
 cvar_t	*r_device;
+cvar_t 	*r_pipelineCache;
 //cvar_t	*r_stencilbits;
 cvar_t	*r_ext_multisample;
 cvar_t	*r_ext_supersample;
@@ -907,6 +908,7 @@ void R_Register( void )
 	r_maxpolyverts						= ri.Cvar_Get( "r_maxpolyverts",					XSTRING( DEFAULT_MAX_POLYVERTS ),	CVAR_NONE, "" );
 
 	// Vulkan
+	r_pipelineCache 					= ri.Cvar_Get("r_pipelineCache", 					"1", 						CVAR_ARCHIVE_ND,"Reuse compiled Vulkan pipelines between renderer restarts and game launches");
 	r_defaultImage						= ri.Cvar_Get("r_defaultImage",						"",							CVAR_ARCHIVE_ND | CVAR_LATCH, "");
 	r_device							= ri.Cvar_Get("r_device",							"-1",						CVAR_ARCHIVE_ND | CVAR_LATCH, "Select physical device to render:\n" \
 		" 0+ - use explicit device index\n" \

@@ -355,6 +355,7 @@ extern PFN_vkCreateImage								qvkCreateImage;
 extern PFN_vkCreateImageView							qvkCreateImageView;
 extern PFN_vkCreatePipelineLayout						qvkCreatePipelineLayout;
 extern PFN_vkCreatePipelineCache						qvkCreatePipelineCache;
+extern PFN_vkGetPipelineCacheData						qvkGetPipelineCacheData;
 extern PFN_vkCreateRenderPass							qvkCreateRenderPass;
 extern PFN_vkCreateSampler								qvkCreateSampler;
 extern PFN_vkCreateSemaphore							qvkCreateSemaphore;
@@ -1033,6 +1034,8 @@ void		vk_setup_surface_formats( VkPhysicalDevice physical_device );
 qboolean	R_CanMinimize( void );
 
 // pipeline
+void		vk_create_pipeline_cache( void );
+void		vk_save_pipeline_cache( void );
 void		vk_create_pipelines(void);
 void		vk_alloc_persistent_pipelines( void );
 void		vk_create_descriptor_layout( void );
@@ -1213,9 +1216,9 @@ void		R_DebugGraphics( void );
 
 	#define	VK_FREE_MEMORY( device, memory )								vk_free_tracked_memory( device, memory )
 #else
-	#define VK_CREATE_BUFFER(device, info, outBuffer, name)				VK_CHECK( qvkCreateBuffer( device, info, NULL, outBuffer ) )
+	#define VK_CREATE_BUFFER(device, info, outBuffer, name)				VK_REQUIRE_SUCCESS( qvkCreateBuffer( device, info, NULL, outBuffer ) )
 	#define VK_DESTROY_BUFFER(device, buffer)							qvkDestroyBuffer( device, buffer, NULL )
 	#define VK_ALLOCATE_MEMORY(device, info, outMemory, name)			qvkAllocateMemory( device, info, NULL, outMemory )
-	#define VK_ALLOCATE_MEMORY_CHECK(device, info, outMemory, name)		VK_CHECK( qvkAllocateMemory( device, info, NULL, outMemory ) )
+	#define VK_ALLOCATE_MEMORY_CHECK(device, info, outMemory, name)		VK_REQUIRE_SUCCESS( qvkAllocateMemory( device, info, NULL, outMemory ) )
 	#define VK_FREE_MEMORY(device, memory)								qvkFreeMemory( device, memory, NULL )
 #endif // USE_VK_OBJECT_TRACKER

@@ -102,6 +102,7 @@ PFN_vkCreateImage								qvkCreateImage;
 PFN_vkCreateImageView							qvkCreateImageView;
 PFN_vkCreatePipelineLayout						qvkCreatePipelineLayout;
 PFN_vkCreatePipelineCache						qvkCreatePipelineCache;
+PFN_vkGetPipelineCacheData qvkGetPipelineCacheData;
 PFN_vkCreateRenderPass							qvkCreateRenderPass;
 PFN_vkCreateSampler								qvkCreateSampler;
 PFN_vkCreateSemaphore							qvkCreateSemaphore;
@@ -1015,6 +1016,7 @@ __initStart:
 	INIT_DEVICE_FUNCTION(vkCreateImage)
 	INIT_DEVICE_FUNCTION(vkCreateImageView)
 	INIT_DEVICE_FUNCTION(vkCreatePipelineCache)
+	INIT_DEVICE_FUNCTION(vkGetPipelineCacheData)
 	INIT_DEVICE_FUNCTION(vkCreatePipelineLayout)
 	INIT_DEVICE_FUNCTION(vkCreateRenderPass)
 	INIT_DEVICE_FUNCTION(vkCreateSampler)
@@ -1147,6 +1149,7 @@ void vk_deinit_library( void )
 	qvkCreateImage = NULL;
 	qvkCreateImageView = NULL;
 	qvkCreatePipelineCache = NULL;
+	qvkGetPipelineCacheData = NULL;
 	qvkCreatePipelineLayout = NULL;
 	qvkCreateRenderPass = NULL;
 	qvkCreateSampler = NULL;
