@@ -4,6 +4,11 @@ What changed in OpenJK-rpmod from version to version, newest first. What each fe
 
 OpenJK-rpmod is built on [OpenJK](https://github.com/JACoders/OpenJK); for the changes OpenJK itself made, see [its changelog](https://github.com/JACoders/OpenJK/blob/master/CHANGELOG.md).
 
+## 0.10.4 - in progress
+
+- [Added] `Storyteller: a cinematic for who set it off`. Play cinematic's **For** plays it for everyone, as before, or for **who set it off** (the When before it) alone: the camera, bars, texts and the cinematic's own extras are on their screen only. What it does on the server (NPCs moved, lines said, emotes) is still seen by everyone there; the story runner's game drives that without showing it. `/cinematicmanager send <name> to <client>` does the same by hand.
+- [Fixed] `C1B3R's address going back to an old one`. With `cl_c1b3rUrl` reset to the real C1B3R, an address left in the old `cl_presenceUrl` or `cl_feedbackUrl` (a test server's) was carried into it again on the next start, so the game spoke to that one and asked to be linked again. Those two are emptied once read.
+
 ## 0.10.3 - Nov 22nd 2026
 
 - [Added] `Pictures in Chat`. **Cam** beside Send in a conversation, one-to-one or a group, or `/datapad chat camera`: a camera at your eyes that moves within reach of them (never through a wall) and turns with the mouse, so it takes what's in front of you or, turned round, yourself. A click (or Enter) takes the square in its frame; Chat then shows it to **Send**, **Retake** or **Cancel** (`/datapad chat camera send` sends it, for a bind). It goes as a JPEG of 512x512 at most, through C1B3R, and shows in its bubble; click it to see it large. The others' games download it as they see it, into `rpmod/chatpictures/<id>.jpg`, where yours is kept too. C1B3R keeps it only until everyone it was sent to has had it, 30 days at most: after that its bubble says it expired. Games from before see a message saying `[Picture]`.

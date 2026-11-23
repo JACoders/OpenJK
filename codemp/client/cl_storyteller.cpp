@@ -325,9 +325,10 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 	{ "music", "Change music", "World", "Changes the music for everyone with rpmusic: a file from the music folder, the map's own again, or none. Pick it in the music manager to hear it first.", -1, -1, 2, {
 		{ "Do", ST_K_CHOICE, "play", "play|map default|none" },
 		{ "Music", ST_K_TEXT, "", NULL } } },
-	{ "cinematic", "Play cinematic", "Cinematic", "Plays a cinematic made in the cinematic manager for everyone with this client: its camera shots, and what the players and NPCs in it do. Edit opens it there (or /cinematicmanager <name>). It goes out a part a second first, then plays; the story waits for it to end unless told not to.", -1, -1, 2, {
+	{ "cinematic", "Play cinematic", "Cinematic", "Plays a cinematic made in the cinematic manager for everyone with this client, or for who set it off (the When before it) alone: its camera shots, and what the players and NPCs in it do. For one player, its camera, bars, texts and extras are theirs alone; what it does on the server (NPCs moved, words, emotes) everyone there still sees. Edit opens it there (or /cinematicmanager <name>). It goes out a part a second first, then plays; the story waits for it to end unless told not to.", -1, -1, 3, {
 		{ "Cinematic", ST_K_TEXT, "", NULL },
-		{ "Wait", ST_K_CHOICE, "until it ends", "until it ends|no" } } },
+		{ "Wait", ST_K_CHOICE, "until it ends", "until it ends|no" },
+		{ "For", ST_K_CHOICE, "everyone", "everyone|who set it off" } } },
 	{ "cinstart", "Start cinematic", "Cinematic", "Takes everyone with this client from their own view to the cinematic camera, starting where each of them looks from. Camera shots start one too. Players can leave it with /cincam stop.", -1, -1, 2, {
 		{ "HUD", ST_K_CHOICE, "hide", "hide|show" },
 		{ "Bars", ST_K_CHOICE, "on", "on|off" } } },
@@ -1411,9 +1412,17 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 			*error = why;
 			return NULL;
 		}
-		// it sends itself, a part at a time
+		// it sends itself, a part at a time: to everyone, or who set it off alone
 		*local = qtrue;
-		Com_sprintf( cmd, sizeof( cmd ), "cinematicmanager send %s", v[0] );
+		if ( ST_IsBy( v[2] ) ) {
+			const char *who = ST_Target( v[2], "", error );
+
+			if ( !who )
+				return NULL;
+			Com_sprintf( cmd, sizeof( cmd ), "cinematicmanager send %s to %s", v[0], who );
+		} else {
+			Com_sprintf( cmd, sizeof( cmd ), "cinematicmanager send %s", v[0] );
+		}
 		return cmd;
 	}
 
@@ -2370,8 +2379,8 @@ static const char *ST_StepSummary( const stStep_t *s ) {
 		Com_sprintf( buf, sizeof( buf ), "Objective %s%s%s", s->values[0], s->values[1][0] ? ": " : "", s->values[1] );
 		break;
 	case ST_A_CINEMATIC:
-		Com_sprintf( buf, sizeof( buf ), "Cinematic %s%s", s->values[0][0] ? s->values[0] : "?",
-			!Q_stricmp( s->values[1], "no" ) ? " (goes on)" : "" );
+		Com_sprintf( buf, sizeof( buf ), "Cinematic %s%s%s", s->values[0][0] ? s->values[0] : "?",
+			ST_IsBy( s->values[2] ) ? " for who set it off" : "", !Q_stricmp( s->values[1], "no" ) ? " (goes on)" : "" );
 		break;
 	case ST_A_CIN_START:
 		Com_sprintf( buf, sizeof( buf ), "Start cinematic (HUD %s, bars %s)", s->values[0], s->values[1] );
