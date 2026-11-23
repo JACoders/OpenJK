@@ -1185,26 +1185,26 @@ static void PS_C1b3r_f( void ) {
 }
 
 // C1B3R's one address, for everything that talks to it. It was two before (cl_presenceUrl and
-// cl_feedbackUrl): one of those set to an address of its own is carried over the first time
+// cl_feedbackUrl): one of those set to an address of its own is carried over the first time, then
+// both emptied. Left as they were, they came back each time cl_c1b3rUrl was at its default (not
+// saved then, so it looked new on the next start): an old test address over the real one
 cvar_t *CL_C1b3rUrl( void ) {
 	static cvar_t *url;
 
 	if ( !url ) {
 		const qboolean fresh = (qboolean)( Cvar_Flags( "cl_c1b3rUrl" ) == CVAR_NONEXISTENT );
+		const char *olds[] = { "cl_presenceUrl", "cl_feedbackUrl" };
 
 		url = Cvar_Get( "cl_c1b3rUrl", PS_DEFAULT_URL, CVAR_ARCHIVE_ND | CVAR_PROTECTED,
 			"C1B3R's address: the link to everyone with this client on the server, what the tools share, /feedback, the datapad's apps" );
-		if ( fresh ) {
-			const char *olds[] = { "cl_presenceUrl", "cl_feedbackUrl" };
+		for ( int i = 0; i < (int)ARRAY_LEN( olds ); i++ ) {
+			const char *old = Cvar_VariableString( olds[i] );
 
-			for ( int i = 0; i < (int)ARRAY_LEN( olds ); i++ ) {
-				const char *old = Cvar_VariableString( olds[i] );
-
-				if ( old[0] && Q_stricmp( old, PS_DEFAULT_URL ) ) {
-					Cvar_Set( "cl_c1b3rUrl", old );
-					break;
-				}
-			}
+			if ( !old[0] )
+				continue;
+			if ( fresh && Q_stricmp( old, PS_DEFAULT_URL ) && !Q_stricmp( url->string, PS_DEFAULT_URL ) )
+				Cvar_Set( "cl_c1b3rUrl", old );
+			Cvar_Set( olds[i], "" );
 		}
 	}
 	return url;
