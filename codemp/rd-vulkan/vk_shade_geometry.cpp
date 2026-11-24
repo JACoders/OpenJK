@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "tr_local.h"
+#include "vk_memory_requirements.h"
 
 static VkBuffer shade_bufs[10];
 static int bind_base;
@@ -465,11 +466,7 @@ void vk_update_uniform_descriptor( VkDescriptorSet descriptor, VkBuffer buffer )
 
 void vk_create_storage_buffer( vk_storage_buffer_t *out, uint32_t size, const char *name )
 {
-	VkMemoryRequirements memory_requirements;
-	VkMemoryAllocateInfo alloc_info;
 	VkBufferCreateInfo desc;
-	uint32_t memory_type_bits;
-	uint32_t memory_type;
 
 	desc.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 	desc.pNext = NULL;
@@ -477,30 +474,20 @@ void vk_create_storage_buffer( vk_storage_buffer_t *out, uint32_t size, const ch
 	desc.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	desc.queueFamilyIndexCount = 0;
 	desc.pQueueFamilyIndices = NULL;
-	
-	Com_Memset( &memory_requirements, 0, sizeof(memory_requirements) );
-	
+
 	desc.size = size;
 	desc.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 
 	VK_CREATE_BUFFER(vk.device, &desc, &out->buffer, va( "%s buffer", name ));
 
-	qvkGetBufferMemoryRequirements( vk.device, out->buffer, &memory_requirements );
+	vk_allocate_buffer_memory(out->buffer, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+		&out->memory, va("%s memory", name));
 
-	memory_type_bits = memory_requirements.memoryTypeBits;
-	memory_type = vk_find_memory_type( memory_type_bits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT );
+	VK_REQUIRE_SUCCESS( qvkMapMemory( vk.device, out->memory, 0, VK_WHOLE_SIZE, 0, (void**)&out->buffer_ptr) );
 
-	alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-	alloc_info.pNext = NULL;
-	alloc_info.allocationSize = memory_requirements.size;
-	alloc_info.memoryTypeIndex = memory_type;
-	VK_ALLOCATE_MEMORY_CHECK(vk.device, &alloc_info, &out->memory, va( "%s memory", name ) );
+	Com_Memset( out->buffer_ptr, 0, size );
 
-	VK_CHECK( qvkMapMemory( vk.device, out->memory, 0, VK_WHOLE_SIZE, 0, (void**)&out->buffer_ptr) );
-
-	Com_Memset( out->buffer_ptr, 0, memory_requirements.size );
-
-	qvkBindBufferMemory( vk.device, out->buffer, out->memory, 0 );
+	VK_REQUIRE_SUCCESS( qvkBindBufferMemory( vk.device, out->buffer, out->memory, 0 ) );
 
 	VK_SET_OBJECT_NAME( out->buffer, va( "%s buffer", name ), VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT );
 	VK_SET_OBJECT_NAME( out->descriptor, va( "%s buffer descriptor", name ), VK_DEBUG_REPORT_OBJECT_TYPE_DESCRIPTOR_SET_EXT );
@@ -596,7 +583,7 @@ void vk_init_descriptors( void ) {
 	alloc.descriptorPool = vk.descriptor_pool;
 	alloc.descriptorSetCount = 1;
 	alloc.pSetLayouts = &vk.set_layout_storage;
-	VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.storage.descriptor ) );
+	VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.storage.descriptor ) );
 
 	info.buffer = vk.storage.buffer;
 	info.offset = 0;
@@ -622,7 +609,7 @@ void vk_init_descriptors( void ) {
 		alloc.descriptorPool = vk.descriptor_pool;
 		alloc.descriptorSetCount = 1;
 		alloc.pSetLayouts = &vk.set_layout_uniform;
-		VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.tess[i].uniform_descriptor ) );
+		VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.tess[i].uniform_descriptor ) );
 
 		vk_update_uniform_descriptor( vk.tess[i].uniform_descriptor, vk.tess[i].vertex_buffer );
 		VK_SET_OBJECT_NAME( vk.tess[i].uniform_descriptor, "uniform descriptor", VK_DEBUG_REPORT_OBJECT_TYPE_DESCRIPTOR_SET_EXT );
@@ -635,26 +622,26 @@ void vk_init_descriptors( void ) {
 		alloc.descriptorPool = vk.descriptor_pool;
 		alloc.descriptorSetCount = 1;
 		alloc.pSetLayouts = &vk.set_layout_sampler;
-		VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.color_descriptor ) );
-		
+		VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.color_descriptor ) );
+
 		// refraction
 		if ( vk.refractionActive )
-			VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.refraction_extract_descriptor ) );
+			VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.refraction_extract_descriptor ) );
 
 		// bloom images
 		if ( vk.bloomActive ) {
 			for ( i = 0; i < ARRAY_LEN( vk.bloom_image_descriptor ); i++ )
-				VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.bloom_image_descriptor[i] ) );
+				VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.bloom_image_descriptor[i] ) );
 		}
 
 		// dglow images
 		if ( vk.dglowActive ) {
 			for ( i = 0; i < ARRAY_LEN( vk.dglow_image_descriptor ); i++ )
-				VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.dglow_image_descriptor[i] ) );
+				VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.dglow_image_descriptor[i] ) );
 		}
 
 		alloc.descriptorSetCount = 1;
-		VK_CHECK( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.screenMap.color_descriptor ) ); // screenmap
+		VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &alloc, &vk.screenMap.color_descriptor ) ); // screenmap
 
 		vk_update_attachment_descriptors();
 	}
@@ -663,6 +650,8 @@ void vk_init_descriptors( void ) {
 void vk_create_indirect_buffer( VkDeviceSize size )
 {
 	VkMemoryRequirements vb_memory_requirements;
+	VkMemoryRequirements requirements[NUM_COMMAND_BUFFERS];
+	bool separate_memory = false;
 	VkDeviceSize indirect_buffer_offset;
 	VkMemoryAllocateInfo alloc_info;
 	VkBufferCreateInfo desc;
@@ -686,8 +675,31 @@ void vk_create_indirect_buffer( VkDeviceSize size )
 		desc.usage = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
 		VK_CREATE_BUFFER(vk.device, &desc, &vk.tess[i].indirect_buffer, "indirect_buffer");
 
-		qvkGetBufferMemoryRequirements(vk.device, vk.tess[i].indirect_buffer, &vb_memory_requirements);
+		separate_memory |= vk_buffer_memory_requirements(vk.tess[i].indirect_buffer, &requirements[i]);
+		if (i && (requirements[i].size != requirements[0].size ||
+			requirements[i].alignment != requirements[0].alignment ||
+			requirements[i].memoryTypeBits != requirements[0].memoryTypeBits))
+			separate_memory = true;
 	}
+
+	// Keep the shared arena fast path for identical ordinary requirements.
+	// A mandatory dedicated allocation must bind only its own buffer at offset 0.
+	if (separate_memory) {
+		for (i = 0; i < NUM_COMMAND_BUFFERS; ++i) {
+			vk_allocate_buffer_memory(vk.tess[i].indirect_buffer,
+				VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+				&vk.tess[i].indirect_buffer_memory, "indirect memory");
+			VK_REQUIRE_SUCCESS(qvkMapMemory(vk.device, vk.tess[i].indirect_buffer_memory, 0, VK_WHOLE_SIZE, 0, &data));
+			VK_REQUIRE_SUCCESS(qvkBindBufferMemory(vk.device, vk.tess[i].indirect_buffer, vk.tess[i].indirect_buffer_memory, 0));
+			vk.tess[i].indirect_buffer_ptr = (byte*)data;
+			vk.tess[i].indirect_buffer_offset = 0;
+		}
+		vk.indirect_buffer_size = size;
+		vk.indirect_buffer_size_new = 0;
+
+		return;
+	}
+	vb_memory_requirements = requirements[0];
 
 	memory_type_bits = vb_memory_requirements.memoryTypeBits;
 
@@ -699,12 +711,12 @@ void vk_create_indirect_buffer( VkDeviceSize size )
 	vk_debug("Allocate device memory for Indirect Buffer: %ld bytes. \n", alloc_info.allocationSize);
 
 	VK_ALLOCATE_MEMORY_CHECK(vk.device, &alloc_info, &vk.indirect_buffer_memory, "indirect_memory" );
-	VK_CHECK(qvkMapMemory(vk.device, vk.indirect_buffer_memory, 0, VK_WHOLE_SIZE, 0, &data));
+	VK_REQUIRE_SUCCESS(qvkMapMemory(vk.device, vk.indirect_buffer_memory, 0, VK_WHOLE_SIZE, 0, &data));
 
 	indirect_buffer_offset = 0;
 
 	for (i = 0; i < NUM_COMMAND_BUFFERS; i++) {
-		qvkBindBufferMemory(vk.device, vk.tess[i].indirect_buffer, vk.indirect_buffer_memory, indirect_buffer_offset);
+		VK_REQUIRE_SUCCESS( qvkBindBufferMemory(vk.device, vk.tess[i].indirect_buffer, vk.indirect_buffer_memory, indirect_buffer_offset) );
 		vk.tess[i].indirect_buffer_ptr = (byte*)data + indirect_buffer_offset;
 		vk.tess[i].indirect_buffer_offset = 0;
 		indirect_buffer_offset += vb_memory_requirements.size;
@@ -714,7 +726,7 @@ void vk_create_indirect_buffer( VkDeviceSize size )
 
 	VK_SET_OBJECT_NAME(vk.indirect_buffer_memory, "indirect buffer memory", VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT);
 
-	vk.indirect_buffer_size = vb_memory_requirements.size;
+	vk.indirect_buffer_size = size;
 	vk.indirect_buffer_size_new = 0;
 
 	//Com_Memset(&vk.stats, 0, sizeof(vk.stats));
@@ -724,6 +736,8 @@ void vk_create_indirect_buffer( VkDeviceSize size )
 void vk_create_vertex_buffer( VkDeviceSize size )
 {
 	VkMemoryRequirements vb_memory_requirements;
+	VkMemoryRequirements requirements[NUM_COMMAND_BUFFERS];
+	bool separate_memory = false;
 	VkDeviceSize vertex_buffer_offset;
 	VkMemoryAllocateInfo alloc_info;
 	VkBufferCreateInfo desc;
@@ -747,8 +761,31 @@ void vk_create_vertex_buffer( VkDeviceSize size )
 		desc.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
 		VK_CREATE_BUFFER(vk.device, &desc, &vk.tess[i].vertex_buffer, "vertex_buffer");
 
-		qvkGetBufferMemoryRequirements(vk.device, vk.tess[i].vertex_buffer, &vb_memory_requirements);
+		separate_memory |= vk_buffer_memory_requirements(vk.tess[i].vertex_buffer, &requirements[i]);
+		if (i && (requirements[i].size != requirements[0].size ||
+			requirements[i].alignment != requirements[0].alignment ||
+			requirements[i].memoryTypeBits != requirements[0].memoryTypeBits))
+			separate_memory = true;
 	}
+
+	// Keep the shared arena fast path for identical ordinary requirements.
+	// A mandatory dedicated allocation must bind only its own buffer at offset 0.
+	if (separate_memory) {
+		for (i = 0; i < NUM_COMMAND_BUFFERS; ++i) {
+			vk_allocate_buffer_memory(vk.tess[i].vertex_buffer,
+				VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+				&vk.tess[i].vertex_buffer_memory, "vertex memory");
+			VK_REQUIRE_SUCCESS(qvkMapMemory(vk.device, vk.tess[i].vertex_buffer_memory, 0, VK_WHOLE_SIZE, 0, &data));
+			VK_REQUIRE_SUCCESS(qvkBindBufferMemory(vk.device, vk.tess[i].vertex_buffer, vk.tess[i].vertex_buffer_memory, 0));
+			vk.tess[i].vertex_buffer_ptr = (byte*)data;
+			vk.tess[i].vertex_buffer_offset = 0;
+		}
+		vk.geometry_buffer_size = size;
+		vk.geometry_buffer_size_new = 0;
+		Com_Memset(&vk.stats, 0, sizeof(vk.stats));
+		return;
+	}
+	vb_memory_requirements = requirements[0];
 
 	memory_type_bits = vb_memory_requirements.memoryTypeBits;
 
@@ -760,12 +797,12 @@ void vk_create_vertex_buffer( VkDeviceSize size )
 	vk_debug("Allocate device memory for Vertex Buffer: %ld bytes. \n", alloc_info.allocationSize);
 
 	VK_ALLOCATE_MEMORY_CHECK(vk.device, &alloc_info, &vk.geometry_buffer_memory, "vertex_memory" );
-	VK_CHECK(qvkMapMemory(vk.device, vk.geometry_buffer_memory, 0, VK_WHOLE_SIZE, 0, &data));
+	VK_REQUIRE_SUCCESS(qvkMapMemory(vk.device, vk.geometry_buffer_memory, 0, VK_WHOLE_SIZE, 0, &data));
 
 	vertex_buffer_offset = 0;
 
 	for (i = 0; i < NUM_COMMAND_BUFFERS; i++) {
-		qvkBindBufferMemory(vk.device, vk.tess[i].vertex_buffer, vk.geometry_buffer_memory, vertex_buffer_offset);
+		VK_REQUIRE_SUCCESS( qvkBindBufferMemory(vk.device, vk.tess[i].vertex_buffer, vk.geometry_buffer_memory, vertex_buffer_offset) );
 		vk.tess[i].vertex_buffer_ptr = (byte*)data + vertex_buffer_offset;
 		vk.tess[i].vertex_buffer_offset = 0;
 		vertex_buffer_offset += vb_memory_requirements.size;
@@ -775,7 +812,7 @@ void vk_create_vertex_buffer( VkDeviceSize size )
 
 	VK_SET_OBJECT_NAME(vk.geometry_buffer_memory, "geometry buffer memory", VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT);
 
-	vk.geometry_buffer_size = vb_memory_requirements.size;
+	vk.geometry_buffer_size = size;
 	vk.geometry_buffer_size_new = 0;
 
 	Com_Memset(&vk.stats, 0, sizeof(vk.stats));

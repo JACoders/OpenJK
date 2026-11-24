@@ -224,24 +224,37 @@ static void vk_create_instance( void )
     appInfo.pNext = NULL;
     appInfo.pApplicationName = "OpenJK";
     appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.pEngineName = "Quake3";
+    appInfo.pEngineName = "EternalJK native Vulkan";
     appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
 #ifdef _DEBUG
 	appInfo.apiVersion = VK_API_VERSION_1_1;
 #else
 	appInfo.apiVersion = VK_API_VERSION_1_0;
 #endif
+	ri.Printf(PRINT_ALL, "Vulkan instance API: %u.%u (native Vulkan, no OpenGL context)\n",
+		VK_API_VERSION_MAJOR(appInfo.apiVersion), VK_API_VERSION_MINOR(appInfo.apiVersion));
+
 	flags = 0;
     count = 0;
     extension_count = 0;
 
-    VK_CHECK(qvkEnumerateInstanceExtensionProperties(NULL, &count, NULL));
-    assert(count > 0);
+    VK_REQUIRE_SUCCESS(qvkEnumerateInstanceExtensionProperties(NULL, &count, NULL));
+    if (!count || count > SIZE_MAX / sizeof(VkExtensionProperties))
+        ri.Error(ERR_FATAL, "Vulkan: invalid instance extension count %u", count);
 
     extension_properties = (VkExtensionProperties*)malloc(sizeof(VkExtensionProperties) * count);
     extension_names = (const char**)malloc(sizeof(char*) * (count));
-
-    VK_CHECK(qvkEnumerateInstanceExtensionProperties(NULL, &count, extension_properties));
+    if (!extension_properties || !extension_names) {
+        free(extension_properties);
+        free(extension_names);
+        ri.Error(ERR_FATAL, "Vulkan: cannot allocate instance extension lists");
+    }
+    const VkResult extensionsResult = qvkEnumerateInstanceExtensionProperties(NULL, &count, extension_properties);
+    if (extensionsResult != VK_SUCCESS) {
+        free(extension_properties);
+        free(extension_names);
+        VK_REQUIRE_SUCCESS(extensionsResult);
+    }
 
 	// fill vk.instance_extensions_string
 	str = vk.instance_extensions_string; *str = '\0';
@@ -340,7 +353,7 @@ static void vk_create_instance( void )
 
 	// hotfix: reintroduce duplicate instance creation. 
 	// mysterious x64-linux configuration causing a crash after vid_restart.
-	result = qvkCreateInstance(&desc, NULL, &vk.instance);
+	//result = qvkCreateInstance(&desc, NULL, &vk.instance);
 
     switch (result) {
         case VK_SUCCESS:
@@ -355,6 +368,10 @@ static void vk_create_instance( void )
 
     free((void*)extension_names);
     free(extension_properties);
+    // Keep the one successfully created instance. An unconditional second
+    // create overwrote its handle and leaked the first loader/driver instance.
+    if (result != VK_SUCCESS)
+        ri.Error(ERR_FATAL, "vkCreateInstance returned %s", vk_result_string(result));
 }
 
 static VkFormat get_hdr_format( VkFormat base_format )
@@ -460,7 +477,7 @@ qboolean vk_select_surface_format( VkPhysicalDevice physical_device, VkSurfaceKH
     VkResult result;
 
     result = qvkGetPhysicalDeviceSurfaceFormatsKHR(physical_device, surface, &format_count, NULL);
-    if (result < 0) {
+    if (result != VK_SUCCESS) {
         ri.Printf(PRINT_ERROR, "vkGetPhysicalDeviceSurfaceFormatsKHR returned error %i\n", result);
         return qfalse;
     }
@@ -470,9 +487,16 @@ qboolean vk_select_surface_format( VkPhysicalDevice physical_device, VkSurfaceKH
         return qfalse;
     }
 
+    if (format_count > SIZE_MAX / sizeof(VkSurfaceFormatKHR))
+        return qfalse;
     candidates = (VkSurfaceFormatKHR*)malloc(format_count * sizeof(VkSurfaceFormatKHR));
-
-    VK_CHECK(qvkGetPhysicalDeviceSurfaceFormatsKHR(physical_device, surface, &format_count, candidates));
+    if (!candidates)
+        return qfalse;
+    result = qvkGetPhysicalDeviceSurfaceFormatsKHR(physical_device, surface, &format_count, candidates);
+    if (result != VK_SUCCESS || !format_count) {
+        free(candidates);
+        return qfalse;
+    }
 
 	get_present_format(24, &base_bgr, &base_rgb);
 
@@ -559,14 +583,24 @@ static qboolean vk_create_device( VkPhysicalDevice physical_device, int device_i
 		uint32_t i;
 
 		qvkGetPhysicalDeviceQueueFamilyProperties(physical_device, &queue_family_count, NULL);
+		if (!queue_family_count || queue_family_count > SIZE_MAX / sizeof(VkQueueFamilyProperties))
+			return qfalse;
+
 		queue_families = (VkQueueFamilyProperties*)malloc(queue_family_count * sizeof(VkQueueFamilyProperties));
+		if (!queue_families)
+			return qfalse;
+
 		qvkGetPhysicalDeviceQueueFamilyProperties(physical_device, &queue_family_count, queue_families);
 
 		// select queue family with presentation and graphics support
 		vk.queue_family_index = ~0U;
 		for (i = 0; i < queue_family_count; i++) {
-			VkBool32 presentation_supported;
-			VK_CHECK(qvkGetPhysicalDeviceSurfaceSupportKHR(physical_device, i, vk.surface, &presentation_supported));
+			VkBool32 presentation_supported = VK_FALSE;
+			const VkResult supportResult = qvkGetPhysicalDeviceSurfaceSupportKHR(physical_device, i, vk.surface, &presentation_supported);
+			if (supportResult != VK_SUCCESS) {
+				free(queue_families);
+				return qfalse;
+			}
 
 			if (presentation_supported && (queue_families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0) {
 				vk.queue_family_index = i;
@@ -610,9 +644,19 @@ static qboolean vk_create_device( VkPhysicalDevice physical_device, int device_i
 #endif
 		uint32_t i, len, count = 0;
 
-		VK_CHECK(qvkEnumerateDeviceExtensionProperties(physical_device, NULL, &count, NULL));
+		result = qvkEnumerateDeviceExtensionProperties(physical_device, NULL, &count, NULL);
+		if (result != VK_SUCCESS || !count || count > SIZE_MAX / sizeof(VkExtensionProperties))
+			return qfalse;
+
 		extension_properties = (VkExtensionProperties*)malloc(count * sizeof(VkExtensionProperties));
-		VK_CHECK(qvkEnumerateDeviceExtensionProperties(physical_device, NULL, &count, extension_properties));
+		if (!extension_properties)
+			return qfalse;
+
+		result = qvkEnumerateDeviceExtensionProperties(physical_device, NULL, &count, extension_properties);
+		if (result != VK_SUCCESS || !count) {
+			free(extension_properties);
+			return qfalse;
+		}
 
 		// fill glConfig.extensions_string
 		str = vk.device_extensions_string; *str = '\0';
@@ -905,6 +949,8 @@ __initStart:
 	}
 
 	res = qvkEnumeratePhysicalDevices(vk.instance, &device_count, NULL);
+	VK_REQUIRE_SUCCESS(res);
+
 	if (device_count == 0) {
 #ifdef _WIN32
 		if (!deviceCountRetried) {
@@ -941,8 +987,18 @@ __initStart:
 		return;
 	}
 
+	if (device_count > SIZE_MAX / sizeof(VkPhysicalDevice))
+		ri.Error(ERR_FATAL, "Vulkan: invalid physical device count %u", device_count);
+
 	physical_devices = (VkPhysicalDevice*)malloc(device_count * sizeof(VkPhysicalDevice));
-	VK_CHECK(qvkEnumeratePhysicalDevices(vk.instance, &device_count, physical_devices));
+	if (!physical_devices)
+		ri.Error(ERR_FATAL, "Vulkan: cannot allocate physical device list");
+
+	res = qvkEnumeratePhysicalDevices(vk.instance, &device_count, physical_devices);
+	if (res != VK_SUCCESS || !device_count) {
+		free(physical_devices);
+		ri.Error(ERR_FATAL, "Vulkan: physical device enumeration incomplete: %s", vk_result_string(res));
+	}
 
 	// initial physical device index
 	device_index = r_device->integer;

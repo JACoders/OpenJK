@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 #include "tr_local.h"
+#include "vk_memory_requirements.h"
 
 #define STB_DXT_IMPLEMENTATION
 #include "utils/stb_dxt.h"
@@ -214,9 +215,16 @@ void vk_texture_mode( const char *string, const qboolean init ) {
 	vk_update_attachment_descriptors();
 	for ( i = 0; i < tr.images.count; i++ ) {
 		img = tr.images.items[i];
-		if ( img->flags & IMGFLAG_MIPMAP ) {
-			vk_update_descriptor_set( img, qtrue );
+		// Queued file images enter the pool before their GPU creation/commit.
+		// They own no sampler yet. Their eventual descriptor assignment uses
+		// the current global filter settings, including resident-cache reuse.
+		if (img->descriptor_set == VK_NULL_HANDLE) {
+			ri.Printf(PRINT_DEVELOPER, "Vulkan: defer sampler refresh for pending image %s (no descriptor)\n", img->imgName);
+			continue;
 		}
+		// Destroying the sampler cache invalidates non-mip descriptors too,
+		// even though their fixed linear filtering does not change.
+		vk_update_descriptor_set( img, (img->flags & IMGFLAG_MIPMAP) ? qtrue : qfalse );
 	}
 }
 
@@ -360,7 +368,7 @@ VkSampler vk_find_sampler( const Vk_Sampler_Def *def ) {
 	desc.maxLod = (maxLod == vk.maxLod) ? VK_LOD_CLAMP_NONE : maxLod;
 	desc.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
 	desc.unnormalizedCoordinates = VK_FALSE;
-	VK_CHECK(qvkCreateSampler(vk.device, &desc, NULL, &sampler));
+	VK_REQUIRE_SUCCESS(qvkCreateSampler(vk.device, &desc, NULL, &sampler));
 	VK_SET_OBJECT_NAME(sampler, va("image sampler %i", vk.samplers.count), VK_DEBUG_REPORT_OBJECT_TYPE_SAMPLER_EXT);
 
 	vk.samplers.def[vk.samplers.count] = *def;
@@ -814,8 +822,8 @@ static qboolean vk_wait_staging_buffer( void )
 		if ( res != VK_SUCCESS ) {
 			ri.Error( ERR_FATAL, "vkWaitForFences() failed with %s at %s", vk_result_string( res ), __func__ );
 		}
-		qvkResetFences( vk.device, 1, &vk.aux_fence );
-		VK_CHECK( qvkResetCommandBuffer( vk.staging_command_buffer, 0 ) );
+		VK_REQUIRE_SUCCESS(qvkResetFences( vk.device, 1, &vk.aux_fence ));
+		VK_REQUIRE_SUCCESS( qvkResetCommandBuffer( vk.staging_command_buffer, 0 ) );
 		vk.staging_buffer.offset = 0; // FIXME: is this correct?
 		vk.aux_fence_wait = qfalse;
 		return qtrue;
@@ -840,7 +848,7 @@ void vk_flush_staging_buffer( qboolean final )
 
 	vk.staging_buffer.offset = 0;
 
-	VK_CHECK( qvkEndCommandBuffer( vk.staging_command_buffer ) );
+	VK_REQUIRE_SUCCESS( qvkEndCommandBuffer( vk.staging_command_buffer ) );
 
 	submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 	submit_info.pNext = NULL;
@@ -880,8 +888,8 @@ void vk_flush_staging_buffer( qboolean final )
 		if ( res != VK_SUCCESS ) {
 			ri.Error( ERR_FATAL, "vkWaitForFences() failed with %s at %s", vk_result_string( res ), __func__ );
 		}
-		qvkResetFences( vk.device, 1, &vk.aux_fence );
-		VK_CHECK( qvkResetCommandBuffer( vk.staging_command_buffer, 0 ) );
+		VK_REQUIRE_SUCCESS(qvkResetFences( vk.device, 1, &vk.aux_fence ));
+		VK_REQUIRE_SUCCESS( qvkResetCommandBuffer( vk.staging_command_buffer, 0 ) );
 	}
 }
 #endif // USE_UPLOAD_QUEUE
@@ -889,9 +897,6 @@ void vk_flush_staging_buffer( qboolean final )
 void vk_alloc_staging_buffer( VkDeviceSize size )
 {
 	VkBufferCreateInfo buffer_desc;
-	VkMemoryRequirements memory_requirements;
-	VkMemoryAllocateInfo alloc_info;
-	uint32_t memory_type;
 	void *data;
 
 	vk_clean_staging_buffer();
@@ -909,19 +914,12 @@ void vk_alloc_staging_buffer( VkDeviceSize size )
 	buffer_desc.pQueueFamilyIndices = NULL;
 	VK_CREATE_BUFFER(vk.device, &buffer_desc, &vk.staging_buffer.handle, "main staging buffer" );
 
-	qvkGetBufferMemoryRequirements( vk.device, vk.staging_buffer.handle, &memory_requirements );
+	vk_allocate_buffer_memory(vk.staging_buffer.handle,
+		VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+		&vk.staging_buffer.memory, "main staging memory");
+	VK_REQUIRE_SUCCESS(qvkBindBufferMemory(vk.device, vk.staging_buffer.handle, vk.staging_buffer.memory, 0));
 
-	memory_type = vk_find_memory_type(memory_requirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-
-	alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-	alloc_info.pNext = NULL;
-	alloc_info.allocationSize = memory_requirements.size;
-	alloc_info.memoryTypeIndex = memory_type;
-
-    VK_ALLOCATE_MEMORY_CHECK(vk.device, &alloc_info, &vk.staging_buffer.memory, "main staging memory");
-	VK_CHECK(qvkBindBufferMemory(vk.device, vk.staging_buffer.handle, vk.staging_buffer.memory, 0));
-
-	VK_CHECK(qvkMapMemory(vk.device, vk.staging_buffer.memory, 0, VK_WHOLE_SIZE, 0, &data));
+	VK_REQUIRE_SUCCESS(qvkMapMemory(vk.device, vk.staging_buffer.memory, 0, VK_WHOLE_SIZE, 0, &data));
 	vk.staging_buffer.ptr = (byte*)data;
 #ifdef USE_UPLOAD_QUEUE
 	vk.staging_buffer.offset = 0;
@@ -968,7 +966,7 @@ static byte *vk_resample_image_data( const int target_format, byte *data, const 
 		return buffer; // must be freed after upload!
 
 	case VK_FORMAT_B8G8R8A8_UNORM:
-		buffer = R_ImageScratchAlloc(&s_imageScratch.convert, data_size / 2);
+		buffer = R_ImageScratchAlloc(&s_imageScratch.convert, data_size);
 		for ( i = 0; i < data_size; i += 4 ) {
 			buffer[i + 0] = data[i + 2];
 			buffer[i + 1] = data[i + 1];
@@ -979,7 +977,7 @@ static byte *vk_resample_image_data( const int target_format, byte *data, const 
 		return buffer;
 
 	case VK_FORMAT_R8G8B8_UNORM: {
-		buffer = R_ImageScratchAlloc(&s_imageScratch.convert, data_size / 2);
+		buffer = R_ImageScratchAlloc(&s_imageScratch.convert, (data_size / 4) * 3);
 		for ( i = 0, n = 0; i < data_size; i += 4, n += 3 ) {
 			buffer[n + 0] = data[i + 0];
 			buffer[n + 1] = data[i + 1];
@@ -1095,7 +1093,7 @@ void vk_upload_image_data( image_t *image, int x, int y, int width,
 		begin_info.pNext = NULL;
 		begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 		begin_info.pInheritanceInfo = NULL;
-		VK_CHECK( qvkBeginCommandBuffer( vk.staging_command_buffer, &begin_info ) );
+		VK_REQUIRE_SUCCESS( qvkBeginCommandBuffer( vk.staging_command_buffer, &begin_info ) );
 	}
 
 	//ri.Printf( PRINT_WARNING, "batch @%6i + %i %s \n", (int)vk.staging_buffer.offset, (int)buffer_size, image->imgName );
@@ -1104,10 +1102,10 @@ void vk_upload_image_data( image_t *image, int x, int y, int width,
 	command_buffer = vk.staging_command_buffer;
 
 	if ( update ) {
-		vk_record_image_layout_transition( command_buffer, image->handle, VK_IMAGE_ASPECT_COLOR_BIT, 
+		vk_record_image_layout_transition( command_buffer, image->handle, VK_IMAGE_ASPECT_COLOR_BIT,
 			VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, 0 );
 	} else {
-		vk_record_image_layout_transition( command_buffer, image->handle, VK_IMAGE_ASPECT_COLOR_BIT, 
+		vk_record_image_layout_transition( command_buffer, image->handle, VK_IMAGE_ASPECT_COLOR_BIT,
 			VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_HOST_BIT, 0 );
 	}
 
@@ -1255,6 +1253,24 @@ void vk_update_descriptor_set( image_t *image, qboolean mipmap ) {
 	qvkUpdateDescriptorSets(vk.device, 1, &descriptor_write, 0, NULL);
 }
 
+static void vk_assign_image_descriptor(image_t *image, int mip_levels) {
+	if ( !vk.active ) 
+		return;
+
+	if ( image->descriptor_set == VK_NULL_HANDLE ) 
+	{
+		VkDescriptorSetAllocateInfo desc = {};
+		desc.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+		desc.pNext = NULL;
+		desc.descriptorPool = vk.descriptor_pool;
+		desc.descriptorSetCount = 1;
+		desc.pSetLayouts = &vk.set_layout_sampler;
+		VK_REQUIRE_SUCCESS( qvkAllocateDescriptorSets( vk.device, &desc, &image->descriptor_set ) );
+	}
+
+	vk_update_descriptor_set(image, mip_levels > 1 ? qtrue : qfalse);
+}
+
 void vk_create_image( image_t *image, int width, int height, int mip_levels ) {
 	VkFormat format = (VkFormat)image->internalFormat;
 
@@ -1283,11 +1299,12 @@ void vk_create_image( image_t *image, int width, int height, int mip_levels ) {
 		desc.samples = VK_SAMPLE_COUNT_1_BIT;
 		desc.tiling = VK_IMAGE_TILING_OPTIMAL;
 		desc.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+		if (image->flags & IMGFLAG_TRANSFER_SRC) desc.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 		desc.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		desc.queueFamilyIndexCount = 0;
 		desc.pQueueFamilyIndices = NULL;
 		desc.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		VK_CHECK( qvkCreateImage( vk.device, &desc, NULL, &image->handle ) );
+		VK_REQUIRE_SUCCESS( qvkCreateImage( vk.device, &desc, NULL, &image->handle ) );
 
 		allocate_and_bind_image_memory( image->handle );
 	}
@@ -1310,26 +1327,10 @@ void vk_create_image( image_t *image, int width, int height, int mip_levels ) {
 		desc.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
 		desc.subresourceRange.baseArrayLayer = 0;
 		desc.subresourceRange.layerCount = 1;
-		VK_CHECK( qvkCreateImageView( vk.device, &desc, NULL, &image->view ) );
+		VK_REQUIRE_SUCCESS( qvkCreateImageView( vk.device, &desc, NULL, &image->view ) );
 	}
 
-	if ( !vk.active ) // splash screen does not require a descriptorset
-		return;
-
-	// create associated descriptor set
-	if ( image->descriptor_set == VK_NULL_HANDLE )
-	{
-		VkDescriptorSetAllocateInfo desc;
-
-		desc.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-		desc.pNext = NULL;
-		desc.descriptorPool = vk.descriptor_pool;
-		desc.descriptorSetCount = 1;
-		desc.pSetLayouts = &vk.set_layout_sampler;
-		VK_CHECK( qvkAllocateDescriptorSets( vk.device, &desc, &image->descriptor_set ) );
-	}
-
-	vk_update_descriptor_set( image, mip_levels > 1 ? qtrue : qfalse );
+	vk_assign_image_descriptor(image, mip_levels);
 
 	VK_SET_OBJECT_NAME( image->handle, image->imgName, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_EXT );
 	VK_SET_OBJECT_NAME( image->view, image->imgName, VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT );

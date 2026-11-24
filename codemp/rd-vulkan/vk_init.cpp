@@ -183,14 +183,14 @@ static void vk_render_splash( void )
 	ratio = ( (float)( SCREEN_WIDTH * glConfig.vidHeight ) / (float)( SCREEN_HEIGHT * glConfig.vidWidth ) );
 
 	if ( cl_ratioFix->integer && ratio >= 0.74f && ratio <= 0.76f ){
-		splashImage = R_FindImageFile("menu/splash_16_9", IMGFLAG_CLAMPTOEDGE);
+		splashImage = R_FindImageFile("menu/splash_16_9", IMGFLAG_CLAMPTOEDGE | IMGFLAG_TRANSFER_SRC);
 
 		if ( !splashImage ){
-			splashImage = R_FindImageFile("menu/splash", IMGFLAG_CLAMPTOEDGE);
+			splashImage = R_FindImageFile("menu/splash", IMGFLAG_CLAMPTOEDGE | IMGFLAG_TRANSFER_SRC);
 		}
 	}
 	else{
-		splashImage = R_FindImageFile("menu/splash", IMGFLAG_CLAMPTOEDGE);
+		splashImage = R_FindImageFile("menu/splash", IMGFLAG_CLAMPTOEDGE | IMGFLAG_TRANSFER_SRC);
 	}
 
 	if( !splashImage ){
@@ -217,17 +217,17 @@ static void vk_render_splash( void )
 	begin_info.pNext = NULL;
 	begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 	begin_info.pInheritanceInfo = NULL;
-	VK_CHECK( qvkBeginCommandBuffer( vk.cmd->command_buffer, &begin_info ) );
+	VK_REQUIRE_SUCCESS( qvkBeginCommandBuffer( vk.cmd->command_buffer, &begin_info ) );
 
-	vk_record_image_layout_transition( vk.cmd->command_buffer, splashImage->handle, VK_IMAGE_ASPECT_COLOR_BIT, 
-		VK_IMAGE_LAYOUT_UNDEFINED,
+	vk_record_image_layout_transition( vk.cmd->command_buffer, splashImage->handle, VK_IMAGE_ASPECT_COLOR_BIT,
+		VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
 		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
 		0, 0 );
 
-	vk_record_image_layout_transition( vk.cmd->command_buffer, imageBuffer, VK_IMAGE_ASPECT_COLOR_BIT, 
+	vk_record_image_layout_transition( vk.cmd->command_buffer, imageBuffer, VK_IMAGE_ASPECT_COLOR_BIT,
 		VK_IMAGE_LAYOUT_UNDEFINED,
 		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-		0, 0 );
+		VK_PIPELINE_STAGE_TRANSFER_BIT, 0 );
 
 	Com_Memset( &imageBlit, 0, sizeof(imageBlit) );
 	imageBlit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -247,6 +247,8 @@ static void vk_render_splash( void )
 		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, imageBuffer,
 		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
 		&imageBlit, VK_FILTER_LINEAR );
+	vk_record_image_layout_transition(vk.cmd->command_buffer, splashImage->handle, VK_IMAGE_ASPECT_COLOR_BIT,
+		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 0, 0);
 
 	vk_record_image_layout_transition( vk.cmd->command_buffer, imageBuffer, VK_IMAGE_ASPECT_COLOR_BIT,
 		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -254,7 +256,7 @@ static void vk_render_splash( void )
 		0, 0 );
 
 	// we can end the command buffer now
-	VK_CHECK( qvkEndCommandBuffer( vk.cmd->command_buffer ) );
+	VK_REQUIRE_SUCCESS( qvkEndCommandBuffer( vk.cmd->command_buffer ) );
 
 	wait_dst_stage_mask = VK_PIPELINE_STAGE_TRANSFER_BIT;
 
@@ -267,7 +269,8 @@ static void vk_render_splash( void )
 	submit_info.pWaitDstStageMask = &wait_dst_stage_mask;
 	submit_info.signalSemaphoreCount = 1;
 	submit_info.pSignalSemaphores = &vk.swapchain_rendering_finished[ vk.cmd->swapchain_image_index ];
-	VK_CHECK( qvkQueueSubmit( vk.queue, 1, &submit_info, VK_NULL_HANDLE ) );
+	VK_REQUIRE_SUCCESS( qvkQueueSubmit( vk.queue, 1, &submit_info, vk.cmd->rendering_finished_fence ) );
+	vk.cmd->waitForFence = qtrue;
 
 	present_info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
 	present_info.pNext = NULL;
