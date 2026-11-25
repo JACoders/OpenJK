@@ -60,6 +60,7 @@ typedef struct {
 	qboolean		haveSpot;
 	int				heard;
 	clLiveBody_t	body;
+	qboolean		dropping;				// its call over: hidden, freed at the next frame's start
 } hcHolo_t;
 
 static struct {
@@ -144,7 +145,7 @@ static hcHolo_t *HC_Holo( int call, char side, qboolean make ) {
 	hcHolo_t *free = NULL;
 
 	for ( int i = 0; i < HC_MAX_HOLOS; i++ ) {
-		if ( hcHolos[i].used && hcHolos[i].call == call && hcHolos[i].side == side )
+		if ( hcHolos[i].used && !hcHolos[i].dropping && hcHolos[i].call == call && hcHolos[i].side == side )
 			return &hcHolos[i];
 		if ( !hcHolos[i].used && !free )
 			free = &hcHolos[i];
@@ -165,11 +166,13 @@ static void HC_FreeHolo( hcHolo_t *h ) {
 	memset( h, 0, sizeof( *h ) );
 }
 
-// the call's holograms gone (between frames only: the renderer draws them till the frame's end)
+// the call's holograms gone: hidden now, let go of at the next frame's start (CL_HoloCall_Frame).
+// Ended from the datapad's End, this is mid-frame: the renderer draws their bodies, already in this
+// frame's scene, at its end, and freed then they crashed it
 static void HC_FreeCall( int call ) {
 	for ( int i = 0; i < HC_MAX_HOLOS; i++ ) {
 		if ( hcHolos[i].used && hcHolos[i].call == call )
-			HC_FreeHolo( &hcHolos[i] );
+			hcHolos[i].dropping = qtrue;
 	}
 }
 
@@ -184,7 +187,7 @@ void CL_HoloCall_AddToScene( const refdef_t *fd ) {
 		refEntity_t ent;
 		vec3_t ang;
 
-		if ( !h->used || !h->haveSpot || !h->model[0] )
+		if ( !h->used || h->dropping || !h->haveSpot || !h->model[0] )
 			continue;
 		if ( !CL_Extras_LiveBody( &h->body, h->model, h->legs[0] ? h->legs : "BOTH_STAND1", h->torso[0] ? h->torso : "BOTH_STAND1" ) )
 			continue;
@@ -484,6 +487,12 @@ static void HC_State( char *out, int size ) {
 
 void CL_HoloCall_Frame( void ) {
 	char why[160];
+
+	// holograms of calls ended last frame: let go of now, before this frame's scene
+	for ( int i = 0; i < HC_MAX_HOLOS; i++ ) {
+		if ( hcHolos[i].used && hcHolos[i].dropping )
+			HC_FreeHolo( &hcHolos[i] );
+	}
 
 	if ( HTTP_Poll( &hcActReq ) ) {
 		const char *answer = HTTP_Answer( &hcActReq );

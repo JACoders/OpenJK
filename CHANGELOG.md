@@ -7,6 +7,7 @@ OpenJK-rpmod is built on [OpenJK](https://github.com/JACoders/OpenJK); for the c
 ## 0.10.4 - in progress
 
 - [Added] `Storyteller: a cinematic for who set it off`. Play cinematic's **For** plays it for everyone, as before, or for **who set it off** (the When before it) alone: the camera, bars, texts and the cinematic's own extras are on their screen only. What it does on the server (NPCs moved, lines said, emotes) is still seen by everyone there; the story runner's game drives that without showing it. `/cinematicmanager send <name> to <client>` does the same by hand.
+- [Fixed] `HoloCall: the game closing as a call was ended`. **End** or **Hang up** on the datapad let go of the hologram's body while the renderer still had it in that frame's picture, so the game could close, with OpenGL or Vulkan. Its holograms are hidden at once and let go of at the next frame's start.
 - [Fixed] `C1B3R's address going back to an old one`. With `cl_c1b3rUrl` reset to the real C1B3R, an address left in the old `cl_presenceUrl` or `cl_feedbackUrl` (a test server's) was carried into it again on the next start, so the game spoke to that one and asked to be linked again. Those two are emptied once read.
 
 ## 0.10.3 - Nov 22nd 2026
