@@ -648,13 +648,12 @@ static qboolean WT_Entity( wtThing_t *t, refEntity_t *ent ) {
 	VectorCopy( t->ang, ent->angles );
 	AnglesToAxis( t->ang, ent->axis );
 	if ( t->scale != 1.0f ) {
-		if ( ent->ghoul2 ) {
+		// as cgame scales a model: a body's bones' places (modelScale) and, for every model, its axes
+		if ( ent->ghoul2 )
 			VectorSet( ent->modelScale, t->scale, t->scale, t->scale );
-		} else {
-			for ( int a = 0; a < 3; a++ )
-				VectorScale( ent->axis[a], t->scale, ent->axis[a] );
-			ent->nonNormalizedAxes = qtrue;
-		}
+		for ( int a = 0; a < 3; a++ )
+			VectorScale( ent->axis[a], t->scale, ent->axis[a] );
+		ent->nonNormalizedAxes = qtrue;
 	}
 	// lit from a little over the floor it lies on
 	ent->renderfx = RF_LIGHTING_ORIGIN;
@@ -2285,7 +2284,7 @@ static void WE_DrawList( float x, float y, float w, float bottom ) {
 }
 
 // - value + : a number stepped, or typed (its value clicked)
-static qboolean WE_Stepper( float x, float y, float w, const char *label, const char *value, float *v, float step, float min, float max ) {
+static qboolean WE_Stepper( float x, float y, float w, const char *label, const char *value, float *v, float step, float min, float max, float shown = 1.0f ) {
 	wgStyle_t style;
 	wgMouse_t m;
 
@@ -2293,7 +2292,7 @@ static qboolean WE_Stepper( float x, float y, float w, const char *label, const 
 	WT_Style( &style );
 	style.fill = wtRow;
 	WE_PopMouse( &m );
-	if ( !WG_NumberAt( v, &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, v, step, min, max, 1.0f, value ) )
+	if ( !WG_NumberAt( v, &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, v, step, min, max, shown, value ) )
 		return qfalse;
 	WE_Changed();
 	return qtrue;
@@ -2623,7 +2622,7 @@ static void WE_DrawEdit( float x, float y, float w, float bottom ) {
 			wtDim, wt.font, WT_SMALL, qfalse );
 		y += 14;
 	} else {
-		WE_Stepper( x, y, w, "Size", va( "%.2f", d->scale ), &d->scale, 0.05f, 0.1f, 8.0f );
+		WE_Stepper( x, y, w, "Size", va( "%.0f%%", d->scale * 100.0f ), &d->scale, 0.05f, 0.3f, 9.99f, 100.0f );
 		y += row;
 	}
 	WT_Text( x, y + 1, w, va( "At %.0f %.0f %.0f   turned %.0f %.0f %.0f", d->pos[0], d->pos[1], d->pos[2], d->ang[PITCH], d->ang[YAW], d->ang[ROLL] ),
