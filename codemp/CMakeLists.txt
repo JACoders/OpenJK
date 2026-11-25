@@ -514,6 +514,7 @@ if(BuildMPEngine)
 		"${MPDir}/client/cl_games.h"
 		"${MPDir}/client/cl_wanga.cpp"
 		"${MPDir}/client/cl_thepath.cpp"
+		"${MPDir}/client/cl_battlecruiser.cpp"
 		"${MPDir}/client/cl_notes.cpp"
 		"${MPDir}/client/cl_chat.cpp"
 		"${MPDir}/client/cl_skycomposer.cpp"

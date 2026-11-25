@@ -22,7 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // to sit at or watch, waiting for players, starting, leaving and dealing again; C1B3R deals and
 // checks every game (its /v2/games/<game>, see OpenJK-rpmod-c1b3r's tabletop.py), this shows it and
 // sends the moves on the C1B3R session (cl_presence.cpp). Each game draws its own table
-// (cl_wanga.cpp, cl_thepath.cpp).
+// (cl_wanga.cpp, cl_thepath.cpp, cl_battlecruiser.cpp).
 //
 // The sounds are Jedi Academy's own unless games/sounds/<click|deal|play|turn|win|lose>.wav is in
 // a pk3.
@@ -71,7 +71,7 @@ typedef struct {
 	int				rulesScroll;
 } gmState_t;
 
-static gmState_t gm[2];
+static gmState_t gm[GM_NUM];
 
 static const char *gmSoundNames[GM_NUM_SOUNDS] = { "click", "deal", "play", "turn", "win", "lose" };
 static const char *gmSoundDefaults[GM_NUM_SOUNDS] = {
@@ -82,7 +82,12 @@ static sfxHandle_t gmSounds[GM_NUM_SOUNDS];
 static qboolean gmSoundsKnown;
 
 static gmState_t *GM_Of( const gmGame_t *game ) {
-	return game == &gmPath ? &gm[GM_PATH] : &gm[GM_WANGA];
+	return game == &gmBattle ? &gm[GM_BATTLE] : game == &gmPath ? &gm[GM_PATH] : &gm[GM_WANGA];
+}
+
+// a datapad hook's game, kept in range
+static gmState_t *GM_Which( int which ) {
+	return &gm[which >= 0 && which < GM_NUM ? which : GM_WANGA];
 }
 
 const gmTable_t *GM_Table( const gmGame_t *game ) {
@@ -300,12 +305,12 @@ static void GM_FrameOne( gmState_t *g ) {
 }
 
 void CL_Games_Frame( void ) {
-	GM_FrameOne( &gm[GM_WANGA] );
-	GM_FrameOne( &gm[GM_PATH] );
+	for ( int i = 0; i < GM_NUM; i++ )
+		GM_FrameOne( &gm[i] );
 }
 
 void CL_Games_Shown( int which, qboolean shown ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	if ( shown && !g->shown ) {
 		g->waitNext = 0;
@@ -514,7 +519,7 @@ static void GM_DrawGame( gmState_t *g, const dpRect_t *s ) {
 }
 
 void CL_Games_Draw( int which, const dpRect_t *s ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	switch ( g->page ) {
 	case GM_LOBBIES:	GM_DrawLobbies( g, s );	break;
@@ -528,10 +533,10 @@ void CL_Games_Draw( int which, const dpRect_t *s ) {
 }
 
 qboolean CL_Games_Key( int which, int key ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	if ( !g->focus )
-		return qfalse;
+		return g->page == GM_GAME && g->t.inLobby && g->def->key ? g->def->key( key ) : qfalse;
 	if ( key == A_ENTER || key == A_KP_ENTER || key == A_TAB ) {
 		g->focus = qfalse;
 		return qtrue;
@@ -541,7 +546,7 @@ qboolean CL_Games_Key( int which, int key ) {
 }
 
 void CL_Games_Char( int which, int ch ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	if ( g->focus )
 		WG_EditChar( g->newName, GM_NAME_LEN, ch, NULL );
@@ -580,12 +585,18 @@ static void GM_Path_f( void ) {
 	GM_Command( &gm[GM_PATH] );
 }
 
+static void GM_Battle_f( void ) {
+	GM_Command( &gm[GM_BATTLE] );
+}
+
 void CL_Games_Init( void ) {
 	memset( gm, 0, sizeof( gm ) );
 	gm[GM_WANGA].def = &gmWanga;
 	gm[GM_PATH].def = &gmPath;
-	for ( int i = 0; i < 2; i++ )
+	gm[GM_BATTLE].def = &gmBattle;
+	for ( int i = 0; i < GM_NUM; i++ )
 		gm[i].t.you = -1;
 	Cmd_AddCommand( "wanga", GM_Wanga_f, "WANGA's tables and moves, as its buttons on the datapad (datapad wanga opens it)" );
 	Cmd_AddCommand( "thepath", GM_Path_f, "The Path's tables and moves, as its buttons on the datapad (datapad path opens it)" );
+	Cmd_AddCommand( "battlecruiser", GM_Battle_f, "Battlecruiser's tables and moves, as its buttons on the datapad (datapad battlecruiser opens it)" );
 }

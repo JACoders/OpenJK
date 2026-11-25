@@ -666,7 +666,7 @@ A datapad on your screen, used like a phone. `/datapad`, or **TOOLS** in the in-
   - **Do not disturb:** Chat's messages still come, counted as unread, but without a notice, a ringtone or a sound; DND shows in its top bar while it's on. `/datapad silent` turns it on or off, for a bind
   - **Keys:** click **Open it** or **Close it**, then press the key for it (Esc leaves it as it was). They work while you play and while it's open
   - **Your character holds a datapad while it's open:** your character plays RPMod's `/emlift` as you open it, and it ends (a moment's crouch, as C does) as you fold or close it
-- **Games:** a folder on the home screen with Pazaak, WANGA, The Path and the Arcade. The first three are played against others on the same server, through C1B3R, which deals and checks every move. **< Games** goes back to the folder
+- **Games:** a folder on the home screen with Pazaak, WANGA, The Path, Battlecruiser and the Arcade. The first four are played against others on the same server, through C1B3R, which deals and checks every move. **< Games** goes back to the folder
 - **Pazaak:** KOTOR's card game, against another player on the same server, through C1B3R. The datapad grows to the right side of the screen for it
   - **Play:** the server's tables, to **Join** one waiting for a player or **Watch** a match; or start one (a name, all cards or ± cards only, your deck) and wait for someone to sit down
   - **The table:** each player's 3x3 table, total, sets won and turn; your hand of 4 (the other one face down). Click a card, then **Play it** (+ or − for ± cards, 1 or 2 for the 1±2), then **End turn** or **Stand**. A turn lasts 90 s. Leaving or **Forfeit** gives the match to the other player
@@ -683,6 +683,11 @@ A datapad on your screen, used like a phone. `/datapad`, or **TOOLS** in the in-
   - Five of the sixteen Techniques (Jung, Jung Ma, Shun, Sai, Flowing Water, Dulon, Shii-Cho, Makashi, Soresu, Ataru, Shien, Djem So, Niman, Sokan, Jar'Kai, Trakata) are dealt: two each and one shared. The board is always drawn from your side
   - **A turn:** click one of your pawns, then a lit square (a solid one is your first Technique's, an outlined one your second's): it moves there and takes a pawn of the other's on it; the Technique used is swapped with the shared one. With no move at all, **Only swap** one
   - **Winning:** take the other's Master (Mastery of Body), or bring your Master onto their Nexus (Mastery of Spirit). A turn lasts 90 s, then a move is made for you
+- **Battlecruiser:** two fleets on ten by ten waters, each hidden from the other (Battleship's rules), for two: `/datapad battlecruiser`, or `/battlecruiser` from the console
+  - **The fleet:** a Star Destroyer (5 squares), a Mon Calamari Cruiser (4), a Nebulon-B Frigate (3), a CR90 Corvette (3) and a Gunship (2)
+  - **Placing:** pick a ship from the list, then the square for its bow; right-click, R or **Turn** turns it across or down, and a ship placed is picked up again with a click. **Random** places the rest, **Ready** locks it in. After 2 minutes, what's left is placed for you
+  - **Firing:** one shot a turn at their waters, hit or miss; a sunk ship is named and drawn, and both fleets' lists say what's afloat. Your own waters sit under theirs with their shots on them. Sink the whole fleet to win. A turn lasts 60 s, then a shot is fired for you
+  - Watchers see both sides' shots, and the ships only as they sink. C1B3R keeps each fleet from the other till then
 - **Arcade:** four games for one, in the Games folder, with a high-score board for each that everyone with the client is on (an idea from a player's report)
   - **Sarlacc:** grow by eating, without biting your own tail or the walls; faster every 5 fruit (arrows or WASD)
   - **Droid Dash:** a Jedi runs; jump the droids rolling at you (Space or Up, held for higher) and duck the probes (Down); faster the longer you run, a metre a point

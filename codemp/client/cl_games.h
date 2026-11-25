@@ -18,7 +18,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-// cl_games.h -- the datapad's games besides Pazaak (WANGA, The Path): what they share, in cl_games.cpp,
+// cl_games.h -- the datapad's games besides Pazaak (WANGA, The Path, Battlecruiser): what they share, in cl_games.cpp,
 // and what each game gives it
 
 #pragma once
@@ -46,6 +46,7 @@ typedef struct gmGame_s {
 	void		( *reload )( void );					// the art and sounds, as the app is shown
 	qboolean	( *command )( void );					// its own moves from the console (Cmd_Argv 1 on): qtrue if one
 	const char	*usage;									// they, for the usage line
+	qboolean	( *key )( int key );					// a key on its table (none in a text field): qtrue if taken; may be NULL
 } gmGame_t;
 
 // the table we're at, as C1B3R last said
@@ -59,7 +60,7 @@ typedef struct {
 	int			numEvents;
 } gmTable_t;
 
-extern const gmGame_t gmWanga, gmPath;
+extern const gmGame_t gmWanga, gmPath, gmBattle;
 
 const gmTable_t	*GM_Table( const gmGame_t *game );
 void		GM_Move( const gmGame_t *game, const char *fields );		// ,"action":"..." and the rest
@@ -69,9 +70,11 @@ qboolean	GM_Playing( const gmGame_t *game );		// dealt and not over
 void		GM_DrawEvents( const gmGame_t *game, float x, float y, float w, int lines );
 qhandle_t	GM_Art( const char *path );				// a picture of the player's own (png, tga, jpg), 0 none
 
-// the datapad's hooks: which is GM_WANGA or GM_PATH
+// the datapad's hooks: which is GM_WANGA, GM_PATH or GM_BATTLE
 #define GM_WANGA	0
 #define GM_PATH		1
+#define GM_BATTLE	2
+#define GM_NUM		3
 void		CL_Games_Draw( int which, const dpRect_t *screen );
 void		CL_Games_Shown( int which, qboolean shown );
 qboolean	CL_Games_Key( int which, int key );
