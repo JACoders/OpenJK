@@ -208,8 +208,13 @@ enum { WE_MOVE, WE_TURN, WE_SIZE };
 enum { WF_NONE, WF_TITLE, WF_MODEL, WF_SKIN, WF_ANIM, WF_DESCR, WF_STORY, WF_VERB, WF_MAKE_NAME, WF_MAKE_DESCR, WF_MAKE_MODEL };
 
 // the kinds of item made inside a container, as C1B3R has them
-static const char *wtMakeKinds[] = { "misc", "datapad", "commlink", "hilt" };	// ships come with 0.11.0
+static const char *wtMakeKinds[] = { "misc", "datapad", "commlink", "hilt", "instrument" };	// ships come with 0.11.0
 #define WT_NUM_MAKE_KINDS	( (int)ARRAY_LEN( wtMakeKinds ) )
+#define WT_KIND_INSTRUMENT	4
+// an instrument item's instrument, as C1B3R keeps it (lower case); the first: none, its name says
+static const char *wtInstruments[] = { "(by its name)", "Harp", "Lute", "Keys", "Flute", "Chimes", "Marimba", "Horn", "Drums" };
+#define WT_NUM_INSTRUMENTS	( (int)ARRAY_LEN( wtInstruments ) )
+static std::string WE_InstrumentField( void );
 enum { WE_DRAG_NONE = -1, WE_DRAG_GIZMO = 1 };
 
 static const float weMoveSteps[3] = { 1.0f, 4.0f, 16.0f };
@@ -230,6 +235,7 @@ static struct {
 	qboolean	making;				// a new item made straight inside it
 	char		makeName[64], makeDescr[256], makeModel[MAX_QPATH];
 	int			makeKind;			// wtMakeKinds
+	int			makeInstrument;		// an instrument's: wtInstruments, 0 by its name
 	qboolean	modelPick;			// the model manager open to choose its model; the editor waits
 	int			modelPickFor;		// the thing it's chosen for (we.sel then)
 	wtMine_t	mine[WT_INV_MAX];
@@ -2097,6 +2103,7 @@ static void WE_BuildItem( int item ) {
 		CL_Presence_Json( f, we.makeDescr );
 		f += ",\"model\":";
 		CL_Presence_Json( f, we.makeModel );
+		f += WE_InstrumentField();
 		f += "}";
 	}
 	WT_Act( "build", "/v2/world/build", f );
@@ -2296,6 +2303,21 @@ static const char *WE_MakeKindAt( int i, void *ctx ) {
 	return i >= 0 && i < WT_NUM_MAKE_KINDS ? wtMakeKinds[i] : "";
 }
 
+static const char *WE_InstrumentAt( int i, void *ctx ) {
+	return i >= 0 && i < WT_NUM_INSTRUMENTS ? wtInstruments[i] : "";
+}
+
+// a new item's instrument, for C1B3R: ,"instrument":"lute", or nothing
+static std::string WE_InstrumentField( void ) {
+	char lower[32];
+
+	if ( we.makeKind != WT_KIND_INSTRUMENT || we.makeInstrument <= 0 || we.makeInstrument >= WT_NUM_INSTRUMENTS )
+		return "";
+	Q_strncpyz( lower, wtInstruments[we.makeInstrument], sizeof( lower ) );
+	Q_strlwr( lower );
+	return va( ",\"instrument\":\"%s\"", lower );
+}
+
 // how long it stays: as it was saved first (left so), then wtExpiries
 static const char *WE_StaysAt( int i, void *ctx ) {
 	if ( i <= 0 )
@@ -2367,6 +2389,17 @@ static void WE_DrawMaking( float x, float y, float w ) {
 		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeKind, WT_NUM_MAKE_KINDS, WE_MakeKindAt, NULL, qtrue );
 	}
 	y += row;
+	// an instrument: which it plays
+	if ( we.makeKind == WT_KIND_INSTRUMENT ) {
+		wgStyle_t style;
+		wgMouse_t m;
+
+		WT_Text( x, y + 2, w * 0.42f, "Instrument", wtDim, wt.font, WT_SMALL, qfalse );
+		WT_Style( &style );
+		WE_PopMouse( &m );
+		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeInstrument, WT_NUM_INSTRUMENTS, WE_InstrumentAt, NULL, qtrue );
+		y += row;
+	}
 	WE_Field( x, y, w, WF_MAKE_DESCR, we.makeDescr, "Its description" );
 	y += row;
 	WE_Field( x, y, w, WF_MAKE_MODEL, we.makeModel, "Model (empty: its kind's own)" );
@@ -2387,6 +2420,7 @@ static void WE_DrawMaking( float x, float y, float w ) {
 		CL_Presence_Json( f, we.makeDescr );
 		f += ",\"model\":";
 		CL_Presence_Json( f, we.makeModel );
+		f += WE_InstrumentField();
 		WT_Act( "lootnew", "/v2/world/loot/new", f );
 	}
 	y += row;
