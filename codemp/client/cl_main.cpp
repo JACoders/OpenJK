@@ -2523,7 +2523,10 @@ void QDECL CL_RefPrintf( int print_level, const char *fmt, ...) {
 CL_ShutdownRef
 ============
 */
+void CL_Dejarik_Shutdown( void );
+
 static void CL_ShutdownRef( qboolean restarting ) {
+	CL_Dejarik_Shutdown();		// its creatures' bodies, before the renderer that holds them goes
 	if ( re )
 	{
 		if ( re->Shutdown )

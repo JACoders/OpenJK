@@ -79,17 +79,18 @@ typedef enum {
 	DP_COMPORT,
 	DP_NOTES,
 	DP_CHAT,
-	DP_GAMES,		// a folder: Pazaak, WANGA, The Path, Battlecruiser and the Arcade
+	DP_GAMES,		// a folder: Pazaak, WANGA, The Path, Battlecruiser, Dejarik and the Arcade
 	DP_WANGA,
 	DP_PATH,
 	DP_ARCADE,		// cl_arcade.cpp: four games for one, a board for each
 	DP_DICE,		// cl_dice.cpp: the Dice Master's systems, your sheet and rolls
 	DP_BATTLE,		// cl_battlecruiser.cpp
+	DP_DEJARIK,		// cl_dejarik.cpp
 	DP_NUM_APPS
 } dpApp_t;
 
 // an app that needs the room has the datapad bigger while it's on its screen
-static const qboolean dpAppFull[DP_NUM_APPS] = { qfalse, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue };
+static const qboolean dpAppFull[DP_NUM_APPS] = { qfalse, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue, qtrue };
 
 // the apps in files of their own: what each is told and given
 static void DP_AppShown( dpApp_t app, qboolean shown ) {
@@ -109,6 +110,8 @@ static void DP_AppShown( dpApp_t app, qboolean shown ) {
 		CL_Games_Shown( GM_PATH, shown );
 	else if ( app == DP_BATTLE )
 		CL_Games_Shown( GM_BATTLE, shown );
+	else if ( app == DP_DEJARIK )
+		CL_Games_Shown( GM_DEJARIK, shown );
 	else if ( app == DP_ARCADE )
 		CL_Arcade_Shown( shown );
 	else if ( app == DP_DICE )
@@ -936,6 +939,21 @@ static void DP_BattlePicture( float x, float y, float w, float h ) {
 	DP_Fill( x + w * 0.69f, y + h * 0.24f, w * 0.05f, h * 0.05f, dpWhite );
 }
 
+// Dejarik's picture (Vytorin's): the board's rings and centre, a creature of each side on it
+static void DP_DejarikPicture( float x, float y, float w, float h ) {
+	static const float cyan[4] = { 0.20f, 0.78f, 1.0f, 1.0f }, amber[4] = { 1.0f, 0.52f, 0.20f, 1.0f };
+
+	for ( int ring = 0; ring < 3; ring++ ) {
+		for ( int k = 0; k < 32; k++ ) {
+			const float a = k * 2.0f * (float)M_PI / 32, r = 0.38f - ring * 0.12f;
+
+			DP_Fill( x + w * ( 0.5f + r * cosf( a ) ), y + h * ( 0.5f + r * sinf( a ) ), 1, 1, dpGlow );
+		}
+	}
+	DP_Fill( x + w * 0.22f, y + h * 0.52f, w * 0.1f, h * 0.18f, cyan );
+	DP_Fill( x + w * 0.66f, y + h * 0.24f, w * 0.1f, h * 0.18f, amber );
+}
+
 // the Arcade's picture: a screen, a droid on it and a bolt going up
 static void DP_ArcadePicture( float x, float y, float w, float h ) {
 	static const float grey[4] = { 0.62f, 0.64f, 0.68f, 1.0f }, green[4] = { 0.35f, 0.95f, 0.4f, 1.0f };
@@ -994,6 +1012,7 @@ static void DP_DrawGames( const dpRect_t *s ) {
 		{ DP_WANGA,		"WANGA",	DP_WangaPicture },
 		{ DP_PATH,		"The Path",	DP_PathPicture },
 		{ DP_BATTLE,	"Battlecruiser",	DP_BattlePicture },
+		{ DP_DEJARIK,	"Dejarik",	DP_DejarikPicture },
 		{ DP_ARCADE,	"Arcade",	DP_ArcadePicture },
 	};
 
@@ -1141,6 +1160,8 @@ static void DP_DrawApps( const dpRect_t *s ) {
 			CL_Games_Draw( GM_PATH, s );
 		else if ( dp.app == DP_BATTLE )
 			CL_Games_Draw( GM_BATTLE, s );
+		else if ( dp.app == DP_DEJARIK )
+			CL_Games_Draw( GM_DEJARIK, s );
 		else if ( dp.app == DP_ARCADE )
 			CL_Arcade_Draw( s );
 		else if ( dp.app == DP_DICE )
@@ -1274,6 +1295,7 @@ void CL_Datapad_KeyEvent( int key, qboolean down ) {
 		|| ( dp.app == DP_COMPORT && CL_Comport_Key( key ) ) || ( dp.app == DP_NOTES && CL_Notes_Key( key ) )
 		|| ( dp.app == DP_CHAT && CL_Chat_Key( key ) ) || ( dp.app == DP_WANGA && CL_Games_Key( GM_WANGA, key ) )
 		|| ( dp.app == DP_PATH && CL_Games_Key( GM_PATH, key ) ) || ( dp.app == DP_BATTLE && CL_Games_Key( GM_BATTLE, key ) )
+		|| ( dp.app == DP_DEJARIK && CL_Games_Key( GM_DEJARIK, key ) )
 		|| ( dp.app == DP_ARCADE && CL_Arcade_Key( key ) ) || ( dp.app == DP_DICE && CL_Dice_Key( key ) ) )
 		return;
 	// its keys work while it's open, as they do in the game
@@ -1297,6 +1319,8 @@ void CL_Datapad_CharEvent( int ch ) {
 		CL_Games_Char( GM_PATH, ch );
 	else if ( dp.state == DP_OPEN && dp.app == DP_BATTLE )
 		CL_Games_Char( GM_BATTLE, ch );
+	else if ( dp.state == DP_OPEN && dp.app == DP_DEJARIK )
+		CL_Games_Char( GM_DEJARIK, ch );
 	else if ( dp.state == DP_OPEN && dp.app == DP_DICE )
 		CL_Dice_Char( ch );
 }
@@ -1352,14 +1376,14 @@ static void DP_Datapad_f( void ) {
 		DP_Set( DP_OPEN );
 	} else if ( !Q_stricmp( arg, "settings" ) || !Q_stricmp( arg, "pazaak" ) || !Q_stricmp( arg, "holonet" ) || !Q_stricmp( arg, "comport" )
 		|| !Q_stricmp( arg, "notes" ) || !Q_stricmp( arg, "chat" ) || !Q_stricmp( arg, "games" ) || !Q_stricmp( arg, "wanga" )
-		|| !Q_stricmp( arg, "path" ) || !Q_stricmp( arg, "battlecruiser" ) || !Q_stricmp( arg, "arcade" ) || !Q_stricmp( arg, "dice" ) ) {
+		|| !Q_stricmp( arg, "path" ) || !Q_stricmp( arg, "battlecruiser" ) || !Q_stricmp( arg, "dejarik" ) || !Q_stricmp( arg, "arcade" ) || !Q_stricmp( arg, "dice" ) ) {
 		// yours, not a datapad item's
 		if ( dp.state == DP_OPEN && dp.itemMode )
 			DP_Set( DP_CLOSED );
 		DP_Set( DP_OPEN );
 		if ( dp.state == DP_OPEN )
 			DP_SetApp( !Q_stricmp( arg, "pazaak" ) ? DP_PAZAAK : !Q_stricmp( arg, "games" ) ? DP_GAMES : !Q_stricmp( arg, "wanga" ) ? DP_WANGA
-				: !Q_stricmp( arg, "path" ) ? DP_PATH : !Q_stricmp( arg, "battlecruiser" ) ? DP_BATTLE : !Q_stricmp( arg, "arcade" ) ? DP_ARCADE : !Q_stricmp( arg, "dice" ) ? DP_DICE : !Q_stricmp( arg, "holonet" ) ? DP_HOLONET
+				: !Q_stricmp( arg, "path" ) ? DP_PATH : !Q_stricmp( arg, "battlecruiser" ) ? DP_BATTLE : !Q_stricmp( arg, "dejarik" ) ? DP_DEJARIK : !Q_stricmp( arg, "arcade" ) ? DP_ARCADE : !Q_stricmp( arg, "dice" ) ? DP_DICE : !Q_stricmp( arg, "holonet" ) ? DP_HOLONET
 				: !Q_stricmp( arg, "comport" ) ? DP_COMPORT : !Q_stricmp( arg, "notes" ) ? DP_NOTES : !Q_stricmp( arg, "chat" ) ? DP_CHAT : DP_SETTINGS );
 		// straight to an article, or a forum
 		if ( dp.state == DP_OPEN && Cmd_Argc() > 2 ) {
@@ -1406,7 +1430,7 @@ static void DP_Datapad_f( void ) {
 		Com_Printf( "       " DP_CMD " open|close\n" );
 		Com_Printf( "       " DP_CMD " settings       open on its Settings\n" );
 		Com_Printf( "       " DP_CMD " silent [on|off]   do not disturb: messages without a notice or a sound\n" );
-		Com_Printf( "       " DP_CMD " games|pazaak|wanga|path|battlecruiser|arcade|dice|holonet|comport|notes|chat   open on that app\n" );
+		Com_Printf( "       " DP_CMD " games|pazaak|wanga|path|battlecruiser|dejarik|arcade|dice|holonet|comport|notes|chat   open on that app\n" );
 		Com_Printf( "       " DP_CMD " dice <system>   that Dice Master system, by its number or name\n" );
 		Com_Printf( "       " DP_CMD " arcade <sarlacc|dash|sky|blaster> [play]   that game's page in the Arcade, or a run started\n" );
 		Com_Printf( "       " DP_CMD " chat <account>   the conversation with that account's main character\n" );
