@@ -177,7 +177,7 @@ static int IN_FirstCarried( void ) {
 }
 
 static void IN_NeedOne( const char *which ) {
-	Com_Printf( "Instruments: you need %s in your inventory: an item of the instrument kind, named after it (granted by RPMod's admins)\n",
+	Com_Printf( "Instruments: you need %s in your inventory: an item of the instrument kind, granted by RPMod's admins\n",
 		which ? va( "a %s", which ) : "an instrument" );
 }
 
@@ -1319,7 +1319,10 @@ static void IN_Open( void ) {
 			in.openWanted = cls.realtime;
 			return;
 		}
+		// none carried: said once, and no longer waited for (the frame tried again, and said it each frame)
 		if ( first < 0 ) {
+			in.openWanted = 0;
+			in.namedWanted = -1;
 			IN_NeedOne( NULL );
 			return;
 		}
