@@ -783,6 +783,7 @@ RPMod's chat ranges, now for the console too: chat from far away can fade out or
 
 - Works like RPMod's `rpc_chatRange_*` settings for the chat box, with its own settings for the console, so you can set them differently
 - `rpc_chatRangeConsole_mode`: 0 shows all chat as normal (default), 1 fades chat by distance, 2 also leaves out chat from beyond the max range, 3 only shows chat from closer than the min range
+- Comms (`Comm-<name>: ...`) are never faded or left out: they come over the comm, however far their sender is
 - `rpc_chatRangeConsole_min` (128): chat from closer than this is fully visible
 - `rpc_chatRangeConsole_max` (1024): chat from this far or farther is at the minimum alpha, or left out in mode 2
 - `rpc_chatRangeConsole_alpha` (25): how visible the farthest chat stays, in percent
