@@ -504,6 +504,9 @@ qboolean CL_GetServerCommand( int serverCommandNumber ) {
 					return qtrue;
 				}
 				CL_Languages_ServerCommand();
+				// faded or left out of the console by its distance, as the server's chat is (a
+				// HoloCall's words by the hologram's, NPC talk by the NPC's)
+				CL_ChatRange_ServerCommand();
 				CL_ChatLog_ServerCommand();
 			}
 			return qtrue;

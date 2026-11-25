@@ -345,13 +345,15 @@ void CL_HoloCall_Hook( char **argv, int argc, const char *message ) {
 		if ( !( bar = strchr( text, '|' ) ) )
 			return;
 		*bar = '\0';
+		// our own call's: always heard, wherever its hologram is; another's on this server by how
+		// far its hologram is, as any chat (the chat box's and the console's ranges)
 		h = HC_Holo( call, side, qfalse );
-		if ( h && h->haveSpot )
-			dist = Distance( cl.snap.ps.origin, h->spot );
-		else if ( call != hc.call )
-			return;		// someone else's call, its hologram unknown here: not near
-		else
+		if ( call == hc.call )
 			dist = 0.0f;
+		else if ( h && h->haveSpot )
+			dist = Distance( cl.snap.ps.origin, h->spot );
+		else
+			return;		// someone else's call, its hologram unknown here: not near
 		Com_sprintf( line, sizeof( line ), S_COLOR_CYAN "[Holo] " S_COLOR_WHITE "%s" S_COLOR_WHITE "\x19: " S_COLOR_GREEN "%s", text, bar + 1 );
 		for ( char *q = line; *q; q++ ) {
 			if ( *q == '"' )
