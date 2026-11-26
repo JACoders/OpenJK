@@ -29,6 +29,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // where they aim with /holocall here (/v2/holo/spot, told to every game on their server). What you
 // say in chat in a call goes too (/v2/holo/say), read around the hologram as chat from it, by
 // RPMod's chat range.
+//
+// Speaker (/holocall speaker, or the datapad's Speaker): what's said around you goes through too, so
+// someone on another server can sit in on a class. C1B3R allows it only while the two are on
+// different servers, so no server's chat comes back to it. Public chat your game hears from within
+// cl_holocallSpeakerRange (a /me too; not yours, which goes already, nor comms, team chat or
+// whispers) is sent on (/v2/holo/relay) and read around your hologram there as "<name> (through
+// <you>)". Those lines come to the cgame as the client's own commands, never back through here.
 
 #include "client.h"
 #include "cl_datapad.h"
@@ -46,6 +53,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define HC_GONE_MS			10000	// a hologram not heard from this long: gone
 #define HC_RING_MS			30000
 #define HC_AHEAD			80.0f	// a hologram this far in front of whom it shows to
+#define HC_RELAY_QUEUE		8		// speaker lines waiting to go, one at a time
 
 typedef struct {
 	qboolean		used;
@@ -80,10 +88,17 @@ static struct {
 	char		message[160];
 	int			messageTime;
 	qhandle_t	font;
+
+	// the speaker: ours and theirs on; what's heard near, waiting to go through
+	qboolean	speaker, otherSpeaker, speakerWanted;
+	char		relay[HC_RELAY_QUEUE][2][MAX_STRING_CHARS / 2];	// name, text
+	int			relayHead, relayCount;
 } hc;
 
+static cvar_t *cl_holocallSpeakerRange;
+
 static hcHolo_t hcHolos[HC_MAX_HOLOS];
-static httpRequest_t hcActReq, hcStateReq, hcSpotReq, hcSayReq;
+static httpRequest_t hcActReq, hcStateReq, hcSpotReq, hcSayReq, hcSpeakerReq, hcRelayReq;
 static int hcActing;			// what hcActReq is: 1 call, 2 answer, 3 decline, 4 end
 
 static void HC_Message( const char *text ) {
@@ -131,6 +146,8 @@ static void HC_Reset( void ) {
 	hc.active = hc.ringing = hc.calling = qfalse;
 	hc.lastState[0] = '\0';
 	hc.spotDue = qfalse;
+	hc.speaker = hc.otherSpeaker = qfalse;
+	hc.relayHead = hc.relayCount = 0;
 }
 
 /*
@@ -297,6 +314,25 @@ void CL_HoloCall_Hook( char **argv, int argc, const char *message ) {
 	}
 	if ( !side )
 		return;
+	if ( !Q_stricmp( kind, "speaker" ) ) {
+		const qboolean on = (qboolean)( atoi( message ) != 0 );
+
+		if ( call != hc.call || !hc.active )
+			return;
+		if ( side == hc.side ) {
+			if ( on != hc.speaker )
+				HC_Notice( on ? va( "Speaker on: what's said around you reaches %s", hc.otherName ) : "Speaker off", qfalse );
+			hc.speaker = on;
+			if ( !on )
+				hc.relayCount = 0;
+		} else {
+			if ( on != hc.otherSpeaker )
+				HC_Notice( on ? va( "%s" S_COLOR_WHITE "'s speaker is on: what's said around them comes through", hc.otherName )
+					: va( "%s" S_COLOR_WHITE "'s speaker is off", hc.otherName ), qfalse );
+			hc.otherSpeaker = on;
+		}
+		return;
+	}
 	if ( !Q_stricmp( kind, "state" ) ) {
 		char text[MAX_STRING_CHARS], *f[6];
 		int n = 0;
@@ -462,6 +498,61 @@ void CL_HoloCall_Outgoing( const char *cmd ) {
 		HC_Message( "Not said to the call: a moment" );
 }
 
+// the speaker on or off: C1B3R says if it may be (only across servers), and tells both sides
+static void HC_Speaker( qboolean on ) {
+	if ( !hc.active ) {
+		HC_Message( "You're not in a HoloCall" );
+		return;
+	}
+	if ( HC_Post( &hcSpeakerReq, "speaker", va( ",\"call\":%i,\"on\":%s", hc.call, on ? "true" : "false" ) ) )
+		hc.speakerWanted = on;
+}
+
+// a chat the server sends: with our speaker on, said near us in public, it goes through the call
+void CL_HoloCall_ServerChat( void ) {
+	const char *text, *num, *sep, *said;
+	char name[MAX_STRING_CHARS / 2];
+	float distance;
+	int len;
+
+	if ( !hc.active || !hc.speaker || strcmp( Cmd_Argv( 0 ), "chat" ) || Cmd_Argc() < 2 )
+		return;
+	text = Cmd_Argv( 1 );
+	num = Cmd_Argc() >= 3 ? Cmd_Argv( 2 ) : "";
+	if ( !( sep = strchr( text, '\x19' ) ) || CL_ChatIsMine( text ) )
+		return;
+	// RPMod's chat carries how far its sender is; a /me doesn't, so where they stand
+	if ( isdigit( (unsigned char)num[0] ) )
+		distance = (float)atoi( num );
+	else if ( num[0] || !CL_ChatSenderDistance( text, &distance ) )
+		return;
+	if ( distance > cl_holocallSpeakerRange->value )
+		return;
+	// a whisper (^k) stays where it's whispered; a comm's over the radio, not in the room
+	if ( Q_stristr( text, "^k" ) )
+		return;
+	len = (int)( sep - text );
+	if ( len <= 0 || len >= (int)sizeof( name ) )
+		return;
+	Q_strncpyz( name, text, len + 1 );
+	said = sep + 1;
+	if ( *said == ':' )
+		said++;
+	while ( *said == ' ' )
+		said++;
+	if ( !*said || !Q_stricmpn( Q_CleanStr( va( "%s", text ) ), "comm-", 5 ) || !Q_stricmpn( Q_CleanStr( va( "%s", said ) ), "comm-", 5 ) )
+		return;
+	if ( hc.relayCount >= HC_RELAY_QUEUE )
+		return;		// a flood: the rest of it doesn't go
+	{
+		const int at = ( hc.relayHead + hc.relayCount ) % HC_RELAY_QUEUE;
+
+		Q_strncpyz( hc.relay[at][0], name, sizeof( hc.relay[at][0] ) );
+		Q_strncpyz( hc.relay[at][1], said, sizeof( hc.relay[at][1] ) );
+		hc.relayCount++;
+	}
+}
+
 /*
 ===============================================================================
 
@@ -530,6 +621,30 @@ void CL_HoloCall_Frame( void ) {
 	if ( HTTP_Poll( &hcSayReq ) && hcSayReq.status != 200 ) {
 		Q_strncpyz( why, hcSayReq.status ? HTTP_Answer( &hcSayReq ) : "C1B3R didn't answer", sizeof( why ) );
 		HC_Message( why );
+	}
+	if ( HTTP_Poll( &hcSpeakerReq ) ) {
+		if ( hcSpeakerReq.status == 200 )
+			hc.speaker = hc.speakerWanted;		// as cmd:holo/speaker will say too
+		else
+			HC_Message( hcSpeakerReq.status ? HTTP_Answer( &hcSpeakerReq ) : "C1B3R didn't answer" );
+	}
+	if ( HTTP_Poll( &hcRelayReq ) && hcRelayReq.status == 409 ) {
+		// the speaker turned off by C1B3R (come to one server): no more
+		hc.speaker = qfalse;
+		hc.relayCount = 0;
+		HC_Message( HTTP_Answer( &hcRelayReq ) );
+	}
+	// what's heard near, through the call: one at a time
+	if ( hc.active && hc.speaker && hc.relayCount && hcRelayReq.state != HTTP_BUSY ) {
+		std::string fields = va( ",\"call\":%i,\"name\":", hc.call );
+
+		CL_Presence_Json( fields, hc.relay[hc.relayHead][0] );
+		fields += ",\"text\":";
+		CL_Presence_Json( fields, hc.relay[hc.relayHead][1] );
+		if ( HC_Post( &hcRelayReq, "relay", fields ) ) {
+			hc.relayHead = ( hc.relayHead + 1 ) % HC_RELAY_QUEUE;
+			hc.relayCount--;
+		}
 	}
 
 	// a ring unanswered
@@ -641,7 +756,7 @@ float CL_HoloCall_DrawBar( float x, float y, float w ) {
 		return 0.0f;
 	DP_Fill( x, y, w, h, dpButtonHover );
 	DP_Frame( x, y, w, h, dpWhite );
-	DP_Text( x + 4, y + 3, w - 8, hc.active ? va( "In a HoloCall with %s", hc.otherName ) : hc.ringing ? va( "%s is calling (HoloCall)", hc.otherName )
+	DP_Text( x + 4, y + 3, w - 8, hc.active ? va( "In a HoloCall with %s%s", hc.otherName, hc.otherSpeaker ? S_COLOR_WHITE " (their speaker's on)" : "" ) : hc.ringing ? va( "%s is calling (HoloCall)", hc.otherName )
 		: va( "Calling %s...", hc.otherName[0] ? hc.otherName : hc.otherAccount ), dpWhite, DP_Font(), 0.55f, qfalse );
 	if ( hc.ringing ) {
 		if ( DP_Button( x + 4, y + 16, w * 0.5f - 6, "Answer", qfalse ) )
@@ -649,9 +764,13 @@ float CL_HoloCall_DrawBar( float x, float y, float w ) {
 		if ( DP_Button( x + w * 0.5f + 2, y + 16, w * 0.5f - 6, "Decline", qfalse ) )
 			HC_Answer( qfalse );
 	} else if ( hc.active ) {
-		if ( DP_Button( x + 4, y + 16, w * 0.5f - 6, "Move it here", qfalse ) )
+		const float third = ( w - 16 ) / 3.0f;
+
+		if ( DP_Button( x + 4, y + 16, third, "Move it here", qfalse ) )
 			HC_Here();
-		if ( DP_Button( x + w * 0.5f + 2, y + 16, w * 0.5f - 6, "End", qfalse ) )
+		if ( DP_Button( x + 8 + third, y + 16, third, hc.speaker ? "Speaker: on" : "Speaker: off", hc.speaker ) )
+			HC_Speaker( (qboolean)!hc.speaker );
+		if ( DP_Button( x + 12 + third * 2, y + 16, third, "End", qfalse ) )
 			HC_End();
 	} else if ( DP_Button( x + 4, y + 16, w - 8, "Hang up", qfalse ) ) {
 		HC_End();
@@ -678,6 +797,10 @@ static void HC_HoloCall_f( void ) {
 		HC_End();
 	} else if ( !Q_stricmp( arg, "here" ) ) {
 		HC_Here();
+	} else if ( !Q_stricmp( arg, "speaker" ) ) {
+		const char *how = Cmd_Argv( 2 );
+
+		HC_Speaker( !Q_stricmp( how, "on" ) ? qtrue : !Q_stricmp( how, "off" ) ? qfalse : (qboolean)!hc.speaker );
 	} else if ( !Q_stricmp( arg, "say" ) && Cmd_Argc() >= 3 ) {
 		if ( !hc.active ) {
 			HC_Message( "You're not in a HoloCall" );
@@ -695,6 +818,7 @@ static void HC_HoloCall_f( void ) {
 		Com_Printf( "usage: holocall <account>          call that player (their RPMod account, as the datapad's Chat lists them)\n" );
 		Com_Printf( "       holocall answer|decline     a call ringing\n" );
 		Com_Printf( "       holocall here               their hologram moved where you aim\n" );
+		Com_Printf( "       holocall speaker [on|off]   what's said around you goes through too (only when you're on different servers)\n" );
 		Com_Printf( "       holocall say <text>         said to the call only\n" );
 		Com_Printf( "       holocall end                hang up\n" );
 		if ( hc.call )
@@ -704,5 +828,6 @@ static void HC_HoloCall_f( void ) {
 
 void CL_HoloCall_Init( void ) {
 	memset( &hc, 0, sizeof( hc ) );
+	cl_holocallSpeakerRange = Cvar_Get( "cl_holocallSpeakerRange", "512", CVAR_ARCHIVE_ND, "HoloCall's speaker: chat from up to this many units away goes through the call" );
 	Cmd_AddCommand( "holocall", HC_HoloCall_f, "HoloCall: call another player, on any server, and see and talk to them as a hologram" );
 }

@@ -317,6 +317,10 @@ static qboolean CR_IsMine( const char *line ) {
 	return (qboolean)( a[0] && !Q_stricmp( a, b ) );
 }
 
+qboolean CL_ChatIsMine( const char *line ) {
+	return CR_IsMine( line );
+}
+
 // an RPMod comm, "Comm-<name>: ...": its colour codes (RPMod's ^a-^z too) passed over
 static qboolean CR_IsComm( const char *p ) {
 	static const char comm[] = "comm-";

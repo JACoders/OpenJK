@@ -814,6 +814,7 @@ void CL_HoloCall_Hook( char **argv, int argc, const char *message );	// cmd:holo
 void CL_HoloCall_Outgoing( const char *cmd );	// what you say, to the call too
 void CL_HoloCall_Start( const char *who );
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
+void CL_HoloCall_ServerChat( void );	// a server chat command: heard near, through the call with the speaker on
 void CL_Extras_FreeBody( clPosedBody_t *b );
 void CL_Cinematic_AddToScene( const refdef_t *fd );
 int CL_Cinematic_LightStyle( int style, int color );
@@ -1591,6 +1592,7 @@ void CL_ChatRange_Shutdown( void );
 void CL_ChatRange_ServerCommand( void );
 void CL_ChatRange_OutgoingCommand( const char *cmd );
 qboolean CL_ChatSenderDistance( const char *line, float *distance );
+qboolean CL_ChatIsMine( const char *line );		// the chat line ("name\x19...") is ours
 
 //
 // cl_whisper.cpp
