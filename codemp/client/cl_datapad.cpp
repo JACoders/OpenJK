@@ -86,11 +86,12 @@ typedef enum {
 	DP_DICE,		// cl_dice.cpp: the Dice Master's systems, your sheet and rolls
 	DP_BATTLE,		// cl_battlecruiser.cpp
 	DP_DEJARIK,		// cl_dejarik.cpp
+	DP_HOLOTABLE,	// cl_holotable.cpp: not an app on its screen, its own window (the datapad's put away for it)
 	DP_NUM_APPS
 } dpApp_t;
 
 // an app that needs the room has the datapad bigger while it's on its screen
-static const qboolean dpAppFull[DP_NUM_APPS] = { qfalse, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue, qtrue };
+static const qboolean dpAppFull[DP_NUM_APPS] = { qfalse, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue, qfalse, qtrue, qtrue, qtrue, qtrue, qtrue, qtrue, qfalse };
 
 // the apps in files of their own: what each is told and given
 static void DP_AppShown( dpApp_t app, qboolean shown ) {
@@ -954,6 +955,19 @@ static void DP_DejarikPicture( float x, float y, float w, float h ) {
 	DP_Fill( x + w * 0.66f, y + h * 0.24f, w * 0.1f, h * 0.18f, amber );
 }
 
+// the Holo Table's picture: a map's outline on a grid, a marker on it
+static void DP_HoloTablePicture( float x, float y, float w, float h ) {
+	static const float orange[4] = { 1.0f, 0.62f, 0.25f, 1.0f };
+
+	for ( int i = 0; i <= 4; i++ ) {
+		DP_Fill( x + w * ( 0.14f + 0.18f * i ), y + h * 0.14f, 1, h * 0.72f, dpGlow );
+		DP_Fill( x + w * 0.14f, y + h * ( 0.14f + 0.18f * i ), w * 0.72f, 1, dpGlow );
+	}
+	DP_Frame( x + w * 0.24f, y + h * 0.28f, w * 0.3f, h * 0.22f, dpWhite );
+	DP_Frame( x + w * 0.44f, y + h * 0.48f, w * 0.3f, h * 0.24f, dpWhite );
+	DP_Fill( x + w * 0.6f, y + h * 0.26f, w * 0.1f, h * 0.1f, orange );
+}
+
 // the Arcade's picture: a screen, a droid on it and a bolt going up
 static void DP_ArcadePicture( float x, float y, float w, float h ) {
 	static const float grey[4] = { 0.62f, 0.64f, 0.68f, 1.0f }, green[4] = { 0.35f, 0.95f, 0.4f, 1.0f };
@@ -1048,10 +1062,18 @@ static void DP_DrawHome( const dpRect_t *s ) {
 		{ DP_CHAT,		"Chat",		DP_ChatPicture },
 		{ DP_SETTINGS,	"Settings",	DP_SettingsPicture },
 		{ DP_DICE,		"Dice",		DP_DicePicture },
+		{ DP_HOLOTABLE,	"Holo Table",	DP_HoloTablePicture },
 	};
 
-	if ( ( picked = DP_IconGrid( s, y, s->y + s->h - 4, apps, (int)ARRAY_LEN( apps ), &dp.homeScroll ) ) != NULL )
-		DP_SetApp( picked->app );
+	if ( ( picked = DP_IconGrid( s, y, s->y + s->h - 4, apps, (int)ARRAY_LEN( apps ), &dp.homeScroll ) ) != NULL ) {
+		if ( picked->app == DP_HOLOTABLE ) {
+			// its own window, over the whole screen: the datapad put away
+			DP_Set( DP_CLOSED );
+			CL_HoloTable_Open();
+		} else {
+			DP_SetApp( picked->app );
+		}
+	}
 }
 
 // a key bound to the command, or "none"
@@ -1374,6 +1396,10 @@ static void DP_Datapad_f( void ) {
 		DP_Set( dp.state == DP_OPEN ? DP_CLOSED : DP_OPEN );
 	} else if ( !Q_stricmp( arg, "open" ) ) {
 		DP_Set( DP_OPEN );
+	} else if ( !Q_stricmp( arg, "holotable" ) ) {
+		if ( dp.state != DP_CLOSED )
+			DP_Set( DP_CLOSED );
+		CL_HoloTable_Open();
 	} else if ( !Q_stricmp( arg, "settings" ) || !Q_stricmp( arg, "pazaak" ) || !Q_stricmp( arg, "holonet" ) || !Q_stricmp( arg, "comport" )
 		|| !Q_stricmp( arg, "notes" ) || !Q_stricmp( arg, "chat" ) || !Q_stricmp( arg, "games" ) || !Q_stricmp( arg, "wanga" )
 		|| !Q_stricmp( arg, "path" ) || !Q_stricmp( arg, "battlecruiser" ) || !Q_stricmp( arg, "dejarik" ) || !Q_stricmp( arg, "arcade" ) || !Q_stricmp( arg, "dice" ) ) {
@@ -1430,7 +1456,7 @@ static void DP_Datapad_f( void ) {
 		Com_Printf( "       " DP_CMD " open|close\n" );
 		Com_Printf( "       " DP_CMD " settings       open on its Settings\n" );
 		Com_Printf( "       " DP_CMD " silent [on|off]   do not disturb: messages without a notice or a sound\n" );
-		Com_Printf( "       " DP_CMD " games|pazaak|wanga|path|battlecruiser|dejarik|arcade|dice|holonet|comport|notes|chat   open on that app\n" );
+		Com_Printf( "       " DP_CMD " games|pazaak|wanga|path|battlecruiser|dejarik|arcade|dice|holonet|comport|notes|chat|holotable   open on that app\n" );
 		Com_Printf( "       " DP_CMD " dice <system>   that Dice Master system, by its number or name\n" );
 		Com_Printf( "       " DP_CMD " arcade <sarlacc|dash|sky|blaster> [play]   that game's page in the Arcade, or a run started\n" );
 		Com_Printf( "       " DP_CMD " chat <account>   the conversation with that account's main character\n" );

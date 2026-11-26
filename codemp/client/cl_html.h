@@ -86,3 +86,4 @@ void		HTML_PictureFrame( void );
 // kept in the datapad's cache by name (from there if it's been made before; data NULL: only from there)
 bool		HTML_ToJpeg( const unsigned char *data, int len, int maxSide, int quality, std::vector<unsigned char> &jpeg );
 qhandle_t	HTML_PictureFromBytes( const char *name, const unsigned char *data, int len, int *width, int *height );
+qhandle_t	HTML_PictureFromRgba( const char *path, const unsigned char *rgba, int w, int h );	// pixels made here, as <path>.tga (cached)

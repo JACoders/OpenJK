@@ -1120,6 +1120,8 @@ void CL_MouseEvent( int dx, int dy, int time ) {
 		CL_SpecialMoves_MouseEvent( dx, dy );
 	} else if ( Key_GetCatcher( ) & KEYCATCH_SKYCOMPOSER ) {
 		CL_SkyComposer_MouseEvent( dx, dy );
+	} else if ( Key_GetCatcher( ) & KEYCATCH_HOLOTABLE ) {
+		CL_HoloTable_MouseEvent( dx, dy );
 	} else if ( Key_GetCatcher( ) & KEYCATCH_INSTRUMENT ) {
 		CL_Instruments_MouseEvent( dx, dy );
 	} else if ( Key_GetCatcher( ) & KEYCATCH_PHOTOMODE ) {

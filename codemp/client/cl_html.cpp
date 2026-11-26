@@ -845,21 +845,12 @@ static void HTML_FreeRgba( unsigned char *rgba, bool fromVideo ) {
 		stbi_image_free( rgba );
 }
 
-// a picture as a TGA the renderers all take: scaled to sizes in powers of two (smoothly), 32
+// RGBA pixels as a TGA the renderers all take: scaled to sizes in powers of two (smoothly), 32
 // bits, the top row first; its own size kept in the TGA's id field (8 bytes) for its shape
-static bool HTML_ToTga( const unsigned char *data, int len, const std::string &path, int *width, int *height ) {
-	int w, h;
-	bool fromVideo;
-	unsigned char *rgba = HTML_Rgba( data, len, &w, &h, &fromVideo );
+static void HTML_WriteTga( const unsigned char *rgba, int w, int h, const std::string &path ) {
 	std::vector<unsigned char> tga;
 	int tw, th;
 
-	if ( !rgba )
-		return false;
-	if ( w <= 0 || h <= 0 || w > 8192 || h > 8192 ) {
-		HTML_FreeRgba( rgba, fromVideo );
-		return false;
-	}
 	tw = HTML_Pow2( w );
 	th = HTML_Pow2( h );
 	tga.assign( 18 + 8, 0 );
@@ -900,8 +891,23 @@ static bool HTML_ToTga( const unsigned char *data, int len, const std::string &p
 			tga.push_back( px[3] );
 		}
 	}
-	HTML_FreeRgba( rgba, fromVideo );
 	FS_WriteFile( va( "%s.tga", path.c_str() ), tga.data(), (int)tga.size() );
+}
+
+// a picture's bytes as such a TGA
+static bool HTML_ToTga( const unsigned char *data, int len, const std::string &path, int *width, int *height ) {
+	int w, h;
+	bool fromVideo;
+	unsigned char *rgba = HTML_Rgba( data, len, &w, &h, &fromVideo );
+
+	if ( !rgba )
+		return false;
+	if ( w <= 0 || h <= 0 || w > 8192 || h > 8192 ) {
+		HTML_FreeRgba( rgba, fromVideo );
+		return false;
+	}
+	HTML_WriteTga( rgba, w, h, path );
+	HTML_FreeRgba( rgba, fromVideo );
 	*width = w;
 	*height = h;
 	return true;
@@ -1033,6 +1039,22 @@ bool HTML_ToJpeg( const unsigned char *data, int len, int maxSide, int quality, 
 	}
 	stbi_image_free( rgb );
 	return stbi_write_jpg_to_func( HTML_JpegOut, &jpeg, ow, oh, 3, out.data(), quality ) != 0 && !jpeg.empty();
+}
+
+// pixels made here (RGBA, the top row first) for the renderer, written as <path>.tga (no extension in
+// path): from there when it's been made before, the pixels not looked at. 0 if it can't be
+qhandle_t HTML_PictureFromRgba( const char *path, const unsigned char *rgba, int w, int h ) {
+	htmlPicture_t p;
+
+	p.path = path;
+	p.shader = 0;
+	p.width = p.height = 0;
+	if ( HTML_FromCache( p ) )
+		return p.shader;
+	if ( !rgba || w <= 0 || h <= 0 || w > 8192 || h > 8192 )
+		return 0;
+	HTML_WriteTga( rgba, w, h, p.path );
+	return re->RegisterShaderNoMip( p.path.c_str() );
 }
 
 // a picture's bytes for the renderer, kept in the datapad's cache as <name>: from there when it's

@@ -2432,6 +2432,7 @@ void CL_Frame ( int msec ) {
 	CL_Arcade_Frame();
 	CL_Instruments_Frame();
 	CL_HoloCall_Frame();
+	CL_HoloTable_Frame();
 	CL_Dice_Frame();
 	CL_Notes_Frame();
 	CL_Chat_Frame();
@@ -2527,6 +2528,7 @@ void CL_Dejarik_Shutdown( void );
 
 static void CL_ShutdownRef( qboolean restarting ) {
 	CL_Dejarik_Shutdown();		// its creatures' bodies, before the renderer that holds them goes
+	CL_HoloTable_Shutdown();	// the Holo Table's map pictures
 	if ( re )
 	{
 		if ( re->Shutdown )
@@ -2998,6 +3000,7 @@ void CL_Init( void ) {
 	CL_SpecialMoves_Init ();
 	CL_Instruments_Init();
 	CL_HoloCall_Init();
+	CL_HoloTable_Init();
 	CL_BurstFire_Init ();
 	CL_EffectSwap_Init ();
 	CL_ChatLog_Init ();

@@ -704,7 +704,8 @@ void CL_ModelManager_Draw( void );
 #define KEYCATCH_SKYCOMPOSER	0x20000000	// engine only, the sky composer owns keyboard and mouse
 #define KEYCATCH_PHOTOMODE		0x10000000	// engine only, photo mode owns keyboard and mouse
 #define KEYCATCH_INSTRUMENT		0x40000000	// engine only, an instrument's keyboard owns keyboard and mouse
-#define KEYCATCH_ENGINETOOLS	( KEYCATCH_MODELMANAGER | KEYCATCH_NPCMANAGER | KEYCATCH_SHADERMANAGER | KEYCATCH_EFFECTMANAGER | KEYCATCH_MAPEDITOR | KEYCATCH_STORYTELLER | KEYCATCH_CINEDITOR | KEYCATCH_SOUNDMANAGER | KEYCATCH_RADIALMENU | KEYCATCH_LANGUAGES | KEYCATCH_CONSETTINGS | KEYCATCH_ANIMMANAGER | KEYCATCH_PRESETS | KEYCATCH_FEEDBACK | KEYCATCH_ASSETMANAGER | KEYCATCH_SPECIALMOVES | KEYCATCH_CHATLOG | KEYCATCH_DATAPAD | KEYCATCH_ESCMENU | KEYCATCH_INVENTORY | KEYCATCH_INSPECT | KEYCATCH_HOLSTER | KEYCATCH_CHARACTERS | KEYCATCH_WORLD | KEYCATCH_SKYCOMPOSER | KEYCATCH_PHOTOMODE | KEYCATCH_INSTRUMENT )	// mods never see or clear these
+#define KEYCATCH_HOLOTABLE		( (int)0x80000000 )	// engine only, the Holo Table's window owns keyboard and mouse
+#define KEYCATCH_ENGINETOOLS	( KEYCATCH_MODELMANAGER | KEYCATCH_NPCMANAGER | KEYCATCH_SHADERMANAGER | KEYCATCH_EFFECTMANAGER | KEYCATCH_MAPEDITOR | KEYCATCH_STORYTELLER | KEYCATCH_CINEDITOR | KEYCATCH_SOUNDMANAGER | KEYCATCH_RADIALMENU | KEYCATCH_LANGUAGES | KEYCATCH_CONSETTINGS | KEYCATCH_ANIMMANAGER | KEYCATCH_PRESETS | KEYCATCH_FEEDBACK | KEYCATCH_ASSETMANAGER | KEYCATCH_SPECIALMOVES | KEYCATCH_CHATLOG | KEYCATCH_DATAPAD | KEYCATCH_ESCMENU | KEYCATCH_INVENTORY | KEYCATCH_INSPECT | KEYCATCH_HOLSTER | KEYCATCH_CHARACTERS | KEYCATCH_WORLD | KEYCATCH_SKYCOMPOSER | KEYCATCH_PHOTOMODE | KEYCATCH_INSTRUMENT | KEYCATCH_HOLOTABLE )	// mods never see or clear these
 
 void CL_NpcManager_Init( void );
 void CL_NpcManager_Shutdown( void );
@@ -817,7 +818,23 @@ void CL_HoloCall_Add( const char *who );		// someone added to the call going on
 qboolean CL_HoloCall_Active( void );
 qboolean CL_HoloCall_Has( const char *account );	// in our call
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
-void CL_HoloCall_ServerChat( void );	// a server chat command: heard near, through the call with the speaker on
+void CL_HoloCall_ServerChat( void );
+
+// cl_holotable.cpp: the Holo Table, a map to plan on together, and displays in the world
+void CL_HoloTable_Init( void );
+void CL_HoloTable_Shutdown( void );
+void CL_HoloTable_Frame( void );
+void CL_HoloTable_Draw( void );			// the window
+void CL_HoloTable_DrawHud( void );		// at a table, the window closed: a line saying which
+void CL_HoloTable_DrawWorldText( void );	// the displays' words, projected
+void CL_HoloTable_Open( void );
+void CL_HoloTable_Close( void );
+void CL_HoloTable_Escape( void );
+void CL_HoloTable_KeyEvent( int key, qboolean down );
+void CL_HoloTable_CharEvent( int ch );
+void CL_HoloTable_MouseEvent( int dx, int dy );
+void CL_HoloTable_AddDisplay( const refdef_t *fd, int id, const vec3_t pos, const vec3_t angles, float w, float h, qboolean holo, qboolean both );
+void CL_HoloTable_UseDisplay( int id );	// a server chat command: heard near, through the call with the speaker on
 void CL_Extras_FreeBody( clPosedBody_t *b );
 void CL_Cinematic_AddToScene( const refdef_t *fd );
 int CL_Cinematic_LightStyle( int style, int color );

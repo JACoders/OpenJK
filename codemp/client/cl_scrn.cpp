@@ -495,6 +495,8 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_NpcNames_Draw();
 			CL_Instruments_DrawNotes();
 			CL_HoloCall_Draw();
+			CL_HoloTable_DrawWorldText();
+			CL_HoloTable_DrawHud();
 			CL_Inspect_DrawHint();
 			CL_AdminFlags_Draw();
 			SCR_DrawDemoRecording();
@@ -504,6 +506,7 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_EffectManager_Draw();
 			CL_MapEditor_Draw();
 			CL_WorldItems_Draw();
+			CL_HoloTable_Draw();
 			CL_Storyteller_Draw();
 			CL_SoundManager_Draw();
 			CL_AnimManager_Draw();
