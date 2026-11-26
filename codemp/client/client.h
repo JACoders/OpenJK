@@ -813,6 +813,9 @@ void CL_HoloCall_AddToScene( const refdef_t *fd );
 void CL_HoloCall_Hook( char **argv, int argc, const char *message );	// cmd:holo/...
 void CL_HoloCall_Outgoing( const char *cmd );	// what you say, to the call too
 void CL_HoloCall_Start( const char *who );
+void CL_HoloCall_Add( const char *who );		// someone added to the call going on
+qboolean CL_HoloCall_Active( void );
+qboolean CL_HoloCall_Has( const char *account );	// in our call
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
 void CL_HoloCall_ServerChat( void );	// a server chat command: heard near, through the call with the speaker on
 void CL_Extras_FreeBody( clPosedBody_t *b );

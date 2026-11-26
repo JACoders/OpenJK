@@ -30,6 +30,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // say in chat in a call goes too (/v2/holo/say), read around the hologram as chat from it, by
 // RPMod's chat range.
 //
+// A group call: a member adds others (/holocall add <account>, or Add to call in a conversation on the
+// datapad's Chat), up to 6; each is a side, a letter. Members on our server are here in person: C1B3R
+// sends us neither their holograms nor their words. The first member on a server places everyone
+// else's holograms there, in an arc (Move it here). Leaving doesn't end it till one is left.
+//
 // Speaker (/holocall speaker, or the datapad's Speaker): what's said around you goes through too, so
 // someone on another server can sit in on a class. C1B3R allows it only while the two are on
 // different servers, so no server's chat comes back to it. Public chat your game hears from within
@@ -45,7 +50,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include <string>
 
-#define HC_MAX_HOLOS		4
+#define HC_MAX_HOLOS		8		// a group call's 5, and others' calls on this server
+#define HC_MAX_MEMBERS		6
 #define HC_SHADER			"gfx/misc/blue_dmgshield"	// RPMod's hologram look (npc hologram normal); restyled by the JEDI hologram pack
 #define HC_KEEPALIVE_MS		1000
 #define HC_STATE_GAP_MS		200
@@ -76,7 +82,14 @@ static struct {
 	char		side;			// ours in it
 	qboolean	active, ringing, calling;
 	int			since;			// the ring's or the call's start
-	char		otherName[64], otherAccount[64];
+	char		otherName[192], otherAccount[64];	// the other's (a group call's: the others' names)
+	struct {
+		char	side;
+		char	name[64], account[64];
+	}			members[HC_MAX_MEMBERS];
+	int			numMembers;
+	qboolean	knowsAll;		// told of ourselves: the members told before us were in it already
+	qboolean	spotByHand;		// Move it here pressed: C1B3R's no said
 
 	// ours, sent
 	char		lastState[256];
@@ -98,7 +111,7 @@ static struct {
 static cvar_t *cl_holocallSpeakerRange;
 
 static hcHolo_t hcHolos[HC_MAX_HOLOS];
-static httpRequest_t hcActReq, hcStateReq, hcSpotReq, hcSayReq, hcSpeakerReq, hcRelayReq;
+static httpRequest_t hcActReq, hcStateReq, hcSpotReq, hcSayReq, hcSpeakerReq, hcRelayReq, hcAddReq;
 static int hcActing;			// what hcActReq is: 1 call, 2 answer, 3 decline, 4 end
 
 static void HC_Message( const char *text ) {
@@ -148,6 +161,33 @@ static void HC_Reset( void ) {
 	hc.spotDue = qfalse;
 	hc.speaker = hc.otherSpeaker = qfalse;
 	hc.relayHead = hc.relayCount = 0;
+	hc.numMembers = 0;
+	hc.knowsAll = qfalse;
+	hc.spotByHand = qfalse;
+}
+
+// a member's name by their side, NULL not known
+static const char *HC_MemberName( char side ) {
+	for ( int i = 0; i < hc.numMembers; i++ ) {
+		if ( hc.members[i].side == side )
+			return hc.members[i].name;
+	}
+	return NULL;
+}
+
+// who we're with, as shown: the others' names (kept as start said till members are known)
+static void HC_OthersNamed( void ) {
+	char names[sizeof( hc.otherName )] = "";
+
+	for ( int i = 0; i < hc.numMembers; i++ ) {
+		if ( hc.members[i].side == hc.side )
+			continue;
+		if ( names[0] )
+			Q_strcat( names, sizeof( names ), S_COLOR_WHITE ", " );
+		Q_strcat( names, sizeof( names ), hc.members[i].name );
+	}
+	if ( names[0] )
+		Q_strncpyz( hc.otherName, names, sizeof( hc.otherName ) );
 }
 
 /*
@@ -312,8 +352,67 @@ void CL_HoloCall_Hook( char **argv, int argc, const char *message ) {
 		HC_FreeCall( call );
 		return;
 	}
+	if ( !Q_stricmp( kind, "declined" ) ) {
+		char text[MAX_STRING_CHARS], *bar;
+
+		if ( call != hc.call )
+			return;
+		Q_strncpyz( text, message, sizeof( text ) );
+		if ( ( bar = strchr( text, '|' ) ) != NULL )
+			*bar++ = '\0';
+		HC_Notice( va( "%s" S_COLOR_WHITE " didn't join the HoloCall (%s)", text, bar && *bar ? bar : "no answer" ), qfalse );
+		return;
+	}
 	if ( !side )
 		return;
+	if ( !Q_stricmp( kind, "member" ) ) {
+		char text[MAX_STRING_CHARS], *bar;
+		int i;
+
+		if ( call != hc.call )
+			return;
+		Q_strncpyz( text, message, sizeof( text ) );
+		if ( ( bar = strchr( text, '|' ) ) != NULL )
+			*bar++ = '\0';
+		for ( i = 0; i < hc.numMembers && hc.members[i].side != side; i++ )
+			;
+		if ( i == hc.numMembers ) {
+			if ( hc.numMembers >= HC_MAX_MEMBERS )
+				return;
+			hc.numMembers++;
+			// someone new: wherever we place the holograms, they're placed again, them among them
+			if ( hc.active && side != hc.side ) {
+				hc.spotDue = qtrue;
+				if ( hc.knowsAll && hc.numMembers > 2 )
+					HC_Notice( va( "%s" S_COLOR_WHITE " joined the HoloCall", text ), qfalse );
+			}
+		}
+		if ( side == hc.side )
+			hc.knowsAll = qtrue;		// C1B3R tells us of ourselves after those in it before us
+		hc.members[i].side = side;
+		Q_strncpyz( hc.members[i].name, text, sizeof( hc.members[i].name ) );
+		Q_strncpyz( hc.members[i].account, bar ? bar : "", sizeof( hc.members[i].account ) );
+		HC_OthersNamed();
+		return;
+	}
+	if ( !Q_stricmp( kind, "left" ) ) {
+		if ( call != hc.call )
+			return;
+		for ( int i = 0; i < hc.numMembers; i++ ) {
+			if ( hc.members[i].side == side ) {
+				hc.members[i] = hc.members[--hc.numMembers];
+				break;
+			}
+		}
+		// their hologram gone (let go of at the next frame's start)
+		for ( int i = 0; i < HC_MAX_HOLOS; i++ ) {
+			if ( hcHolos[i].used && hcHolos[i].call == call && hcHolos[i].side == side )
+				hcHolos[i].dropping = qtrue;
+		}
+		HC_Notice( va( "%s" S_COLOR_WHITE " left the HoloCall", message[0] ? message : "Someone" ), qfalse );
+		HC_OthersNamed();
+		return;
+	}
 	if ( !Q_stricmp( kind, "speaker" ) ) {
 		const qboolean on = (qboolean)( atoi( message ) != 0 );
 
@@ -326,9 +425,10 @@ void CL_HoloCall_Hook( char **argv, int argc, const char *message ) {
 			if ( !on )
 				hc.relayCount = 0;
 		} else {
-			if ( on != hc.otherSpeaker )
-				HC_Notice( on ? va( "%s" S_COLOR_WHITE "'s speaker is on: what's said around them comes through", hc.otherName )
-					: va( "%s" S_COLOR_WHITE "'s speaker is off", hc.otherName ), qfalse );
+			const char *who = HC_MemberName( side );
+
+			HC_Notice( on ? va( "%s" S_COLOR_WHITE "'s speaker is on: what's said around them comes through", who ? who : hc.otherName )
+				: va( "%s" S_COLOR_WHITE "'s speaker is off", who ? who : hc.otherName ), qfalse );
 			hc.otherSpeaker = on;
 		}
 		return;
@@ -474,7 +574,39 @@ static void HC_Here( void ) {
 	hc.mySpot[2] += 24.0f;
 	hc.mySpotYaw = AngleNormalize360( HC_MyYaw() + 180.0f );
 	hc.spotDue = qtrue;
-	HC_Message( va( "%s" S_COLOR_WHITE "'s hologram moved where you aim", hc.otherName ) );
+	hc.spotByHand = qtrue;
+	HC_Message( hc.numMembers > 2 ? "The holograms moved where you aim" : va( "%s" S_COLOR_WHITE "'s hologram moved where you aim", hc.otherName ) );
+}
+
+// someone added to the call: they're rung, and join as they answer
+void CL_HoloCall_Add( const char *who ) {
+	std::string fields;
+
+	if ( !hc.active ) {
+		HC_Message( "You're not in a HoloCall: call one of them first" );
+		return;
+	}
+	fields = va( ",\"call\":%i,\"to\":", hc.call );
+	CL_Presence_Json( fields, who );
+	if ( HC_Post( &hcAddReq, "add", fields ) )
+		HC_Message( va( "Adding %s...", who ) );
+	else
+		HC_Message( "A moment: still adding the last one" );
+}
+
+qboolean CL_HoloCall_Active( void ) {
+	return hc.active;
+}
+
+// that account in our call (or our call's other side, before members are known)
+qboolean CL_HoloCall_Has( const char *account ) {
+	if ( !hc.active )
+		return qfalse;
+	for ( int i = 0; i < hc.numMembers; i++ ) {
+		if ( !Q_stricmp( hc.members[i].account, account ) )
+			return qtrue;
+	}
+	return (qboolean)!Q_stricmp( hc.otherAccount, account );
 }
 
 // what we say in chat, in a call: to them too
@@ -617,7 +749,27 @@ void CL_HoloCall_Frame( void ) {
 		hcActing = 0;
 	}
 	HTTP_Poll( &hcStateReq );
-	HTTP_Poll( &hcSpotReq );
+	if ( HTTP_Poll( &hcSpotReq ) ) {
+		// another member places the holograms on this server: said only when we asked by hand
+		if ( hcSpotReq.status == 409 && hc.spotByHand )
+			HC_Message( HTTP_Answer( &hcSpotReq ) );
+		hc.spotByHand = qfalse;
+	}
+	if ( HTTP_Poll( &hcAddReq ) ) {
+		const char *answer = HTTP_Answer( &hcAddReq );
+
+		if ( hcAddReq.status == 200 && !strncmp( answer, "ok", 2 ) ) {
+			const char *tab = strchr( answer, '\t' );
+			char name[64];
+
+			Q_strncpyz( name, tab ? tab + 1 : "them", sizeof( name ) );
+			for ( char *nl = strchr( name, '\n' ); nl; nl = NULL )
+				*nl = '\0';
+			HC_Message( va( "Ringing %s" S_COLOR_WHITE "...", name ) );
+		} else {
+			HC_Message( hcAddReq.status ? answer : "C1B3R didn't answer" );
+		}
+	}
 	if ( HTTP_Poll( &hcSayReq ) && hcSayReq.status != 200 ) {
 		Q_strncpyz( why, hcSayReq.status ? HTTP_Answer( &hcSayReq ) : "C1B3R didn't answer", sizeof( why ) );
 		HC_Message( why );
@@ -797,6 +949,8 @@ static void HC_HoloCall_f( void ) {
 		HC_End();
 	} else if ( !Q_stricmp( arg, "here" ) ) {
 		HC_Here();
+	} else if ( !Q_stricmp( arg, "add" ) && Cmd_Argc() >= 3 ) {
+		CL_HoloCall_Add( Cmd_ArgsFrom( 2 ) );
 	} else if ( !Q_stricmp( arg, "speaker" ) ) {
 		const char *how = Cmd_Argv( 2 );
 
@@ -817,6 +971,7 @@ static void HC_HoloCall_f( void ) {
 	} else {
 		Com_Printf( "usage: holocall <account>          call that player (their RPMod account, as the datapad's Chat lists them)\n" );
 		Com_Printf( "       holocall answer|decline     a call ringing\n" );
+		Com_Printf( "       holocall add <account>      add someone to the call (6 at most)\n" );
 		Com_Printf( "       holocall here               their hologram moved where you aim\n" );
 		Com_Printf( "       holocall speaker [on|off]   what's said around you goes through too (only when you're on different servers)\n" );
 		Com_Printf( "       holocall say <text>         said to the call only\n" );

@@ -1519,8 +1519,13 @@ void CL_Chat_Draw( const dpRect_t *s ) {
 
 		DP_Text( x + w * 0.32f, y + 2, w * ( members || holo ? 0.4f : 0.68f ), ch.view == CH_TALK ? ch.withName.c_str()
 			: ch.view == CH_GROUPNEW ? "New group" : "Settings", dpText, DP_Font(), 0.64f, qfalse );
-		// a conversation with one: call them as a hologram
-		if ( holo && DP_Button( x + w * 0.74f, y, w * 0.26f, "HoloCall", qfalse ) ) {
+		// a conversation with one: call them as a hologram, or add them to the call going on
+		if ( holo && CL_HoloCall_Active() ) {
+			if ( !CL_HoloCall_Has( ch.with.c_str() ) && DP_Button( x + w * 0.74f, y, w * 0.26f, "Add to call", qfalse ) ) {
+				CL_HoloCall_Add( ch.with.c_str() );
+				return;
+			}
+		} else if ( holo && DP_Button( x + w * 0.74f, y, w * 0.26f, "HoloCall", qfalse ) ) {
 			CL_HoloCall_Start( ch.with.c_str() );
 			return;
 		}
