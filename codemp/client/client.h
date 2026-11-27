@@ -820,6 +820,20 @@ qboolean CL_HoloCall_Has( const char *account );	// in our call
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
 void CL_HoloCall_ServerChat( void );
 
+// cl_vision.cpp: visions (Force Sight, night, thermal, colour blindness), and the screen filter's owners
+enum { SF_VISION, SF_CINEMATIC, SF_PHOTO, SF_NUM_OWNERS };		// lowest to highest: the highest with one is drawn
+void CL_ScreenFilter_Set( int owner, const struct screenFilter_s *f );	// NULL: that owner's let go of
+void CL_Vision_Init( void );
+void CL_Vision_Frame( void );
+void CL_Vision_Entity( const refEntity_t *ent );	// a being drawn: its glow, in Force Sight and thermal
+void CL_Vision_RendererRestart( void );
+qboolean CL_Vision_Set( const char *name );		// "off" none; qfalse no such vision
+const char *CL_Vision_Current( void );
+void CL_Vision_SetTrait( const char *sight );		// the character's sight ("" none): force, a colour blindness
+const char *CL_Vision_TraitTitle( const char *sight );	// "Blind: Force Sight"...; "" none
+void CL_Vision_SetGear( int item, const char *tech );	// a visor worn (night, thermal); tech NULL: taken off
+int CL_Vision_GearItem( void );					// the visor worn, -1 none
+
 // cl_holotable.cpp: the Holo Table, a map to plan on together, and displays in the world
 void CL_HoloTable_Init( void );
 void CL_HoloTable_Shutdown( void );

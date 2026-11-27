@@ -352,6 +352,8 @@ static void CL_R_AddRefEntityToScene( const refEntity_t *ent ) {
 	// the E-11's burst charging: where its muzzle is
 	CL_BurstFire_Entity( ent );
 	re->AddRefEntityToScene( ent );
+	// a vision's glow on the living (Force Sight, thermal)
+	CL_Vision_Entity( ent );
 	// what they wear (/holster), on the body as it's drawn
 	CL_Holster_Entity( ent, bodyGhoul2 );
 	// whose body it is, for their head's turn (+headlook)

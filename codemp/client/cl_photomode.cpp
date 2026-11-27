@@ -374,7 +374,7 @@ qboolean CL_PhotoMode_RenderScene( const refdef_t *fd ) {
 				if ( f.scanlineCount <= 0.0f )
 					f.scanlineCount = 240.0f;
 			}
-			re->ext.SetScreenFilter( &f );
+			CL_ScreenFilter_Set( SF_PHOTO, &f );		// over a vision and a cinematic's
 			look = qtrue;
 		}
 	}
@@ -382,7 +382,7 @@ qboolean CL_PhotoMode_RenderScene( const refdef_t *fd ) {
 	if ( dof )
 		RC_NoDepthOfField();
 	if ( look )
-		RC_NoFilter();
+		CL_ScreenFilter_Set( SF_PHOTO, NULL );
 	return qtrue;
 }
 

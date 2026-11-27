@@ -107,6 +107,7 @@ static struct {
 	qboolean	sends;
 	qboolean	admin;				// an RPMod admin, as C1B3R last heard from RPMod: the tools' hooks are theirs to send
 	int			helloStatus;		// C1B3R's last answer to a hello, for /clientusers
+	int			speaks;				// counted up whenever whom it speaks for may have changed (linked, approved, a burner)
 } psv;
 
 // the RPMod account we're logged in to, and linking this game
@@ -383,11 +384,13 @@ static const char *PS_Token( void ) {
 
 // what C1B3R says this session may do: linked, approved, sends, and the tools' as an RPMod admin
 static void PS_SetState( const char *linked, const char *approved, const char *sends, const char *admin ) {
-	const qboolean wasSending = psv.sends;
+	const qboolean wasSending = psv.sends, wasLinked = psv.linked, wasApproved = psv.approved;
 
 	psv.linked = (qboolean)!strcmp( linked, "1" );
 	psv.approved = (qboolean)!strcmp( approved, "1" );
 	psv.sends = (qboolean)!strcmp( sends, "1" );
+	if ( psv.linked != wasLinked || psv.approved != wasApproved )
+		psv.speaks++;
 	// a C1B3R from before it said (the VPS until it's updated): whoever sends, as then
 	psv.admin = admin ? (qboolean)!strcmp( admin, "1" ) : psv.sends;
 	if ( psv.sends && !wasSending && PS_Token()[0] )
@@ -732,6 +735,11 @@ qboolean CL_Presence_Linked( int client ) {
 	return qfalse;
 }
 
+// counted up whenever whom this game speaks for may have changed: what's kept for its account asked again
+int CL_Presence_Speaks( void ) {
+	return psv.speaks;
+}
+
 const char *CL_Presence_Session( void ) {
 	return psv.on && PS_Active() ? psv.id : NULL;
 }
@@ -832,6 +840,7 @@ static void PS_PollRequests( void ) {
 
 		if ( psBurnerHttp.status == 200 && n >= 4 && !strcmp( field[0], "ok" ) ) {
 			PS_SetState( field[1], field[2], field[3], n >= 5 ? field[4] : NULL );
+			psv.speaks++;
 			Com_Printf( S_COLOR_GREEN "C1B3R: " S_COLOR_WHITE "speaking for the burner account %s (testing only)\n", cl_c1b3rBurner->string );
 		} else if ( psBurnerHttp.status == 404 && !Q_stricmpn( psBurnerHttp.answer, "No such session", 15 ) ) {
 			// not connected to it yet: asked again after the next hello

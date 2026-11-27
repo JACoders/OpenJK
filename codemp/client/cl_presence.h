@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 cvar_t		*CL_C1b3rUrl( void );			// cl_c1b3rUrl: C1B3R's address, for presence, feedback and the rest
 const char	*CL_Presence_Session( void );		// the session's id, NULL while there's none
+int			CL_Presence_Speaks( void );			// counted up when whom it speaks for may have changed (linked, a burner)
 qboolean	CL_Presence_Hook( int to, const char *text );	// cmd:... to everyone here (to -1) or one player, through C1B3R
 qboolean	CL_Presence_Replaying( void );	// the hook run now is the state replayed to someone new
 qboolean	CL_Presence_GameLinked( void );	// this game linked to a Discord account (/c1b3r link done)

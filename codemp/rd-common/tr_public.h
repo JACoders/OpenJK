@@ -45,6 +45,9 @@ typedef struct screenFilter_s {
 	float	scanlineCount;		// lines down the screen
 	float	aberration;			// red and blue pulled apart this many pixels on a 480 high screen
 	float	strength;			// 0 none of it, 1 all
+	// OpenJK-rpmod: (last, so a renderer from before reads the rest as ever) how much the view turns
+	// to its edges, pale blue-white on black, with only what's bright kept as it is: Force Sight
+	float	edges;
 } screenFilter_t;
 
 // OpenJK-rpmod: a face of a brush of the map editor's own (re.ext.BrushModel): a flat convex polygon in the

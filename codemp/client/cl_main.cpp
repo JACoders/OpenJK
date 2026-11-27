@@ -2433,6 +2433,7 @@ void CL_Frame ( int msec ) {
 	CL_Instruments_Frame();
 	CL_HoloCall_Frame();
 	CL_HoloTable_Frame();
+	CL_Vision_Frame();
 	CL_Dice_Frame();
 	CL_Notes_Frame();
 	CL_Chat_Frame();
@@ -2529,6 +2530,7 @@ void CL_Dejarik_Shutdown( void );
 static void CL_ShutdownRef( qboolean restarting ) {
 	CL_Dejarik_Shutdown();		// its creatures' bodies, before the renderer that holds them goes
 	CL_HoloTable_Shutdown();	// the Holo Table's map pictures
+	CL_Vision_RendererRestart();
 	if ( re )
 	{
 		if ( re->Shutdown )
@@ -2553,6 +2555,8 @@ CL_InitRenderer
 void CL_InitRenderer( void ) {
 	// this sets up the renderer and calls R_Init
 	re->BeginRegistration( &cls.glconfig );
+	// OpenJK-rpmod: a new map frees the renderer's shaders; the visions' glow is looked up again
+	CL_Vision_RendererRestart();
 
 	// load character sets
 	cls.charSetShader = re->RegisterShaderNoMip("gfx/2d/charsgrid_med");
@@ -3001,6 +3005,7 @@ void CL_Init( void ) {
 	CL_Instruments_Init();
 	CL_HoloCall_Init();
 	CL_HoloTable_Init();
+	CL_Vision_Init();
 	CL_BurstFire_Init ();
 	CL_EffectSwap_Init ();
 	CL_ChatLog_Init ();

@@ -215,9 +215,15 @@ enum { WE_MOVE, WE_TURN, WE_SIZE };
 enum { WF_NONE, WF_TITLE, WF_MODEL, WF_SKIN, WF_ANIM, WF_DESCR, WF_STORY, WF_VERB, WF_MAKE_NAME, WF_MAKE_DESCR, WF_MAKE_MODEL };
 
 // the kinds of item made inside a container, as C1B3R has them
-static const char *wtMakeKinds[] = { "misc", "datapad", "commlink", "hilt", "instrument" };	// ships come with 0.11.0
+static const char *wtMakeKinds[] = { "misc", "datapad", "commlink", "hilt", "instrument", "gear" };	// ships come with 0.11.0
 #define WT_NUM_MAKE_KINDS	( (int)ARRAY_LEN( wtMakeKinds ) )
 #define WT_KIND_INSTRUMENT	4
+#define WT_KIND_GEAR		5
+// gear: what it is, and its technical setting (a visor's vision), as C1B3R keeps them (lower case)
+static const char *wtGears[] = { "Visor" };
+static const char *wtTechs[] = { "Night", "Thermal" };
+#define WT_NUM_GEARS	( (int)ARRAY_LEN( wtGears ) )
+#define WT_NUM_TECHS	( (int)ARRAY_LEN( wtTechs ) )
 // an instrument item's instrument, as C1B3R keeps it (lower case); the first: none, its name says
 static const char *wtInstruments[] = { "(by its name)", "Harp", "Lute", "Keys", "Flute", "Chimes", "Marimba", "Horn", "Drums" };
 #define WT_NUM_INSTRUMENTS	( (int)ARRAY_LEN( wtInstruments ) )
@@ -243,6 +249,7 @@ static struct {
 	char		makeName[64], makeDescr[256], makeModel[MAX_QPATH];
 	int			makeKind;			// wtMakeKinds
 	int			makeInstrument;		// an instrument's: wtInstruments, 0 by its name
+	int			makeGear, makeTech;	// gear's: wtGears', wtTechs' one
 	qboolean	modelPick;			// the model manager open to choose its model; the editor waits
 	int			modelPickFor;		// the thing it's chosen for (we.sel then)
 	wtMine_t	mine[WT_INV_MAX];
@@ -2352,10 +2359,27 @@ static const char *WE_InstrumentAt( int i, void *ctx ) {
 	return i >= 0 && i < WT_NUM_INSTRUMENTS ? wtInstruments[i] : "";
 }
 
-// a new item's instrument, for C1B3R: ,"instrument":"lute", or nothing
+static const char *WE_GearAt( int i, void *ctx ) {
+	return i >= 0 && i < WT_NUM_GEARS ? wtGears[i] : "";
+}
+
+static const char *WE_TechAt( int i, void *ctx ) {
+	return i >= 0 && i < WT_NUM_TECHS ? wtTechs[i] : "";
+}
+
+// a new item's instrument, for C1B3R: ,"instrument":"lute", or nothing; gear's: ,"gear":"visor","tech":"night"
 static std::string WE_InstrumentField( void ) {
 	char lower[32];
 
+	if ( we.makeKind == WT_KIND_GEAR ) {
+		char gear[16], tech[16];
+
+		Q_strncpyz( gear, wtGears[Com_Clampi( 0, WT_NUM_GEARS - 1, we.makeGear )], sizeof( gear ) );
+		Q_strncpyz( tech, wtTechs[Com_Clampi( 0, WT_NUM_TECHS - 1, we.makeTech )], sizeof( tech ) );
+		Q_strlwr( gear );
+		Q_strlwr( tech );
+		return std::string( ",\"gear\":\"" ) + gear + "\",\"tech\":\"" + tech + "\"";
+	}
 	if ( we.makeKind != WT_KIND_INSTRUMENT || we.makeInstrument <= 0 || we.makeInstrument >= WT_NUM_INSTRUMENTS )
 		return "";
 	Q_strncpyz( lower, wtInstruments[we.makeInstrument], sizeof( lower ) );
@@ -2443,6 +2467,21 @@ static void WE_DrawMaking( float x, float y, float w ) {
 		WT_Style( &style );
 		WE_PopMouse( &m );
 		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeInstrument, WT_NUM_INSTRUMENTS, WE_InstrumentAt, NULL, qtrue );
+		y += row;
+	}
+	// gear: what it is, and its technical setting
+	if ( we.makeKind == WT_KIND_GEAR ) {
+		wgStyle_t style;
+		wgMouse_t m;
+
+		WT_Text( x, y + 2, w * 0.42f, "Gear", wtDim, wt.font, WT_SMALL, qfalse );
+		WT_Style( &style );
+		WE_PopMouse( &m );
+		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeGear, WT_NUM_GEARS, WE_GearAt, NULL, qtrue );
+		y += row;
+		WT_Text( x, y + 2, w * 0.42f, "Technical", wtDim, wt.font, WT_SMALL, qfalse );
+		WE_PopMouse( &m );
+		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeTech, WT_NUM_TECHS, WE_TechAt, NULL, qtrue );
 		y += row;
 	}
 	WE_Field( x, y, w, WF_MAKE_DESCR, we.makeDescr, "Its description" );

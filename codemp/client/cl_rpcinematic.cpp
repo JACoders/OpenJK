@@ -2313,7 +2313,7 @@ qboolean RC_Filter( int type, int strength ) {
 		return qfalse;
 	RC_BuildFilter( type, &f );
 	f.strength = Com_Clampi( 0, 100, strength ) / 100.0f;
-	re->ext.SetScreenFilter( &f );
+	CL_ScreenFilter_Set( SF_CINEMATIC, &f );		// over a vision; let go of, the vision's back
 	return qtrue;
 }
 
@@ -2343,8 +2343,7 @@ void RC_PhotoFilter( screenFilter_t *f, int type, float strength, float saturati
 }
 
 void RC_NoFilter( void ) {
-	if ( re->ext.SetScreenFilter )
-		re->ext.SetScreenFilter( NULL );
+	CL_ScreenFilter_Set( SF_CINEMATIC, NULL );
 }
 
 // a strip of a wipe, from a0 to a1 of the way across from the side it comes from
