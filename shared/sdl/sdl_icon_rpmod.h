@@ -1,5 +1,5 @@
 /*
-OpenJK-rpmod's window icon (shared/icons/Source/OpenJK-rpmod.png), 64x64 RGBA, made from it
+OpenJK-rpmod's window icon (shared/icons/Source/OpenJK-rpmod.png: the JEDI Clan logo, www.jediholo.net, under shared/icons/OpenJK-rpmod-LICENSE.txt), 64x64 RGBA, made from it
 for SDL_SetWindowIcon in sdl_window.cpp: the MP client's, in place of sdl_icon.h's OpenJK one.
 The exe's own icon is shared/icons/OpenJK-rpmod.ico (codemp/win32/openjk.rc).
 */

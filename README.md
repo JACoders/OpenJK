@@ -56,3 +56,5 @@ Bugs and ideas go in the [issues](https://github.com/Ber-til/OpenJK-rpmod/issues
 OpenJK-rpmod is free software under the GPLv2, as OpenJK is: see [LICENSE.txt](LICENSE.txt).
 
 It's built on the work of the [OpenJK team](https://github.com/JACoders/OpenJK#maintainers-full-list-jacoders) and [its contributors](https://github.com/JACoders/OpenJK/graphs/contributors), who keep Jedi Academy running on today's systems. Changes to OpenJK itself belong [upstream](https://github.com/JACoders/OpenJK).
+
+The icon is the logo of the [JEDI](https://www.jediholo.net) clan, used with JEDI's leave under its own license, not the GPL: CC BY-NC-ND 3.0, with an exception for JEDI's members (see [shared/icons/OpenJK-rpmod-LICENSE.txt](shared/icons/OpenJK-rpmod-LICENSE.txt)).
