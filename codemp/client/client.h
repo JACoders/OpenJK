@@ -827,7 +827,6 @@ void CL_Vision_Init( void );
 void CL_Vision_Frame( void );
 void CL_Vision_Entity( const refEntity_t *ent );	// a being drawn: its glow, in Force Sight and thermal
 void CL_Vision_RendererRestart( void );
-qboolean CL_Vision_Set( const char *name );		// "off" none; qfalse no such vision
 const char *CL_Vision_Current( void );
 void CL_Vision_SetTrait( const char *sight );		// the character's sight ("" none): force, a colour blindness
 const char *CL_Vision_TraitTitle( const char *sight );	// "Blind: Force Sight"...; "" none

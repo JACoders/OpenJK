@@ -1093,7 +1093,7 @@ static void INS_DrawEditTraits( float y ) {
 		y += h;
 	}
 	y += 2;
-	INS_Text( x, y, w, "A visor (gear in /inventory) shows its own while worn; /vision tries any out.", isDim, ins.font, IS_SMALL, qfalse );
+	INS_Text( x, y, w, "A visor (gear in /inventory, Put on) shows its own while worn.", isDim, ins.font, IS_SMALL, qfalse );
 
 	// the alignment: three side by side, none ticked is neutral
 	y += 18;

@@ -35,8 +35,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // manager's) under photo mode's look. Whichever's highest is drawn; one cleared, the next shows
 // again.
 //
-// Which vision, from three places, the first that has one:
-//   /vision <name> (cl_vision): tried out by hand, over the rest; /vision off goes back to the others
+// Which vision, from two places, the first that has one (no command: only these give one):
 //   a visor worn: a gear item in /inventory, used (its technical setting: night or thermal)
 //   the character's sight: a trait ticked on Inspect's Traits page (blind: Force Sight, a colour blindness)
 
@@ -69,7 +68,6 @@ static struct {
 	qboolean		canFilter;		// the renderer draws the filter now (Vulkan needs r_fbo 1)
 } vi;
 
-static cvar_t *cl_vision;		// tried out by hand: "" none
 
 /*
 ===============================================================================
@@ -205,17 +203,6 @@ static vision_t VI_Named( const char *name ) {
 	return VI_NUM;
 }
 
-// a vision tried out by hand by its name ("off" or "" back to the visor's or the character's); qfalse if
-// there's no such one
-qboolean CL_Vision_Set( const char *name ) {
-	const vision_t v = VI_Named( name ? name : "" );
-
-	if ( v == VI_NUM )
-		return qfalse;
-	Cvar_Set( "cl_vision", v == VI_OFF ? "" : viNames[v] );
-	return qtrue;
-}
-
 // the character's sight, as its panel says ("" or unknown: as anyone)
 void CL_Vision_SetTrait( const char *sight ) {
 	const vision_t v = VI_Named( sight ? sight : "" );
@@ -255,19 +242,8 @@ const char *CL_Vision_Current( void ) {
 }
 
 void CL_Vision_Frame( void ) {
-	vision_t v;
-
-	if ( !cl_vision )
-		return;
-	v = VI_Named( cl_vision->string );
-	if ( v == VI_NUM ) {
-		Com_Printf( "No such vision: %s\n", cl_vision->string );
-		Cvar_Set( "cl_vision", "" );
-		return;
-	}
-	// by hand, else the visor, else the character's own
-	if ( v == VI_OFF )
-		v = vi.gear != VI_OFF ? vi.gear : vi.trait;
+	// the visor's, else the character's own
+	vision_t v = vi.gear != VI_OFF ? vi.gear : vi.trait;
 	// Vulkan draws its filters with r_fbo 1 only; rend2 has none. Without one, no glow either (a
 	// shell alone, unfiltered, is only chrome)
 	vi.canFilter = (qboolean)( re && re->ext.SetScreenFilter
@@ -323,51 +299,7 @@ void CL_Vision_RendererRestart( void ) {
 	vi.shell = 0;
 }
 
-// what's shown without the one tried by hand: the visor's, else the character's
-static vision_t VI_Own( void ) {
-	return vi.gear != VI_OFF ? vi.gear : vi.trait;
-}
-
-static void VI_SayOwn( void ) {
-	if ( vi.gear != VI_OFF )
-		Com_Printf( "Vision: %s, from the visor you wear (/inventory: Take off)\n", viTitles[vi.gear] );
-	else if ( vi.trait != VI_OFF )
-		Com_Printf( "Vision: %s, your character's sight (/inspect, Edit, Traits)\n", viTitles[vi.trait] );
-	else
-		Com_Printf( "Vision: %s\n", viTitles[VI_OFF] );
-}
-
-static void VI_Vision_f( void ) {
-	const char *arg = Cmd_Argv( 1 );
-	vision_t v;
-
-	if ( !arg[0] ) {
-		if ( cl_vision->string[0] )
-			Com_Printf( "Vision: %s, tried out (/vision off goes back)\n", viTitles[vi.vision] );
-		else
-			VI_SayOwn();
-		Com_Printf( "usage: vision force|night|thermal|protanopia|deuteranopia|tritanopia|achromatopsia|off\n" );
-		Com_Printf( "       the same one again, or off: back to your visor's or your character's own\n" );
-		return;
-	}
-	v = VI_Named( arg );
-	if ( v == VI_NUM ) {
-		Com_Printf( "No such vision: %s\n", arg );
-		return;
-	}
-	if ( v == VI_OFF || ( cl_vision->string[0] && v == vi.vision ) || ( !cl_vision->string[0] && v == VI_Own() ) ) {
-		Cvar_Set( "cl_vision", "" );
-		VI_SayOwn();
-		return;
-	}
-	Cvar_Set( "cl_vision", viNames[v] );
-	Com_Printf( "Vision: %s\n", viTitles[v] );
-}
-
 void CL_Vision_Init( void ) {
 	memset( &vi, 0, sizeof( vi ) );
 	vi.gearItem = -1;
-	cl_vision = Cvar_Get( "cl_vision", "", CVAR_TEMP, "A vision tried out, over your visor's and your character's: force (Force Sight), night, thermal, "
-		"protanopia, deuteranopia, tritanopia, achromatopsia; empty: none" );
-	Cmd_AddCommand( "vision", VI_Vision_f, "How you see: Force Sight, night or thermal vision, a colour blindness (/vision <name>; again: off)" );
 }
