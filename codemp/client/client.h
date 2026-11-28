@@ -833,6 +833,14 @@ void CL_Vision_SetTrait( const char *sight );		// the character's sight ("" none
 const char *CL_Vision_TraitTitle( const char *sight );	// "Blind: Force Sight"...; "" none
 void CL_Vision_SetGear( int item, const char *tech );	// a visor worn (night, thermal); tech NULL: taken off
 int CL_Vision_GearItem( void );					// the visor worn, -1 none
+void CL_Aura_Init( void );
+void CL_Aura_Frame( void );						// before the cgame draws: C1B3R asked, no aura drawn yet
+const refEntity_t *CL_Aura_Entity( const refEntity_t *ent );	// a model drawn: a body's aura, Sense's shell and yellow undone; NULL dropped
+void CL_Aura_CharHook( char **argv, int argc );	// cmd:char: a character changed
+void CL_Aura_RendererRestart( void );
+void CL_Aura_View( const refdef_t *fd );			// the main view rendered: where it's seen from
+qboolean CL_Aura_Fits( const char *alignment, int r, int g, int b );	// an aura's colour suits the alignment
+void CL_Aura_OwnColor( const char *alignment, float rgb[3] );		// the alignment's own aura colour
 
 // cl_holotable.cpp: the Holo Table, a map to plan on together, and displays in the world
 void CL_HoloTable_Init( void );

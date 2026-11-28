@@ -471,6 +471,7 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_SoundManager_Frame();
 			CL_AnimManager_Frame();
 			CL_Holster_Frame();
+			CL_Aura_Frame();
 			CL_WorldItems_Frame();
 			CL_CameraSettings_Frame();
 			CL_QuickConnect_Frame();

@@ -2395,6 +2395,31 @@ void G2_ProcessGeneratedSurfaceBolts(CGhoul2Info &ghoul2, mdxaBone_v &bonePtr, m
 #endif
 }
 
+// OpenJK-rpmod: a surface the skin hides (drawn with *off, a shader that isn't there, or nodraw): a custom
+// shader over the model (a shell, Force Sense's aura) leaves it off too, as the model is drawn
+static qboolean G2_SkinHides( const skin_t *skin, const char *name ) {
+	for ( int j = 0; j < skin->numSurfaces; j++ ) {
+		if ( !strcmp( skin->surfaces[j]->name, name ) ) {
+			const shader_t *sh = (const shader_t *)skin->surfaces[j]->shader;
+
+			return (qboolean)( !sh || sh->defaultShader || !Q_stricmp( sh->name, "*off" ) || ( sh->surfaceFlags & SURF_NODRAW ) );
+		}
+	}
+	return qfalse;
+}
+
+// OpenJK-rpmod: a surface inside the head (eyes, teeth, a tongue, a mouth's insides, lashes): Force
+// Sense's aura (its shaders, rpmod/aura*) leaves it out, or pushed out over the body it pokes through
+static qboolean G2_InnerSurface( const char *name ) {
+	static const char *inner[] = { "eye", "teeth", "tooth", "tongue", "mouth", "lash", "gum" };
+
+	for ( int i = 0; i < (int)ARRAY_LEN( inner ); i++ ) {
+		if ( Q_stristr( name, inner[i] ) )
+			return qtrue;
+	}
+	return qfalse;
+}
+
 void RenderSurfaces(CRenderSurface &RS) //also ended up just ripping right from SP.
 {
 #ifdef G2_PERFORMANCE_ANALYSIS
@@ -2425,6 +2450,12 @@ void RenderSurfaces(CRenderSurface &RS) //also ended up just ripping right from 
 	{
 		offFlags = surfOverride->offFlags;
 	}
+
+	// a custom shader leaves off what the skin hides (OpenJK-rpmod)
+	if ( !offFlags && RS.cust_shader && RS.skin && G2_SkinHides( RS.skin, surfInfo->name ) )
+		offFlags |= G2SURFACEFLAG_OFF;
+	if ( !offFlags && RS.cust_shader && !Q_stricmpn( RS.cust_shader->name, "rpmod/aura", 10 ) && G2_InnerSurface( surfInfo->name ) )
+		offFlags |= G2SURFACEFLAG_OFF;
 
 	// if this surface is not off, add it to the shader render list
 	if (!offFlags)
@@ -3303,19 +3334,20 @@ void R_AddGhoulSurfaces( trRefEntity_t *ent ) {
 			else
 			{
 				cust_shader = NULL;
-				// figure out the custom skin thing
-				if (ghoul2[i].mCustomSkin)
-				{
-					skin = R_GetSkinByHandle(ghoul2[i].mCustomSkin );
-				}
-				else if (ent->e.customSkin)
-				{
-					skin = R_GetSkinByHandle(ent->e.customSkin );
-				}
-				else if ( ghoul2[i].mSkin > 0 && ghoul2[i].mSkin < tr.numSkins )
-				{
-					skin = R_GetSkinByHandle( ghoul2[i].mSkin );
-				}
+			}
+			// the skin even with a custom shader: what it hides stays hidden (OpenJK-rpmod)
+			// figure out the custom skin thing
+			if (ghoul2[i].mCustomSkin)
+			{
+				skin = R_GetSkinByHandle(ghoul2[i].mCustomSkin );
+			}
+			else if (ent->e.customSkin)
+			{
+				skin = R_GetSkinByHandle(ent->e.customSkin );
+			}
+			else if ( ghoul2[i].mSkin > 0 && ghoul2[i].mSkin < tr.numSkins )
+			{
+				skin = R_GetSkinByHandle( ghoul2[i].mSkin );
 			}
 
 			if (j&&ghoul2[i].mModelBoltLink != -1)

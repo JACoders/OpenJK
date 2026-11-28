@@ -520,6 +520,7 @@ if(BuildMPEngine)
 		"${MPDir}/client/cl_holomap.cpp"
 		"${MPDir}/client/cl_holotable.cpp"
 		"${MPDir}/client/cl_vision.cpp"
+		"${MPDir}/client/cl_aura.cpp"
 		"${MPDir}/client/cl_notes.cpp"
 		"${MPDir}/client/cl_chat.cpp"
 		"${MPDir}/client/cl_skycomposer.cpp"

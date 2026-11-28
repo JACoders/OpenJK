@@ -339,6 +339,9 @@ typedef struct refexport_s {
 		// the client's photo mode: the next PNG screenshot cut to this part of the picture, as fractions
 		// of it from the top left (0 0 1 1 all of it); used once
 		void				(*SetScreenshotCrop)					( float x0, float y0, float x1, float y1 );
+		// a shader the client writes itself (Force Sense's auras): text is its name and then its braced
+		// body, as in a .shader file; until the shaders are loaded again. NULL on renderers without it
+		void				(*MakeShader)							( const char *text );
 	} ext;
 
 } refexport_t;

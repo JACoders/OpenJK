@@ -2830,9 +2830,11 @@ void RB_StageIteratorGeneric( void )
 		// OpenJK-rpmod: soft particles: an effect's stage (sprites, effect polys; not the map's own
 		// surfaces, whose glows and overlays lie flat on walls) faded where it meets what's behind,
 		// in fog too. Of the entities only sprites and oriented quads: a saber's glow and blade, beams,
-		// lines and electricity run along bodies and walls, and faded they'd show them through
+		// lines and electricity run along bodies and walls, and faded they'd show them through. One seen
+		// through walls (RF_NODEPTH: Force Sense's auras) never: it's behind what it'd fade against
 		if ( vk_rpmod_soft_active() && !is_refraction && !tess.vbo_model && !tess.shader->polygonOffset
 			&& ( tess.surfType == SF_POLY || ( tess.surfType == SF_ENTITY && backEnd.currentEntity
+				&& !( backEnd.currentEntity->e.renderfx & RF_NODEPTH )
 				&& ( backEnd.currentEntity->e.reType == RT_SPRITE || backEnd.currentEntity->e.reType == RT_ORIENTED_QUAD ) ) ) ) {
 			const uint32_t soft = vk_rpmod_soft_pipeline( pipeline );
 

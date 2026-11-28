@@ -341,6 +341,9 @@ static void CL_R_AddRefEntityToScene( const refEntity_t *ent ) {
 		if ( swapped )
 			ent = swapped;
 	}
+	// Force Sense's auras, in place of the game's shell (dropped here), on the body as it's drawn
+	if ( !( ent = CL_Aura_Entity( ent ) ) )
+		return;
 	// the shader manager's player shaders on each player's own sabers and shells
 	ent = CL_ShaderManager_MineEntity( ent, &copy );
 	CL_ShaderManager_AddEntity( ent );
@@ -416,6 +419,8 @@ static void CL_R_RenderScene( const refdef_t *fd ) {
 	// and your head turned (+headlook)
 	if ( CL_HeadLook_View( fd, &headTurned ) )
 		fd = &headTurned;
+	// where the main view is seen from, for Force Sense's auras
+	CL_Aura_View( fd );
 	// the lights held back, and the blades' own
 	CL_SaberLight_RenderScene();
 	// the sky's look the shader manager set, spinning
