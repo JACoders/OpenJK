@@ -1339,6 +1339,7 @@ void CL_Characters_OfferHook( char **argv, int argc );	// cmd:charoffer/<client>
 int CL_Characters_ActiveId( void );		// the character played (C1B3R's id), 0 none known
 qboolean CL_Characters_NeedSetup( const char *tool );	// linked with no character yet: said, and the setup opened
 const char *CL_Characters_ActiveName( void );	// its name, "" none known
+qboolean CL_Characters_ActiveIsMain( void );		// the character played is your main (or not known)
 int CL_Presets_Keys( const char ***keys );
 int CL_Presets_Count( void );
 const char *CL_Presets_Get( int i, int key, const char **date, qboolean *favorite, int *character );

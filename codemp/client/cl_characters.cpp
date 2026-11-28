@@ -84,6 +84,7 @@ typedef struct {
 	char		name[CH_NAME_LEN];
 	qboolean	active;
 	char		tag[12];		// main, secondary or extra; "" C1B3R didn't say
+	char		handle[24];		// a secondary or extra one's handle in the datapad's Chat, "" none
 } chChar_t;
 
 typedef struct {
@@ -108,7 +109,7 @@ typedef struct {
 	std::string					has;		// the parts it keeps, by comma ("" none: a new, empty one)
 } chData_t;
 
-enum { CH_TYPE_NONE, CH_TYPE_NEW, CH_TYPE_RENAME, CH_TYPE_DELETE, CH_TYPE_SETUP };
+enum { CH_TYPE_NONE, CH_TYPE_NEW, CH_TYPE_RENAME, CH_TYPE_DELETE, CH_TYPE_SETUP, CH_TYPE_HANDLE };
 
 // the right column: what the picked one keeps, or sharing it
 enum { CH_SIDE_SUITE, CH_SIDE_SHARE };
@@ -572,6 +573,7 @@ void CL_Characters_Frame( void ) {
 				Q_strncpyz( c->name, f[2].c_str(), sizeof( c->name ) );
 				c->active = (qboolean)( f[3] == "1" );
 				Q_strncpyz( c->tag, f.size() >= 6 ? f[5].c_str() : "", sizeof( c->tag ) );
+				Q_strncpyz( c->handle, f.size() >= 7 ? f[6].c_str() : "", sizeof( c->handle ) );
 				if ( c->active )
 					ch.activeId = c->id;
 			} );
@@ -645,15 +647,22 @@ void CL_Characters_Frame( void ) {
 			ch.sel = 0;
 		} else if ( !strcmp( chActWhat, "tag" ) ) {
 			CH_Message( "Tag changed", qfalse );
+		} else if ( !strcmp( chActWhat, "handle" ) ) {
+			const char *h = strchr( chActHttp.answer, '\t' );
+
+			CH_Message( h && h[1] && h[1] != '\n' ? "Handle set: others add it in their datapad's Chat"
+				: "Handle taken off: out of Chat", qfalse );
 		} else if ( !strcmp( chActWhat, "capture" ) ) {
 			CH_Hold( chActId );
 			CH_Message( "Kept: what you wear and use now is this character's", qfalse );
 		} else {
 			CH_Message( "Done", qfalse );
 		}
-		if ( ok )
+		// done: the list and the character's data asked again; turned down, nothing changed, kept as they are
+		if ( ok ) {
 			CH_AskList();
-		ch.data.id = 0;		// asked again
+			ch.data.id = 0;
+		}
 	}
 	HTTP_Poll( &chSyncHttp );
 
@@ -739,6 +748,13 @@ int CL_Characters_ActiveId( void ) {
 }
 
 // the character played's name, "" none known
+// whether the character played is your main (or it isn't known): calls (HoloCall) go as it, by account
+qboolean CL_Characters_ActiveIsMain( void ) {
+	const chChar_t *c = ch.known ? CH_Find( ch.activeId ) : NULL;
+
+	return (qboolean)( !c || !c->tag[0] || !Q_stricmp( c->tag, "main" ) );
+}
+
 const char *CL_Characters_ActiveName( void ) {
 	const chChar_t *c = ch.known ? CH_Find( ch.activeId ) : NULL;
 
@@ -848,6 +864,24 @@ static void CH_Check( float x, float y, float w, const char *label, qboolean on,
 	CH_Text( x + 18, y, w - 18, label, enabled ? chWhite : chDim, CH_SMALL, qfalse );
 }
 
+// why a handle typed won't do (C1B3R's rule: 3 to 20 letters, digits, dots, dashes or underscores; an @
+// before it left out), NULL if it will; "" none typed (taking it off) will
+static const char *CH_HandleWhy( const char *handle ) {
+	int n = 0;
+
+	if ( *handle == '@' )
+		handle++;
+	for ( const char *p = handle; *p; p++, n++ ) {
+		if ( !( ( *p >= 'a' && *p <= 'z' ) || ( *p >= 'A' && *p <= 'Z' ) || ( *p >= '0' && *p <= '9' ) || *p == '.' || *p == '-' || *p == '_' ) )
+			return "Only letters, digits, dots, dashes and underscores";
+	}
+	if ( n && n < 3 )
+		return "3 characters at least";
+	if ( n > 20 )
+		return "20 characters at most";
+	return NULL;
+}
+
 static void CH_DrawList( void ) {
 	const float x = CH_A_X, w = CH_A_W;
 	float y = CH_TOP;
@@ -919,6 +953,23 @@ static void CH_DrawList( void ) {
 		y += 12 + CH_CTRL_H + 4;
 		if ( CH_Button( x, y, ( w - 4 ) * 0.5f, "Rename", qfalse, (qboolean)( ch.field[0] != 0 ) ) ) {
 			CH_Act( "rename", sel->id, "/v2/chars/update", va( ",\"id\":%i", sel->id ) + CH_Str( "name", ch.field ) );
+			ch.typing = CH_TYPE_NONE;
+		}
+		if ( CH_Button( x + ( w + 4 ) * 0.5f, y, ( w - 4 ) * 0.5f, "Cancel", qfalse, qtrue ) )
+			ch.typing = CH_TYPE_NONE;
+		return;
+	}
+	if ( ch.typing == CH_TYPE_HANDLE && sel ) {
+		const char *why = CH_HandleWhy( ch.field );
+
+		CH_Text( x, y, w, va( "%s" S_COLOR_WHITE "'s handle in Chat:", sel->name ), chDim, CH_SMALL, qfalse );
+		CH_DrawField( x, y + 12, w, "3-20 letters, digits, . - _" );
+		y += 12 + CH_CTRL_H + 2;
+		CH_Text( x, y, w, why ? why : "Others add it by @handle; it never says it's yours", why ? chOrange : chDim, CH_SMALL, qtrue );
+		y += 13;
+		if ( CH_Button( x, y, ( w - 4 ) * 0.5f, ch.field[0] ? "Set" : "Take it off", qfalse,
+			(qboolean)( ( ch.field[0] && !why ) || ( !ch.field[0] && sel->handle[0] ) ) ) ) {
+			CH_Act( "handle", sel->id, "/v2/chars/handle", va( ",\"id\":%i", sel->id ) + CH_Str( "handle", ch.field ) );
 			ch.typing = CH_TYPE_NONE;
 		}
 		if ( CH_Button( x + ( w + 4 ) * 0.5f, y, ( w - 4 ) * 0.5f, "Cancel", qfalse, qtrue ) )
@@ -1038,6 +1089,15 @@ static void CH_DrawPicked( void ) {
 			CH_Act( "tag", sel->id, "/v2/chars/tag", va( ",\"id\":%i", sel->id ) + CH_Str( "tag", "extra" ) );
 	}
 	y += CH_CTRL_H + 4;
+	// a secondary or extra one: its handle in the datapad's Chat (as it, chat when you play it)
+	if ( !CH_IsMain( sel ) && sel->tag[0] ) {
+		CH_Text( x, y + 2, w - 70, sel->handle[0] ? va( "Chat: " S_COLOR_WHITE "@%s", sel->handle ) : "Chat: " S_COLOR_GREY "no handle, not in Chat",
+			chOrange, CH_SMALL, qfalse );
+		if ( CH_Button( x + w - 66, y, 66, sel->handle[0] ? "Change" : "Set one", (qboolean)( ch.typing == CH_TYPE_HANDLE ),
+			(qboolean)( chActHttp.state != HTTP_BUSY ) ) )
+			CH_Type( CH_TYPE_HANDLE, sel->handle );
+		y += CH_CTRL_H + 4;
+	}
 	if ( CH_IsExtra( sel ) ) {
 		if ( CH_Button( x, y, w, va( "Share a copy with players%s", ch.side == CH_SIDE_SHARE ? "..." : "" ), (qboolean)( ch.side == CH_SIDE_SHARE ), qtrue ) ) {
 			ch.side = ch.side == CH_SIDE_SHARE ? CH_SIDE_SUITE : CH_SIDE_SHARE;
