@@ -25,7 +25,11 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "qcommon/qcommon.h"
 #include "rd-common/tr_types.h"
 #include "sys/sys_local.h"
+#ifdef OPENJK_RPMOD_ICON
+#include "sdl_icon_rpmod.h"	// OpenJK-rpmod's own (the MP client)
+#else
 #include "sdl_icon.h"
+#endif
 
 enum rserr_t
 {

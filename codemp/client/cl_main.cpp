@@ -2648,6 +2648,20 @@ static IHeapAllocator *GetG2VertSpaceServer( void ) {
 
 #define DEFAULT_RENDER_LIBRARY "rd-vanilla"
 
+// OpenJK-rpmod: its renderers have names of their own (rd-rpmod-*), so they sit beside vanilla
+// OpenJK's in the same folder without either overwriting the other. cl_renderer keeps the usual
+// names (a config shared with vanilla OpenJK works in both): rd-vanilla, rd-vulkan and rd-rend2 load
+// ours; any other name loads as it is
+static const char *CL_RendererFile( const char *renderer ) {
+	static const char *ours[] = { "rd-vanilla", "rd-vulkan", "rd-rend2" };
+
+	for ( size_t i = 0; i < ARRAY_LEN( ours ); i++ ) {
+		if ( !Q_stricmp( renderer, ours[i] ) )
+			return va( "rd-rpmod-%s", renderer + 3 );
+	}
+	return renderer;
+}
+
 void CL_InitRef( void ) {
 	static refimport_t ri;
 	refexport_t	*ret;
@@ -2658,19 +2672,20 @@ void CL_InitRef( void ) {
 
 	cl_renderer = Cvar_Get( "cl_renderer", DEFAULT_RENDER_LIBRARY, CVAR_ARCHIVE|CVAR_LATCH, "Which renderer library to use" );
 
-	Com_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );
+	Com_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, CL_RendererFile( cl_renderer->string ) );
 
 	if( !(rendererLib = Sys_LoadDll( dllName, qfalse )) && strcmp( cl_renderer->string, cl_renderer->resetString ) )
 	{
 		Com_Printf( "failed: trying to load fallback renderer\n" );
 		Cvar_ForceReset( "cl_renderer" );
 
-		Com_sprintf( dllName, sizeof( dllName ), DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT );
+		Com_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, CL_RendererFile( DEFAULT_RENDER_LIBRARY ) );
 		rendererLib = Sys_LoadDll( dllName, qfalse );
 	}
 
+	// never vanilla OpenJK's own renderer: it hasn't what this client's features need
 	if ( !rendererLib ) {
-		Com_Error( ERR_FATAL, "Failed to load renderer\n" );
+		Com_Error( ERR_FATAL, "Failed to load renderer %s: install OpenJK-rpmod's renderers (rd-rpmod-*) beside the game\n", dllName );
 	}
 
 	memset( &ri, 0, sizeof( ri ) );
