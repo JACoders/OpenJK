@@ -742,7 +742,7 @@ A datapad on your screen, used like a phone. `/datapad`, or **TOOLS** in the in-
   - **Sense 1-2:** an energy cloud of that colour drifting round them. **Sense 3:** the outline of their body. **Sense 4-5:** the outline, and the Force's energy flowing through them in lines (brighter at 5)
   - **The light:** a glow around them and on the walls near them, as big as their RPMod level (worked out from their class and XP, as RPMod's class pages list it), whatever your Sense level
   - **Through walls** from Sense 2, as the shell was: behind a wall, an outline shows as a glowing silhouette
-  - **Your Sense level** is RPMod's own (the game itself can't tell 3, 4 and 5 apart); one dialled down in game goes by your `forcepowers`, which RPMod keeps as your Sense is. `/aura` says what each one says. Players C1B3R doesn't know, those without an alignment, and NPCs show Neutral at the smallest size
+  - **Your Sense level** is RPMod's own (the game itself can't tell 3, 4 and 5 apart); one dialled down in game goes by your `forcepowers`, which RPMod keeps as your Sense is. `/aura` says what each one says. Players C1B3R doesn't know and those without an alignment show Neutral at the smallest size. NPCs go by their team, as the crosshair colours them: enemies (red) the Dark Side, allies (green) the Light Side, those of no team (yellow) Neutral
   - `/aura self` shows your own aura on you (third person), as others sense it; `/aura off` hides it
   - Through C1B3R; the outline needs the release's OpenGL or Vulkan renderer (rend2 tints the old shell instead)
 - **Holo Table:** a map to plan on together, any map, seen from above (**Holo Table** on the datapad's home screen, `/holotable`, or using a display in the world)

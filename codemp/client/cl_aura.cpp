@@ -33,7 +33,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // alignment and level (asked while Sense is on, and again when a character changes: cmd:char), and
 // your own Sense level as RPMod's account has it (the game's snapshot can't tell 3, 4 and 5 apart; the
 // snapshot wins when the two disagree: a level dialled down in game isn't on the account). Those it doesn't
-// know, and NPCs, are Neutral at level 1.
+// know are Neutral at level 1. NPCs go by their team, as the crosshair colours them: enemies (red) the
+// Dark Side, allies (green) the Light Side, those of no team (yellow) Neutral; level 1.
 //
 // The outline is a shader of the client's own (re.ext.MakeShader), a body pushed out a little and
 // drawn from behind; renderers without it (rend2) tint the old shell instead. cl_senseAura 0 keeps
@@ -386,6 +387,32 @@ void CL_Aura_OwnColor( const char *alignment, float rgb[3] ) {
 	VectorCopy( auAligns[AU_AlignOf( alignment )].color, rgb );
 }
 
+// an NPC's aura, as the crosshair colours it: on no team (yellow) Neutral, on the players' team (green)
+// the Light Side, any other team (red) the Dark Side; the alignment's own colour, level 1
+#define AU_NPCTEAM_PLAYER	2		// game/teams.h NPCTEAM_PLAYER
+
+static auBeing_t AU_NpcBeing( int num ) {
+	auBeing_t b = { qtrue, AU_NEUTRAL, 1 };
+
+	for ( int i = 0; i < cl.snap.numEntities; i++ ) {
+		const entityState_t *es = &cl.parseEntities[( cl.snap.parseEntitiesNum + i ) & ( MAX_PARSE_ENTITIES - 1 )];
+
+		if ( es->number != num )
+			continue;
+		if ( es->eType == ET_NPC && es->teamowner )
+			b.align = es->teamowner == AU_NPCTEAM_PLAYER ? AU_LIGHT : AU_DARK;
+		break;
+	}
+	return b;
+}
+
+// whoever it is: a player C1B3R knows, a player it doesn't (Neutral), an NPC by its team
+static auBeing_t AU_BeingOf( int who ) {
+	if ( who >= MAX_CLIENTS )
+		return AU_NpcBeing( who );
+	return au.clients[who].known ? au.clients[who] : auBeing_t{ qtrue, AU_NEUTRAL, 1 };
+}
+
 #define AU_OUTLINE_BEHIND	8.0f	// the outline's copy this far behind the body, as seen
 
 // the outline's copy of a body moved back from the camera and grown to match, so on screen it's where
@@ -552,7 +579,7 @@ void CL_Aura_View( const refdef_t *fd ) {
 			drawn = (qboolean)( au.drawn[d] == who );
 		if ( drawn )
 			continue;
-		b = who < MAX_CLIENTS && au.clients[who].known ? au.clients[who] : auBeing_t{ qtrue, AU_NEUTRAL, 1 };
+		b = AU_BeingOf( who );
 		if ( au.numDrawn < AU_MAX_BODIES )
 			au.drawn[au.numDrawn++] = who;
 		if ( au.debug == 1 )
@@ -658,7 +685,7 @@ const refEntity_t *CL_Aura_Entity( const refEntity_t *ent ) {
 	} else {
 		if ( !sense || !on )
 			return fromShell ? NULL : ent;
-		b = who < MAX_CLIENTS && au.clients[who].known ? au.clients[who] : auBeing_t{ qtrue, AU_NEUTRAL, 1 };
+		b = AU_BeingOf( who );
 	}
 	if ( au.numDrawn < AU_MAX_BODIES )
 		au.drawn[au.numDrawn++] = who;
