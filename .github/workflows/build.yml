@@ -88,7 +88,7 @@ jobs:
         shell: bash
         # only OpenJK-rpmod's own files (the client and its rd-rpmod renderers): vanilla OpenJK's, which
         # the RPMod Launcher installs beside it, are never overwritten
-        run: tar -czvf OpenJK-linux-x86-Release-Non-Portable.tar.gz openjk-rpmod.* rd-rpmod-*
+        run: tar -czvf OpenJK-linux-x86-Release-Non-Portable.tar.gz openjk-rpmod.* rd-rpmod-* $(ls base/openjk-rpmod.pk3 2>/dev/null)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -156,12 +156,15 @@ jobs:
         uses: actions/download-artifact@v4
 
       # Windows: only OpenJK-rpmod's own files, unpacked into GameData beside vanilla OpenJK's (the RPMod
-      # Launcher unpacks it all): the client, its rd-rpmod renderers, and FFmpeg's DLLs, which vanilla
-      # doesn't ship. Vanilla OpenJK's (SDL2, OpenAL, the SP engine, the server, the game DLLs) stay its own
+      # Launcher unpacks it all): the client, its rd-rpmod renderers, FFmpeg's DLLs, which vanilla
+      # doesn't ship, and base/openjk-rpmod.pk3 once there are assets. Vanilla OpenJK's (SDL2, OpenAL,
+      # the SP engine, the server, the game DLLs) stay its own
       - name: Create binary archives
         run: |
           cd ./OpenJK-windows-x86-Release-Non-Portable
           7z a ../OpenJK-rpmod-windows-x86.zip openjk-rpmod.x86.exe 'rd-rpmod-*_x86.dll' 'avcodec-*.dll' 'avformat-*.dll' 'avutil-*.dll' 'swresample-*.dll' 'swscale-*.dll'
+          # the client's own assets (assets/ in the repo), into base/, when the build makes them
+          if [ -f base/openjk-rpmod.pk3 ]; then 7z a ../OpenJK-rpmod-windows-x86.zip base/openjk-rpmod.pk3; fi
           cd ..
           mv ./OpenJK-linux-x86-Release-Non-Portable/* OpenJK-rpmod-linux-x86.tar.gz
           mv ./OpenJK-macos-x86_64-Release-Non-Portable/* OpenJK-rpmod-macos-x86_64.tar.gz
