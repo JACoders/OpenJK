@@ -121,6 +121,13 @@ typedef enum {
 	ST_A_ENDIF,
 	ST_A_GOBACK,		// plays again from an earlier step
 	ST_A_MARK,			// where a Go back can go, by its name
+	ST_A_AND,			// right under an If (or And, Or): one more test, both must be true
+	ST_A_OR,			// right under an If (or And, Or): one more test, either will do
+	ST_A_SWITCH,		// plays the Case its value matches, else the Default
+	ST_A_CASE,
+	ST_A_DEFAULT,
+	ST_A_ENDSWITCH,
+	ST_A_SETVAR,		// a variable, shared by your stories, given a value
 	ST_A_COMMAND,
 	ST_A_SAY,
 	ST_A_CENTER,
@@ -167,6 +174,21 @@ typedef struct {
 #define ST_GIVE_ITEMS		"seeker|shield|medpac|medpac_big|binoculars|sentry_gun|jetpack|healthdisp|ammodisp|eweb_holdable|cloak|all"
 #define ST_NPC_COMMANDS		"kill|freeze|unfreeze|emote|stop emote|follow me|stop following|dialog|no dialog|hologram|projector|no hologram"
 
+// an If's fields, And's and Or's too: what it looks at (field 0) and how. A variable: its name in
+// Which (1), how it compares in How many (8), with what in Name (3)
+#define ST_IF_FIELDS \
+		{ "Where", ST_K_CHOICE, "map trigger", "map trigger|world zone|someone says|someone uses|who set it off|the roll was|a variable" }, \
+		{ "Which", ST_K_TEXT, "", NULL }, \
+		{ "Who", ST_K_CHOICE, "any player", "any player|any NPC|anyone|me|named|red team|blue team" }, \
+		{ "Name", ST_K_TEXT, "", NULL }, \
+		{ "Radius", ST_K_NUMBER, "96", NULL }, \
+		{ "X", ST_K_NUMBER, "", NULL }, \
+		{ "Y", ST_K_NUMBER, "", NULL }, \
+		{ "Z", ST_K_NUMBER, "", NULL }, \
+		{ "How many", ST_K_CHOICE, "at least", "at least|at most|exactly|not|contains" }, \
+		{ "Count", ST_K_NUMBER, "1", NULL }, \
+		{ "Result", ST_K_CHOICE, "Success", "Critical failure|Failure|Success|Critical success" }
+
 static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 	{ "wait", "Wait", "Flow", "Waits this many seconds before the next step.", -1, -1, 1, {
 		{ "Seconds", ST_K_NUMBER, "2", NULL } } },
@@ -185,18 +207,8 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 		{ "Too early", ST_K_CHOICE, "as ever", "as ever|hidden|a message" },
 		{ "Message", ST_K_TEXT, "Maybe you should do something else first.", NULL },
 		{ "Result", ST_K_CHOICE, "any", "any|a success or better|a critical success|a failure or worse|a critical failure" } } },
-	{ "if", "If", "Flow", "Goes under a When step, and looks once, when the story gets to it: how many are in a map trigger or a walk-in world zone, or whether someone has said one of the words (| between them), or used the world thing by that story name, since the story began, or whether who set off the When above it has that name, or how the roll went (the roll its When or Ask for a roll waited for, else the last one by who set it off). True, the steps after it play; false, the ones after its Else, or after its End if.", 5, -1, 11, {
-		{ "Where", ST_K_CHOICE, "map trigger", "map trigger|world zone|someone says|someone uses|who set it off|the roll was" },
-		{ "Which", ST_K_TEXT, "", NULL },
-		{ "Who", ST_K_CHOICE, "any player", "any player|any NPC|anyone|me|named|red team|blue team" },
-		{ "Name", ST_K_TEXT, "", NULL },
-		{ "Radius", ST_K_NUMBER, "96", NULL },
-		{ "X", ST_K_NUMBER, "", NULL },
-		{ "Y", ST_K_NUMBER, "", NULL },
-		{ "Z", ST_K_NUMBER, "", NULL },
-		{ "How many", ST_K_CHOICE, "at least", "at least|at most|exactly" },
-		{ "Count", ST_K_NUMBER, "1", NULL },
-		{ "Result", ST_K_CHOICE, "Success", "Critical failure|Failure|Success|Critical success" } } },
+	{ "if", "If", "Flow", "Goes under a When step, and looks once, when the story gets to it: how many are in a map trigger or a walk-in world zone, or whether someone has said one of the words (| between them), or used the world thing by that story name, since the story began, or whether who set off the When above it has that name, or how the roll went (the roll its When or Ask for a roll waited for, else the last one by who set it off), or a variable's value. And and Or steps right under it add tests: (A and B) or C. True, the steps after it play; false, the ones after its Else, or after its End if.", 5, -1, 11, {
+		ST_IF_FIELDS } },
 	{ "else", "Else", "Flow", "The steps after it play when the If before it was false, up to its End if.", -1, -1, 0, { } },
 	{ "endif", "End if", "Flow", "Where an If's steps end: the story goes on from here either way.", -1, -1, 0, { } },
 	{ "goback", "Go back", "Flow", "Plays again from an earlier step: the When before it, which waits again, the start of the story, or a Mark by its name. Under an Else it sends a wrong answer back to wait: When someone uses the console, If who set it off is Rex, open the door, Else, Go back. Words said and triggers used count again from when it went back.", -1, -1, 2, {
@@ -204,6 +216,28 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 		{ "Mark", ST_K_TEXT, "", NULL } } },
 	{ "mark", "Mark", "Flow", "A place in the story a Go back can go back to, by this name.", -1, -1, 1, {
 		{ "Name", ST_K_TEXT, "", NULL } } },
+	{ "and", "And", "Flow", "Goes right under an If (or an And or Or under it): one more test, which must be true too. If A, And B, Or C is (A and B) or C.", 5, -1, 11, {
+		ST_IF_FIELDS } },
+	{ "or", "Or", "Flow", "Goes right under an If (or an And or Or under it): one more test; the If is true when either side is. If A, And B, Or C is (A and B) or C.", 5, -1, 11, {
+		ST_IF_FIELDS } },
+	{ "switch", "Switch", "Flow", "Plays the steps after the Case its value matches, else after its Default, up to its End switch: a variable's value, who set off the When above, how the roll went or its total, or the word said in chat.", -1, -1, 2, {
+		{ "On", ST_K_CHOICE, "a variable", "a variable|who set it off|the roll's result|the roll's total|the word said" },
+		{ "Variable", ST_K_TEXT, "", NULL } } },
+	{ "case", "Case", "Flow", "Under a Switch: its steps play when the Switch's value is one of these (| between them). Numbers as numbers, words in any case, a name in part. The next Case ends them.", -1, -1, 1, {
+		{ "Is", ST_K_TEXT, "", NULL } } },
+	{ "default", "Default", "Flow", "Under a Switch, after its Cases: its steps play when no Case matched.", -1, -1, 0, { } },
+	{ "endswitch", "End switch", "Flow", "Where a Switch's cases end: the story goes on from here whichever played.", -1, -1, 0, { } },
+	{ "setvar", "Set a variable", "Flow", "Gives a variable a value: typed, plus or minus a number (a counter), who set off the When above, how the roll went or its total, the word said, or how many are in a map trigger or world zone now. Variables are shared by your stories until you leave the server; an If, And, Or or Switch looks at them. /storyteller vars lists them.", -1, -1, 10, {
+		{ "From", ST_K_CHOICE, "a value", "a value|plus|minus|who set it off|the roll's result|the roll's total|the word said|how many in a map trigger|how many in a world zone|nothing (clear it)" },
+		{ "Which", ST_K_TEXT, "", NULL },
+		{ "Who", ST_K_CHOICE, "any player", "any player|any NPC|anyone|me|named|red team|blue team" },
+		{ "Name", ST_K_TEXT, "", NULL },
+		{ "Radius", ST_K_NUMBER, "96", NULL },
+		{ "X", ST_K_NUMBER, "", NULL },
+		{ "Y", ST_K_NUMBER, "", NULL },
+		{ "Z", ST_K_NUMBER, "", NULL },
+		{ "Variable", ST_K_TEXT, "", NULL },
+		{ "Value", ST_K_TEXT, "", NULL } } },
 	{ "command", "Run a command", "Flow", "Runs it as if typed in the console, e.g. rpcinematic intro, or exec mission.cfg. Separate several with ;", -1, -1, 1, {
 		{ "Command", ST_K_TEXT, "", NULL } } },
 	{ "say", "Say", "Speech", "Says this in chat, as you, or as one of the players on the server: by their number or a part of their name, or who set it off. As a player it shows in chat as theirs for everyone with this client (sent through C1B3R).", -1, -1, 3, {
@@ -406,6 +440,8 @@ typedef struct {
 	int			chatFrom;				// the chat heard since then counts
 	int			started;				// cls.realtime the story began, for an If's chat
 	int			rollDegree;				// how the roll waited for went (0 critical failure .. 3), -1 none
+	int			rollTotal;				// and its total
+	char		word[64];				// the word said that set off a When someone says, "" none
 	int			askToken;				// Ask for a roll: cl_dice.cpp's token, 0 not asked yet
 
 	// a typewriter centre message: the letters shown, whether the next one's sound is out, and
@@ -414,6 +450,163 @@ typedef struct {
 	qboolean	typeSounded;
 	int			typeNext;
 } stRun_t;
+
+/*
+===============================================================================
+
+Variables: shared by every story this game runs (the one edited, the armed ones), until it leaves
+the server. A value is text; a number is text that reads as one
+
+===============================================================================
+*/
+
+#define ST_MAX_VARS		64
+#define ST_VAR_NAME		32
+#define ST_VAR_VALUE	128
+
+static struct {
+	char	name[ST_VAR_NAME];
+	char	value[ST_VAR_VALUE];
+} stVars[ST_MAX_VARS];
+static int stNumVars;
+
+// a variable's name: letters, digits and _, 1 to 31 of them
+static qboolean ST_VarName( const char *name ) {
+	int n = 0;
+
+	for ( ; *name; name++, n++ ) {
+		if ( !( ( *name >= 'a' && *name <= 'z' ) || ( *name >= 'A' && *name <= 'Z' ) || ( *name >= '0' && *name <= '9' ) || *name == '_' ) )
+			return qfalse;
+	}
+	return (qboolean)( n > 0 && n < ST_VAR_NAME );
+}
+
+// text that reads as a number, all of it
+static qboolean ST_ReadsAsNumber( const char *s ) {
+	char *end;
+
+	while ( *s == ' ' )
+		s++;
+	if ( !*s )
+		return qfalse;
+	strtod( s, &end );
+	while ( *end == ' ' )
+		end++;
+	return (qboolean)( *end == '\0' );
+}
+
+// a number written as people do: 3, not 3.000000
+static const char *ST_NumberText( double n ) {
+	if ( n == (double)(long long)n && n > -1e15 && n < 1e15 )
+		return va( "%lld", (long long)n );
+	return va( "%g", n );
+}
+
+static int ST_VarFind( const char *name ) {
+	for ( int i = 0; i < stNumVars; i++ ) {
+		if ( !Q_stricmp( stVars[i].name, name ) )
+			return i;
+	}
+	return -1;
+}
+
+// its value, "" when it has none
+static const char *ST_VarGet( const char *name ) {
+	const int i = ST_VarFind( name );
+
+	return i >= 0 ? stVars[i].value : "";
+}
+
+// given a value; NULL clears it
+static void ST_VarSet( const char *name, const char *value ) {
+	int i = ST_VarFind( name );
+
+	if ( !value ) {
+		if ( i >= 0 )
+			stVars[i] = stVars[--stNumVars];
+		return;
+	}
+	if ( i < 0 ) {
+		if ( stNumVars >= ST_MAX_VARS ) {
+			Com_Printf( S_COLOR_YELLOW "Storyteller: %i variables at most; %s not kept\n", ST_MAX_VARS, name );
+			return;
+		}
+		i = stNumVars++;
+		Q_strncpyz( stVars[i].name, name, sizeof( stVars[i].name ) );
+	}
+	Q_strncpyz( stVars[i].value, value, sizeof( stVars[i].value ) );
+}
+
+// a value against another, as an If's How many says: at least, at most, exactly, not, contains.
+// Numbers as numbers when both read as one, else words in any case
+static qboolean ST_Compare( const char *have, const char *how, const char *want ) {
+	const qboolean numbers = (qboolean)( ST_ReadsAsNumber( have ) && ST_ReadsAsNumber( want ) );
+
+	if ( !Q_stricmp( how, "contains" ) )
+		return (qboolean)( !want[0] || Q_stristr( have, want ) != NULL );
+	if ( numbers ) {
+		const double a = atof( have ), b = atof( want );
+
+		if ( !Q_stricmp( how, "at least" ) )	return (qboolean)( a >= b );
+		if ( !Q_stricmp( how, "at most" ) )		return (qboolean)( a <= b );
+		if ( !Q_stricmp( how, "not" ) )			return (qboolean)( a != b );
+		return (qboolean)( a == b );
+	}
+	if ( !Q_stricmp( how, "at least" ) )	return (qboolean)( Q_stricmp( have, want ) >= 0 );
+	if ( !Q_stricmp( how, "at most" ) )		return (qboolean)( Q_stricmp( have, want ) <= 0 );
+	if ( !Q_stricmp( how, "not" ) )			return (qboolean)( Q_stricmp( have, want ) != 0 );
+	return (qboolean)( !Q_stricmp( have, want ) );
+}
+
+// the last match's word (ST_HasWords) and roll total (ST_RolledSince), for the run that asked
+static char stMatchedWord[64];
+static int stMatchedTotal;
+
+static const char *stDegrees[4] = { "Critical failure", "Failure", "Success", "Critical success" };
+
+// what a story knows of what happened, as text: who set it off (colours out), how the roll went or its
+// total, the word said; "" when it doesn't know
+static const char *ST_RunValue( const stRun_t *r, const char *what ) {
+	static char text[MAX_QPATH];
+
+	if ( !Q_stricmp( what, "who set it off" ) ) {
+		Q_strncpyz( text, r->by, sizeof( text ) );
+		Q_StripColor( text );
+		return text;
+	}
+	if ( !Q_stricmp( what, "the roll's result" ) )
+		return r->rollDegree >= 0 && r->rollDegree < 4 ? stDegrees[r->rollDegree] : "";
+	if ( !Q_stricmp( what, "the roll's total" ) )
+		return r->rollDegree >= 0 ? va( "%i", r->rollTotal ) : "";
+	if ( !Q_stricmp( what, "the word said" ) )
+		return r->word;
+	return "";
+}
+
+// a new server: its stories' variables start again (a map change keeps them)
+static char stVarsServer[MAX_OSPATH];
+
+static void ST_VarsFrame( void ) {
+	if ( cls.state != CA_ACTIVE || !Q_stricmp( stVarsServer, cls.servername ) )
+		return;
+	Q_strncpyz( stVarsServer, cls.servername, sizeof( stVarsServer ) );
+	stNumVars = 0;
+}
+
+static void ST_Vars_f( qboolean clear ) {
+	if ( clear ) {
+		stNumVars = 0;
+		Com_Printf( "Storyteller: variables cleared\n" );
+		return;
+	}
+	if ( !stNumVars ) {
+		Com_Printf( "Storyteller: no variables yet (a Set a variable step gives one)\n" );
+		return;
+	}
+	Com_Printf( "Storyteller variables, shared by your stories:\n" );
+	for ( int i = 0; i < stNumVars; i++ )
+		Com_Printf( "  %s = %s\n", stVars[i].name, stVars[i].value[0] ? stVars[i].value : S_COLOR_GREY "(empty)" );
+}
 
 typedef enum {
 	ST_PICK_NONE,
@@ -745,19 +938,30 @@ static qboolean ST_TriggerZone( const stStep_t *s ) {
 	return (qboolean)!Q_stricmp( s->values[0], "world zone" );
 }
 
-// an If asking who set off the When it's under: by the name in its Name
-static qboolean ST_IfWho( const stStep_t *s ) {
-	return (qboolean)( s->action == ST_A_IF && !Q_stricmp( s->values[0], "who set it off" ) );
+// an If, or an And or Or under it: one test each
+static qboolean ST_IfLike( stAction_t action ) {
+	return (qboolean)( action == ST_A_IF || action == ST_A_AND || action == ST_A_OR );
 }
 
-// an area people are in, not words, a use, a door or who it was
+// an If asking who set off the When it's under: by the name in its Name
+static qboolean ST_IfWho( const stStep_t *s ) {
+	return (qboolean)( ST_IfLike( s->action ) && !Q_stricmp( s->values[0], "who set it off" ) );
+}
+
+// an If looking at a variable: its name in Which, how in How many, with what in Name
+static qboolean ST_IfVar( const stStep_t *s ) {
+	return (qboolean)( ST_IfLike( s->action ) && !Q_stricmp( s->values[0], "a variable" ) );
+}
+
+// an area people are in, not words, a use, a door, who it was or a variable
 static qboolean ST_TriggerArea( const stStep_t *s ) {
-	return (qboolean)( !ST_TriggerChat( s ) && !ST_TriggerUse( s ) && !ST_TriggerDoor( s ) && !ST_IfWho( s ) && !ST_TriggerRoll( s ) );
+	return (qboolean)( !ST_TriggerChat( s ) && !ST_TriggerUse( s ) && !ST_TriggerDoor( s ) && !ST_IfWho( s ) && !ST_TriggerRoll( s )
+		&& !ST_IfVar( s ) );
 }
 
 // a "when someone comes" or an If: an area, or what's said
 static qboolean ST_Watches( const stStep_t *s ) {
-	return (qboolean)( s->action == ST_A_TRIGGER || s->action == ST_A_IF );
+	return (qboolean)( s->action == ST_A_TRIGGER || ST_IfLike( s->action ) );
 }
 
 // a field's label: an area's Which is the words, for what's said
@@ -770,6 +974,8 @@ static const char *ST_FieldLabel( const stStep_t *s, int field, const char *labe
 		return "Zone";
 	if ( field == 3 && ST_IfWho( s ) )
 		return "It was";
+	if ( ST_IfVar( s ) )
+		return field == 1 ? "Variable" : field == 8 ? "It is" : field == 3 ? "Value" : label;
 	if ( field == 1 && ST_Watches( s ) && ST_TriggerRoll( s ) )
 		return "Action";
 	if ( field == 8 && ST_TriggerRoll( s ) )
@@ -832,17 +1038,36 @@ static qboolean ST_FieldShown( const stStep_t *s, int field ) {
 		return qtrue;
 	if ( s->action == ST_A_ASKROLL )
 		return (qboolean)( field != 4 || !Q_stricmp( s->values[3], "named" ) );
+	if ( s->action == ST_A_SWITCH )
+		return (qboolean)( field == 0 || !Q_stricmp( s->values[0], "a variable" ) );
+	if ( s->action == ST_A_SETVAR ) {
+		const qboolean count = (qboolean)!Q_stricmpn( s->values[0], "how many", 8 );
+
+		if ( field == 0 || field == 8 )
+			return qtrue;
+		if ( field == 9 )
+			return (qboolean)( !Q_stricmp( s->values[0], "a value" ) || !Q_stricmp( s->values[0], "plus" ) || !Q_stricmp( s->values[0], "minus" ) );
+		if ( !count )
+			return qfalse;
+		if ( field == 1 || field == 2 )
+			return qtrue;
+		if ( field == 3 )
+			return (qboolean)!Q_stricmp( s->values[2], "named" );
+		return qfalse;		// counted in the trigger or zone by its name, as an If's
+	}
 	if ( !ST_Watches( s ) )
 		return qtrue;
 	if ( ST_IfWho( s ) )
 		return (qboolean)( field == 0 || field == 3 );
-	if ( ST_TriggerRoll( s ) && s->action == ST_A_IF )
+	if ( ST_IfVar( s ) )
+		return (qboolean)( field == 0 || field == 1 || field == 8 || field == 3 );
+	if ( ST_TriggerRoll( s ) && ST_IfLike( s->action ) )
 		return (qboolean)( field == 0 || field == 8 || field == 10 );
 	if ( ST_TriggerRoll( s ) )
 		return (qboolean)( field == 1 || field == 2 || ( field == 3 && !Q_stricmp( s->values[2], "named" ) ) || field == 11 );
 	if ( s->action == ST_A_TRIGGER && field == 11 )
 		return qfalse;
-	if ( s->action == ST_A_IF && field == 10 )
+	if ( ST_IfLike( s->action ) && field == 10 )
 		return qfalse;
 	if ( s->action == ST_A_TRIGGER && field == 0 )
 		return qfalse;
@@ -859,7 +1084,7 @@ static qboolean ST_FieldShown( const stStep_t *s, int field ) {
 	case 5:
 	case 6:
 	case 7:		return ST_TriggerNear( s );
-	case 8:		return (qboolean)( s->action == ST_A_IF || !ST_TriggerDoor( s ) );
+	case 8:		return (qboolean)( ST_IfLike( s->action ) || !ST_TriggerDoor( s ) );
 	default:	return qtrue;
 	}
 }
@@ -1198,6 +1423,9 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 	case ST_A_ELSE:
 	case ST_A_ENDIF:
 	case ST_A_MARK:
+	case ST_A_CASE:
+	case ST_A_DEFAULT:
+	case ST_A_ENDSWITCH:
 		return NULL;
 
 	case ST_A_GOBACK:
@@ -1217,8 +1445,30 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 			*error = "Type the player's name";
 		return NULL;
 
+	case ST_A_SETVAR:
+		if ( !ST_VarName( v[8] ) )
+			*error = "Type the variable's name: letters, digits and _";
+		else if ( ( !Q_stricmp( v[0], "plus" ) || !Q_stricmp( v[0], "minus" ) ) && !ST_ReadsAsNumber( v[9] ) )
+			*error = "Type the number to add or take away";
+		else if ( !Q_stricmpn( v[0], "how many", 8 ) && !v[1][0] )
+			*error = !Q_stricmp( v[0], "how many in a world zone" ) ? "Pick the walk-in zone: stand in it, or pick it from the list"
+				: "Pick the trigger: stand in it, or pick it from the list";
+		return NULL;
+
+	case ST_A_SWITCH:
+		if ( !Q_stricmp( v[0], "a variable" ) && !ST_VarName( v[1] ) )
+			*error = "Type the variable's name: letters, digits and _";
+		return NULL;
+
 	case ST_A_IF:
+	case ST_A_AND:
+	case ST_A_OR:
 	case ST_A_TRIGGER:
+		if ( ST_IfVar( s ) ) {
+			if ( !ST_VarName( v[1] ) )
+				*error = "Type the variable's name: letters, digits and _";
+			return NULL;
+		}
 		if ( ST_TriggerRoll( s ) ) {
 			if ( s->action == ST_A_TRIGGER && !Q_stricmp( v[2], "named" ) && !v[3][0] )
 				*error = "Type the player's name";
@@ -1838,15 +2088,20 @@ static const char *ST_AreaText( const stStep_t *s ) {
 }
 
 static const char *ST_IfSummary( const stStep_t *s ) {
+	const char *w = s->action == ST_A_AND ? "And" : s->action == ST_A_OR ? "Or" : "If";
+
+	if ( ST_IfVar( s ) )
+		return va( "%s %s %s %s", w, s->values[1][0] ? s->values[1] : "?", !Q_stricmp( s->values[8], "contains" ) ? "contains"
+			: !Q_stricmp( s->values[8], "not" ) ? "is not" : va( "is %s", s->values[8][0] ? s->values[8] : "exactly" ), s->values[3][0] ? s->values[3] : "\"\"" );
 	if ( ST_TriggerRoll( s ) )
-		return va( "If the roll was %s %s", s->values[8], s->values[10][0] ? s->values[10] : "Success" );
+		return va( "%s the roll was %s %s", w, s->values[8], s->values[10][0] ? s->values[10] : "Success" );
 	if ( ST_IfWho( s ) )
-		return va( "If it was %s who set it off", s->values[3][0] ? s->values[3] : "?" );
+		return va( "%s it was %s who set it off", w, s->values[3][0] ? s->values[3] : "?" );
 	if ( ST_TriggerChat( s ) )
-		return va( "If %s said \"%s\"", ST_WhoText( s ), s->values[1] );
+		return va( "%s %s said \"%s\"", w, ST_WhoText( s ), s->values[1] );
 	if ( ST_TriggerUse( s ) )
-		return va( "If %s used %s", ST_WhoText( s ), s->values[1][0] ? s->values[1] : "a world thing" );
-	return va( "If %s %i %s %s", s->values[8], (int)ST_Number( s, 9 ), ST_WhoPlural( s ), ST_AreaText( s ) );
+		return va( "%s %s used %s", w, ST_WhoText( s ), s->values[1][0] ? s->values[1] : "a world thing" );
+	return va( "%s %s %i %s %s", w, s->values[8], (int)ST_Number( s, 9 ), ST_WhoPlural( s ), ST_AreaText( s ) );
 }
 
 static const char *ST_TriggerSummary( const stStep_t *s ) {
@@ -2174,11 +2429,34 @@ static qboolean ST_NameIs( const char *name, const char *typed ) {
 	return (qboolean)( !Q_stricmp( a, b ) || ( strlen( b ) >= 3 && Q_stristr( a, b ) ) );
 }
 
-static qboolean ST_IfTrue( const stRun_t *r, const stStep_t *s ) {
+// how many are in an If's area (its Which, Who, Name and spot)
+static int ST_CountIn( const stStep_t *s ) {
 	stPerson_t people[ST_MAX_PEOPLE];
 	int n, count = 0;
-	const int want = (int)ST_Number( s, 9 );
 
+	n = ST_People( people, ST_MAX_PEOPLE );
+	for ( int i = 0; i < n; i++ ) {
+		if ( ST_Counts( s, &people[i] ) && ST_Inside( s, people[i].org ) )
+			count++;
+	}
+	return count;
+}
+
+// a number against another, as How many says
+static qboolean ST_CompareInt( int have, const char *how, int want ) {
+	if ( !Q_stricmp( how, "at most" ) )
+		return (qboolean)( have <= want );
+	if ( !Q_stricmp( how, "exactly" ) )
+		return (qboolean)( have == want );
+	if ( !Q_stricmp( how, "not" ) )
+		return (qboolean)( have != want );
+	return (qboolean)( have >= want );
+}
+
+static qboolean ST_IfTrue( const stRun_t *r, const stStep_t *s ) {
+	// a variable, against the value in Name
+	if ( ST_IfVar( s ) )
+		return ST_Compare( ST_VarGet( s->values[1] ), s->values[8][0] ? s->values[8] : "exactly", s->values[3] );
 	// who set off the When above it
 	if ( ST_IfWho( s ) )
 		return ST_NameIs( r->by, s->values[3] );
@@ -2193,27 +2471,14 @@ static qboolean ST_IfTrue( const stRun_t *r, const stStep_t *s ) {
 			if ( !Q_stricmp( s->values[10], degrees[i] ) )
 				wanted = i;
 		}
-		if ( !Q_stricmp( s->values[8], "at most" ) )
-			return (qboolean)( degree <= wanted );
-		if ( !Q_stricmp( s->values[8], "exactly" ) )
-			return (qboolean)( degree == wanted );
-		return (qboolean)( degree >= wanted );
+		return ST_CompareInt( degree, s->values[8], wanted );
 	}
 
 	if ( ST_TriggerChat( s ) )
 		return ST_ChatSaid( s, r->started, NULL, 0 );
 	if ( ST_TriggerUse( s ) )
 		return ST_UsedSince( s, r->started, NULL, 0 );
-	n = ST_People( people, ST_MAX_PEOPLE );
-	for ( int i = 0; i < n; i++ ) {
-		if ( ST_Counts( s, &people[i] ) && ST_Inside( s, people[i].org ) )
-			count++;
-	}
-	if ( !Q_stricmp( s->values[8], "at most" ) )
-		return (qboolean)( count <= want );
-	if ( !Q_stricmp( s->values[8], "exactly" ) )
-		return (qboolean)( count == want );
-	return (qboolean)( count >= want );
+	return ST_CompareInt( ST_CountIn( s ), s->values[8], (int)ST_Number( s, 9 ) );
 }
 
 // where a Go back at pc goes: the When before it, the start, or the Mark by its name; -1 none
@@ -2238,18 +2503,33 @@ static int ST_GoBackTo( const stStep_t *steps, int numSteps, int pc ) {
 
 // from an If or an Else, the step after its Else (toElse) or its End if, Ifs inside it skipped
 // whole; the end of the story when there's none
+// a block's opening (an If, a Switch) and its end (End if, End switch): nested ones are stepped over
+static qboolean ST_Opens( stAction_t a ) {
+	return (qboolean)( a == ST_A_IF || a == ST_A_SWITCH );
+}
+
+static qboolean ST_Closes( stAction_t a ) {
+	return (qboolean)( a == ST_A_ENDIF || a == ST_A_ENDSWITCH );
+}
+
+// a part of a block, drawn one level out: Else, Case, Default, and the ends
+static qboolean ST_BlockPart( stAction_t a ) {
+	return (qboolean)( a == ST_A_ELSE || a == ST_A_CASE || a == ST_A_DEFAULT || ST_Closes( a ) );
+}
+
 static int ST_SkipBranch( const stStep_t *steps, int numSteps, int pc, qboolean toElse ) {
 	int depth = 0;
 
 	for ( int i = pc + 1; i < numSteps; i++ ) {
 		if ( !steps[i].enabled )
 			continue;
-		if ( steps[i].action == ST_A_IF ) {
+		if ( ST_Opens( steps[i].action ) ) {
 			depth++;
-		} else if ( steps[i].action == ST_A_ENDIF ) {
-			if ( !depth )
-				return i + 1;
-			depth--;
+		} else if ( steps[i].action == ST_A_ENDIF && !depth ) {
+			return i + 1;
+		} else if ( ST_Closes( steps[i].action ) ) {
+			if ( depth )
+				depth--;
 		} else if ( steps[i].action == ST_A_ELSE && !depth && toElse ) {
 			return i + 1;
 		}
@@ -2257,21 +2537,123 @@ static int ST_SkipBranch( const stStep_t *steps, int numSteps, int pc, qboolean 
 	return numSteps;
 }
 
-// how deep in Ifs a step is, for the list
+// a Switch's Case for a value (its | separated values: numbers as numbers, words in any case, who
+// set it off by name or a part of it)
+static qboolean ST_CaseMatches( const char *values, const char *value, qboolean who ) {
+	char part[ST_VALUE_LEN];
+	const char *p = values;
+
+	while ( *p ) {
+		const char *end = strchr( p, '|' );
+		int len = end ? (int)( end - p ) : (int)strlen( p );
+
+		while ( len > 0 && *p == ' ' )
+			p++, len--;
+		while ( len > 0 && p[len - 1] == ' ' )
+			len--;
+		Q_strncpyz( part, p, Q_min( len + 1, (int)sizeof( part ) ) );
+		if ( part[0] && ( who ? ST_NameIs( value, part ) : ST_Compare( value, "exactly", part ) ) )
+			return qtrue;
+		if ( !end )
+			break;
+		p = end + 1;
+	}
+	return qfalse;
+}
+
+// where a Switch at pc goes for its value: after the Case it matches, else its Default, else past its
+// End switch
+static int ST_SwitchTo( const stStep_t *steps, int numSteps, int pc, const char *value, qboolean who, int *caseRow ) {
+	int depth = 0, def = -1;
+
+	*caseRow = -1;
+	for ( int i = pc + 1; i < numSteps; i++ ) {
+		if ( !steps[i].enabled )
+			continue;
+		if ( ST_Opens( steps[i].action ) ) {
+			depth++;
+		} else if ( steps[i].action == ST_A_ENDSWITCH && !depth ) {
+			*caseRow = def;
+			return def >= 0 ? def + 1 : i + 1;
+		} else if ( ST_Closes( steps[i].action ) ) {
+			if ( depth )
+				depth--;
+		} else if ( !depth && steps[i].action == ST_A_CASE && ST_CaseMatches( steps[i].values[0], value, who ) ) {
+			*caseRow = i;
+			return i + 1;
+		} else if ( !depth && steps[i].action == ST_A_DEFAULT && def < 0 ) {
+			def = i;
+		}
+	}
+	*caseRow = def;
+	return def >= 0 ? def + 1 : numSteps;
+}
+
+// a case over (the next Case or Default met): past its Switch's End switch
+static int ST_SwitchEnd( const stStep_t *steps, int numSteps, int pc ) {
+	int depth = 0;
+
+	for ( int i = pc + 1; i < numSteps; i++ ) {
+		if ( !steps[i].enabled )
+			continue;
+		if ( ST_Opens( steps[i].action ) ) {
+			depth++;
+		} else if ( steps[i].action == ST_A_ENDSWITCH && !depth ) {
+			return i + 1;
+		} else if ( ST_Closes( steps[i].action ) && depth ) {
+			depth--;
+		}
+	}
+	return numSteps;
+}
+
+// how deep in Ifs and Switches a step is, for the list
 static int ST_Depth( const stStep_t *steps, int row ) {
 	int depth = 0;
 
 	for ( int i = 0; i < row; i++ ) {
 		if ( !steps[i].enabled )
 			continue;
-		if ( steps[i].action == ST_A_IF )
+		if ( ST_Opens( steps[i].action ) )
 			depth++;
-		else if ( steps[i].action == ST_A_ENDIF && depth )
+		else if ( ST_Closes( steps[i].action ) && depth )
 			depth--;
 	}
-	if ( steps[row].enabled && ( steps[row].action == ST_A_ELSE || steps[row].action == ST_A_ENDIF ) && depth )
+	if ( steps[row].enabled && ST_BlockPart( steps[row].action ) && depth )
 		depth--;
 	return depth;
+}
+
+// why a flow step stands wrong where it is (the list marks it red), NULL if it's fine: an Else or End
+// if with no If open, a Case, Default or End switch with no Switch, an And or Or not under an If
+static const char *ST_FlowProblem( const stStep_t *steps, int row ) {
+	const stAction_t a = steps[row].action;
+	stAction_t open[64];
+	int depth = 0;
+
+	if ( !steps[row].enabled )
+		return NULL;
+	if ( a == ST_A_AND || a == ST_A_OR ) {
+		for ( int i = row - 1; i >= 0; i-- ) {
+			if ( !steps[i].enabled )
+				continue;
+			return ST_IfLike( steps[i].action ) ? NULL : "goes right under an If, And or Or";
+		}
+		return "goes right under an If, And or Or";
+	}
+	if ( !ST_BlockPart( a ) )
+		return NULL;
+	for ( int i = 0; i < row; i++ ) {
+		if ( !steps[i].enabled )
+			continue;
+		if ( ST_Opens( steps[i].action ) && depth < 64 )
+			open[depth++] = steps[i].action;
+		else if ( ST_Closes( steps[i].action ) && depth )
+			depth--;
+	}
+	if ( a == ST_A_ELSE || a == ST_A_ENDIF )
+		return depth && open[depth - 1] == ST_A_IF ? NULL : "no If open above it";
+	return depth && open[depth - 1] == ST_A_SWITCH ? NULL : "no Switch open above it";
 }
 
 // one line about a step, for the story list
@@ -2290,11 +2672,38 @@ static const char *ST_StepSummary( const stStep_t *s ) {
 		Q_strncpyz( buf, ST_TriggerSummary( s ), sizeof( buf ) );
 		break;
 	case ST_A_IF:
+	case ST_A_AND:
+	case ST_A_OR:
 		Q_strncpyz( buf, ST_IfSummary( s ), sizeof( buf ) );
 		break;
 	case ST_A_ELSE:
 		Q_strncpyz( buf, "Else", sizeof( buf ) );
 		break;
+	case ST_A_SWITCH:
+		Com_sprintf( buf, sizeof( buf ), "Switch on %s", !Q_stricmp( s->values[0], "a variable" ) ? ( s->values[1][0] ? s->values[1] : "?" ) : s->values[0] );
+		break;
+	case ST_A_CASE:
+		Com_sprintf( buf, sizeof( buf ), "Case %s", s->values[0][0] ? s->values[0] : "?" );
+		break;
+	case ST_A_DEFAULT:
+		Q_strncpyz( buf, "Default", sizeof( buf ) );
+		break;
+	case ST_A_ENDSWITCH:
+		Q_strncpyz( buf, "End switch", sizeof( buf ) );
+		break;
+	case ST_A_SETVAR: {
+		const char *name = s->values[8][0] ? s->values[8] : "?";
+
+		if ( !Q_stricmp( s->values[0], "a value" ) )
+			Com_sprintf( buf, sizeof( buf ), "Set %s to \"%s\"", name, s->values[9] );
+		else if ( !Q_stricmp( s->values[0], "plus" ) || !Q_stricmp( s->values[0], "minus" ) )
+			Com_sprintf( buf, sizeof( buf ), "Set %s %s %s", name, !Q_stricmp( s->values[0], "plus" ) ? "+" : "-", s->values[9][0] ? s->values[9] : "?" );
+		else if ( !Q_stricmp( s->values[0], "nothing (clear it)" ) )
+			Com_sprintf( buf, sizeof( buf ), "Clear %s", name );
+		else
+			Com_sprintf( buf, sizeof( buf ), "Set %s to %s%s", name, s->values[0], !Q_stricmpn( s->values[0], "how many", 8 ) ? va( " %s", s->values[1] ) : "" );
+		break;
+	}
 	case ST_A_PLAYSTORY:
 		Com_sprintf( buf, sizeof( buf ), "Play story %s", s->values[0][0] ? s->values[0] : "?" );
 		break;
@@ -2429,7 +2838,7 @@ static const char *ST_RowDesc( const stActionRow_t *r ) {
 
 // an If, an Else or an End if: they go under a "when", and look when it's set off
 static qboolean ST_IsCondition( stAction_t action ) {
-	return (qboolean)( action == ST_A_IF || action == ST_A_ELSE || action == ST_A_ENDIF );
+	return (qboolean)( action == ST_A_IF || action == ST_A_ELSE || action == ST_A_ENDIF || action == ST_A_AND || action == ST_A_OR );
 }
 
 static qboolean ST_UnderWhen( const stStep_t *steps, int row ) {
@@ -2816,6 +3225,11 @@ static qboolean ST_Play( stRun_t *r, stStep_t *steps, int numSteps, const char *
 			}
 			if ( !ST_TriggerFired( r, s ) )
 				return qfalse;
+			// what set it off, for a Set a variable or a Switch: the word said, the roll's total
+			if ( ST_TriggerChat( s ) )
+				Q_strncpyz( r->word, stMatchedWord, sizeof( r->word ) );
+			if ( ST_TriggerRoll( s ) )
+				r->rollTotal = stMatchedTotal;
 			Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "step %i set off%s%s\n", prefix, r->pc + 1, r->by[0] ? " by " : "", r->by );
 			r->watching = qfalse;
 			r->numInside = 0;
@@ -2823,14 +3237,109 @@ static qboolean ST_Play( stRun_t *r, stStep_t *steps, int numSteps, const char *
 			continue;
 
 		case ST_A_IF: {
-			qboolean yes;
+			// it and the And and Or steps right under it: OR of AND groups, (A and B) or C
+			qboolean result = qfalse, group = qtrue;
+			int last = r->pc;
+
+			for ( int i = r->pc; i < numSteps; i++ ) {
+				const stStep_t *c = &steps[i];
+				qboolean yes;
+
+				if ( i != r->pc ) {
+					if ( !c->enabled )
+						continue;
+					if ( c->action != ST_A_AND && c->action != ST_A_OR )
+						break;
+				}
+				error = NULL;
+				ST_StepCommand( c, &local, &error );
+				if ( error )
+					Com_Printf( S_COLOR_YELLOW "%sstep %i taken as false: %s\n", prefix, i + 1, error );
+				yes = (qboolean)( !error && ST_IfTrue( r, c ) );
+				Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "step %i: %s, %s\n", prefix, i + 1, ST_IfSummary( c ), yes ? "yes" : "no" );
+				if ( c->action == ST_A_OR ) {
+					result = (qboolean)( result || group );
+					group = yes;
+				} else {
+					group = (qboolean)( group && yes );
+				}
+				last = i;
+			}
+			result = (qboolean)( result || group );
+			if ( last != r->pc )
+				Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "steps %i-%i: %s\n", prefix, r->pc + 1, last + 1, result ? "yes" : "no" );
+			r->pc = result ? last + 1 : ST_SkipBranch( steps, numSteps, r->pc, qtrue );
+			continue;
+		}
+
+		case ST_A_AND:
+		case ST_A_OR:
+			// not right under an If: nothing to add to
+			Com_Printf( S_COLOR_YELLOW "%sstep %i skipped: an %s goes right under an If, And or Or\n", prefix, r->pc + 1, ST_Def( s )->name );
+			r->pc++;
+			continue;
+
+		case ST_A_SWITCH: {
+			const qboolean who = (qboolean)!Q_stricmp( s->values[0], "who set it off" );
+			const char *value = !Q_stricmp( s->values[0], "a variable" ) ? ST_VarGet( s->values[1] ) : who ? r->by : ST_RunValue( r, s->values[0] );
+			int caseRow;
+
+			char on[MAX_STRING_CHARS];
+			const int at = r->pc;
+
+			Q_strncpyz( on, ST_StepSummary( s ), sizeof( on ) );		// its own buffer: the case's summary takes the shared one
+			r->pc = ST_SwitchTo( steps, numSteps, r->pc, value, who, &caseRow );
+			Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "step %i: %s, \"%s\": %s\n", prefix, at + 1, on, value,
+				caseRow < 0 ? "no case for it" : steps[caseRow].action == ST_A_DEFAULT ? va( "the Default (step %i)", caseRow + 1 )
+				: va( "%s (step %i)", ST_StepSummary( &steps[caseRow] ), caseRow + 1 ) );
+			continue;
+		}
+
+		case ST_A_CASE:
+		case ST_A_DEFAULT:
+			// the case played: past its End switch
+			r->pc = ST_SwitchEnd( steps, numSteps, r->pc );
+			continue;
+
+		case ST_A_ENDSWITCH:
+			r->pc++;
+			continue;
+
+		case ST_A_SETVAR: {
+			const char *name = s->values[8], *from = s->values[0];
+			char value[ST_VAR_VALUE];
 
 			ST_StepCommand( s, &local, &error );
-			if ( error )
-				Com_Printf( S_COLOR_YELLOW "%sstep %i taken as false: %s\n", prefix, r->pc + 1, error );
-			yes = (qboolean)( !error && ST_IfTrue( r, s ) );
-			Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "step %i: %s, %s\n", prefix, r->pc + 1, ST_IfSummary( s ), yes ? "yes" : "no" );
-			r->pc = yes ? r->pc + 1 : ST_SkipBranch( steps, numSteps, r->pc, qtrue );
+			if ( error ) {
+				Com_Printf( S_COLOR_YELLOW "%sstep %i skipped: %s\n", prefix, r->pc + 1, error );
+				r->pc++;
+				continue;
+			}
+			if ( !Q_stricmp( from, "nothing (clear it)" ) ) {
+				ST_VarSet( name, NULL );
+				Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "step %i: %s cleared\n", prefix, r->pc + 1, name );
+				r->pc++;
+				continue;
+			}
+			if ( !Q_stricmp( from, "a value" ) ) {
+				Q_strncpyz( value, s->values[9], sizeof( value ) );
+			} else if ( !Q_stricmp( from, "plus" ) || !Q_stricmp( from, "minus" ) ) {
+				const char *have = ST_VarGet( name );
+				const double now = ST_ReadsAsNumber( have ) ? atof( have ) : 0.0, by = atof( s->values[9] );
+
+				Q_strncpyz( value, ST_NumberText( !Q_stricmp( from, "plus" ) ? now + by : now - by ), sizeof( value ) );
+			} else if ( !Q_stricmpn( from, "how many", 8 ) ) {
+				stStep_t area = *s;
+
+				area.action = ST_A_IF;
+				Q_strncpyz( area.values[0], !Q_stricmp( from, "how many in a world zone" ) ? "world zone" : "map trigger", sizeof( area.values[0] ) );
+				Q_strncpyz( value, va( "%i", ST_CountIn( &area ) ), sizeof( value ) );
+			} else {
+				Q_strncpyz( value, ST_RunValue( r, from ), sizeof( value ) );
+			}
+			ST_VarSet( name, value );
+			Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "step %i: %s = %s\n", prefix, r->pc + 1, name, value[0] ? value : "(empty)" );
+			r->pc++;
 			continue;
 		}
 
@@ -2879,6 +3388,7 @@ static qboolean ST_Play( stRun_t *r, stStep_t *steps, int numSteps, const char *
 			if ( id < 0 ) {
 				Com_Printf( S_COLOR_YELLOW "%sstep %i: the roll couldn't be asked for: %s\n", prefix, r->pc + 1, why );
 			} else if ( id > 0 && ST_RolledSince( s, r->chatFrom, NULL, id, r->by, sizeof( r->by ), &r->rollDegree ) ) {
+				r->rollTotal = stMatchedTotal;
 				Com_Printf( S_COLOR_GREEN "%s" S_COLOR_WHITE "step %i: %s" S_COLOR_WHITE " rolled, %s\n", prefix, r->pc + 1, r->by, ST_RollResult( s ) );
 			} else if ( ST_Number( s, 5 ) > 0 && cls.realtime - r->stepStart > (int)( ST_Number( s, 5 ) * 1000.0f ) ) {
 				Com_Printf( S_COLOR_YELLOW "%sstep %i: no roll came; it goes on\n", prefix, r->pc + 1 );
@@ -2922,6 +3432,8 @@ static qboolean ST_Play( stRun_t *r, stStep_t *steps, int numSteps, const char *
 			r->by[0] = '\0';
 			r->started = cls.realtime;
 			r->rollDegree = -1;
+			r->rollTotal = 0;
+			r->word[0] = '\0';
 			r->askToken = 0;
 			continue;
 		}
@@ -3673,8 +4185,10 @@ static qboolean ST_HasWords( const char *text, const char *words ) {
 		while ( len && word[len - 1] == ' ' )
 			len--;
 		word[len] = '\0';
-		if ( len && Q_stristr( text, word ) )
+		if ( len && Q_stristr( text, word ) ) {
+			Q_strncpyz( stMatchedWord, word, sizeof( stMatchedWord ) );
 			return qtrue;
+		}
 	}
 	return qfalse;
 }
@@ -3808,6 +4322,7 @@ static qboolean ST_RolledSince( const stStep_t *s, int since, const char *who, i
 		if ( by )
 			Q_strncpyz( by, stRolls[i].player, bySize );
 		*degree = stRolls[i].degree;
+		stMatchedTotal = stRolls[i].total;
 		return qtrue;
 	}
 	return qfalse;
@@ -5027,6 +5542,7 @@ qboolean CL_Storyteller_Active( void ) {
 }
 
 void CL_Storyteller_Frame( void ) {
+	ST_VarsFrame();
 	ST_PickFrame();
 	ST_RunFrame();
 	ST_FarFrame();
@@ -5069,6 +5585,8 @@ void CL_Storyteller_f( void ) {
 	} else if ( !Q_stricmp( arg, "stop" ) ) {
 		if ( st.run.running )
 			ST_Stop( S_COLOR_YELLOW "Stopped" );
+	} else if ( !Q_stricmp( arg, "vars" ) ) {
+		ST_Vars_f( (qboolean)!Q_stricmp( Cmd_Argv( 2 ), "clear" ) );
 	} else if ( !Q_stricmp( arg, "load" ) && Cmd_Argc() >= 3 ) {
 		if ( ST_Load( Cmd_Argv( 2 ) ) )
 			Com_Printf( "Storyteller: loaded %s, %i steps\n", st.name, st.numSteps );
@@ -5131,6 +5649,7 @@ void CL_Storyteller_f( void ) {
 	} else {
 		Com_Printf( "usage: storyteller                  toggle the storyteller (bind a key to it)\n" );
 		Com_Printf( "       storyteller play [name]      play the story, or load that one and play it\n" );
+		Com_Printf( "       storyteller vars [clear]     the variables your stories have set (shared by them), or none\n" );
 		Com_Printf( "       storyteller continue         go on past a \"wait for me\" step (bind a key to it)\n" );
 		Com_Printf( "       storyteller stop             stop playing\n" );
 		Com_Printf( "       storyteller load <name>      load a saved story\n" );
@@ -5752,9 +6271,17 @@ static void ST_DrawStepRow( int row, float x, float y, float w ) {
 		ST_TextClipped( x + indent, y, w - indent, va( S_COLOR_RED "needs a When above: " S_COLOR_WHITE "%s", summary ), stWhite );
 		return;
 	}
+	{
+		const char *problem = ST_FlowProblem( st.steps, row );
+
+		if ( problem ) {
+			ST_TextClipped( x + indent, y, w - indent, va( S_COLOR_RED "%s: " S_COLOR_WHITE "%s", problem, summary ), stWhite );
+			return;
+		}
+	}
 	ST_TextClipped( x + indent, y, w - indent, s->enabled ? summary : va( "(off) %s", summary ),
-		s->enabled && ( s->action == ST_A_IF || s->action == ST_A_ELSE || s->action == ST_A_ENDIF || s->action == ST_A_GOBACK
-		|| s->action == ST_A_MARK ) && ST_StepUsable( s ) ? stAccent : color );
+		s->enabled && ( ST_IfLike( s->action ) || ST_BlockPart( s->action ) || ST_Opens( s->action ) || s->action == ST_A_GOBACK
+		|| s->action == ST_A_MARK || s->action == ST_A_SETVAR ) && ST_StepUsable( s ) ? stAccent : color );
 }
 
 static const float *ST_StepFill( int row ) {

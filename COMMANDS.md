@@ -129,6 +129,7 @@ The console commands, keys and settings this client adds. What each feature does
 
 - `/storyteller` opens or closes the storyteller (I recommend binding it to a key)
 - `/storyteller play [name]` plays the story, or loads that one and plays it
+- `/storyteller vars` lists the variables your stories have set (shared by them, until you leave the server); `/storyteller vars clear` clears them
 - `/storyteller continue` goes on past a "wait for me" step (bind it to a key)
 - `/storyteller stop` stops playing
 - `/storyteller save <name>` saves the story; `/storyteller load <name>` loads one; `/storyteller list` lists them
