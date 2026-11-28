@@ -782,7 +782,9 @@ static void SM_MineFrame( void ) {
 	// someone joining later gets them from C1B3R, which keeps the server's state (serverstate.py)
 	sm.sharePlayers = players;
 
-	if ( sm.shareAt && cls.realtime >= sm.shareAt ) {
+	// a character's (Characters puts them on as it's played): a game playing none (not logged in, not
+	// linked) shares none, and waits until it plays one
+	if ( sm.shareAt && cls.realtime >= sm.shareAt && CL_Characters_ActiveId() ) {
 		sm.shareAt = 0;
 		if ( !SM_ShareOn() )
 			Com_DPrintf( "Shader manager: player shaders not shared: Shared is off in the Mine tab\n" );

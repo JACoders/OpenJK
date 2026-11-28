@@ -627,7 +627,9 @@ void CL_EffectSwap_Frame( void ) {
 	// someone joining later gets them from C1B3R, which keeps the server's state (serverstate.py)
 	es.sharePlayers = players;
 
-	if ( es.shareAt && cls.realtime >= es.shareAt ) {
+	// a character's (Characters puts them on as it's played): a game playing none (not logged in, not
+	// linked) shares none, and waits until it plays one
+	if ( es.shareAt && cls.realtime >= es.shareAt && CL_Characters_ActiveId() ) {
 		es.shareAt = 0;
 		ES_Share();
 	}
