@@ -3135,6 +3135,7 @@ static struct {
 
 	// a preview on this screen
 	qboolean	preview;
+	qboolean	forEveryone;	// the preview is a cinematic played for everyone: shown as the others see it, no label
 
 	// the view drawn, for the numbers over the spots
 	qboolean	haveView;
@@ -3179,13 +3180,14 @@ static qboolean cm_EditorOpenForPlay( void ) {
 	if ( !cm.open )
 		return qfalse;
 	cm.preview = qtrue;
+	cm.forEveryone = qtrue;
 	cm.flying = qfalse;
 	cm.through = qfalse;
 	return qtrue;
 }
 
 static void cm_EditorPlayStopped( void ) {
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 }
 
 static vec4_t cmWhite		= { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -4139,8 +4141,10 @@ static void CM_RecordVideo( void ) {
 	cm.flying = qfalse;
 	cm.through = qfalse;
 	cm.typing = CM_TYPE_NONE;
-	if ( CM_VideoPlay( &cm.cine, cm.name ) )
+	if ( CM_VideoPlay( &cm.cine, cm.name ) ) {
 		cm.preview = qtrue;
+		cm.forEveryone = qfalse;
+	}
 }
 
 static void CM_VideoDone( void ) {
@@ -4156,7 +4160,7 @@ static void CM_VideoDone( void ) {
 static void CM_StopPreview( void ) {
 	if ( !cm.preview )
 		return;
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 	// the timeline's moment where it got to
 	if ( cm.tlPinned && cmp.playing )
 		cm.tlMs = Q_max( 0, cmp.t );
@@ -4185,8 +4189,10 @@ static void CM_Preview( void ) {
 	cm.applied = qfalse;
 	cm.flying = qfalse;
 	cm.through = qfalse;
-	if ( CM_Play( &cm.cine, from, qtrue ) )
+	if ( CM_Play( &cm.cine, from, qtrue ) ) {
 		cm.preview = qtrue;
+		cm.forEveryone = qfalse;
+	}
 }
 
 // a picture of the moment as the players see it, through the cinematic's camera, into
@@ -4320,7 +4326,7 @@ void CL_RpCinematic_Edit( const char *name, qboolean fromStoryteller ) {
 	}
 	CM_StopPlaying();
 	cm.open = qtrue;
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 	cm.listing = qfalse;
 	cm.typing = CM_TYPE_NONE;
 	cm.through = qfalse;
@@ -4764,11 +4770,11 @@ static void CM_EditorFrame( void ) {
 		// round again from the first mark, at the second or the end
 		if ( cm.loop && !cmVideo && ( !cmp.playing || cmp.t >= cm.loopTo ) ) {
 			if ( !CM_Play( &cm.cine, cm.loopFrom, qtrue ) )
-				cm.preview = qfalse;
+				cm.preview = cm.forEveryone = qfalse;
 			return;
 		}
 		if ( !cmp.playing )
-			cm.preview = qfalse;
+			cm.preview = cm.forEveryone = qfalse;
 		return;
 	}
 
@@ -10108,8 +10114,8 @@ static void CM_DrawEditor( void ) {
 	float y = 8;
 
 	if ( cm.preview ) {
-		// nothing of the manager's in a video
-		if ( !cmVideo )
+		// nothing of the manager's in a video, nor in one played for everyone (seen as they see it)
+		if ( !cmVideo && !cm.forEveryone )
 			CM_Text( 8, SCREEN_HEIGHT - 16, S_COLOR_GREY "Preview: Esc, P or a click stops it", cmWhite );
 		return;
 	}
@@ -12135,7 +12141,7 @@ void CM_Reset( void ) {
 	cms.count = 0;
 	cmr.id[0] = '\0';
 	cm.applied = qfalse;
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 	cm.planTime = 0;
 	CL_NpcWalk_ClearPoses();
 	CM_HoldSelf( qfalse );
