@@ -2808,6 +2808,9 @@ static qboolean NM_Open( nmTab_t tab ) {
 	return qtrue;
 }
 
+static void NM_FreeGhosts( void );
+static qboolean NM_TraceCursor( vec3_t out );
+
 void CL_NpcManager_Close( void ) {
 	if ( !nm.open )
 		return;
@@ -2820,6 +2823,7 @@ void CL_NpcManager_Close( void ) {
 	nm.preview = qfalse;
 	NM_ReleaseKeys();
 	NM_PreviewFree();	// never called while drawing
+	NM_FreeGhosts();
 	Key_SetCatcher( Key_GetCatcher() & ~KEYCATCH_NPCMANAGER );
 }
 
@@ -2839,6 +2843,7 @@ void CL_NpcManager_Init( void ) {
 void CL_NpcManager_Shutdown( void ) {
 	CL_NpcManager_Close();
 	NM_PreviewFree();	// the renderer may be going too
+	NM_FreeGhosts();
 	// the pure pk3 list can change with the next map or server
 	nm.indexed = qfalse;
 	nm.haveView = qfalse;
@@ -3048,45 +3053,183 @@ static void NM_KeepView( const refdef_t *fd ) {
 // every cgame scene passes through here before reaching the renderer; qtrue if it was rendered
 static qboolean NM_TraceCursor( vec3_t out );
 
-// spawning, or putting down one NPC from the form: a see-through one shows where the crosshair is,
-// turned as it will face (not for a construct in hand, whose NPCs aren't all the form's)
-static qboolean NM_Ghosting( void ) {
-	return (qboolean)( nm.pick == NM_PICK_SPAWN || ( nm.pick == NM_PICK_PLACE && !nm.handConstruct && nm.numHand == 1 ) );
+/*
+See-through NPCs while picking on the map: the one about to be spawned or put down, at the crosshair
+and turned as it will face, and the ones put down already, waiting for Enter. Each type and model is
+built once, by the preview's own loader, and kept till the picking ends
+*/
+#define NM_MAX_GHOSTS	12
+
+typedef struct {
+	char			key[MAX_QPATH * 2];
+	CGhoul2Info_v	*g2;
+	CGhoul2Info_v	*held[2];
+	vec3_t			mins;
+	int				used;			// cls.realtime, the oldest goes first when they're all taken
+} nmGhost_t;
+
+static nmGhost_t nmGhosts[NM_MAX_GHOSTS];
+
+static qboolean NM_AnyGhosts( void ) {
+	for ( int i = 0; i < NM_MAX_GHOSTS; i++ ) {
+		if ( nmGhosts[i].key[0] )
+			return qtrue;
+	}
+	return qfalse;
 }
 
-static void NM_AddGhost( void ) {
-	const nmType_t *t = NM_SelectedType();
+static void NM_FreeGhosts( void ) {
+	for ( int i = 0; i < NM_MAX_GHOSTS; i++ ) {
+		nmGhost_t *g = &nmGhosts[i];
+
+		if ( g->g2 )
+			re->G2API_CleanGhoul2Models( &g->g2 );
+		for ( int h = 0; h < 2; h++ ) {
+			if ( g->held[h] )
+				re->G2API_CleanGhoul2Models( &g->held[h] );
+		}
+		memset( g, 0, sizeof( *g ) );
+	}
+}
+
+// the model an NPC spawns with, built as the preview builds the form's
+static const nmGhost_t *NM_GhostFor( const nmSpawn_t *s, const nmType_t *t ) {
+	char key[MAX_QPATH * 2], keepModel[NM_FIELD_LEN];
+	nmGhost_t *slot = NULL;
+	const char *model = s->model;
+
+	if ( t->vehicle || !model[0] )
+		model = t->model[0] ? t->model : t->name;
+	Com_sprintf( key, sizeof( key ), "%s|%s", t->name, model );
+	for ( int i = 0; i < NM_MAX_GHOSTS; i++ ) {
+		if ( nmGhosts[i].key[0] && !Q_stricmp( nmGhosts[i].key, key ) ) {
+			nmGhosts[i].used = cls.realtime;
+			return nmGhosts[i].g2 ? &nmGhosts[i] : NULL;
+		}
+	}
+	// a free one, else the oldest
+	for ( int i = 0; i < NM_MAX_GHOSTS; i++ ) {
+		if ( !nmGhosts[i].key[0] ) {
+			slot = &nmGhosts[i];
+			break;
+		}
+		if ( !slot || nmGhosts[i].used < slot->used )
+			slot = &nmGhosts[i];
+	}
+	// the oldest makes way (not one drawn this frame)
+	if ( slot->key[0] ) {
+		if ( slot->used == cls.realtime )
+			return NULL;
+		if ( slot->g2 )
+			re->G2API_CleanGhoul2Models( &slot->g2 );
+		for ( int h = 0; h < 2; h++ ) {
+			if ( slot->held[h] )
+				re->G2API_CleanGhoul2Models( &slot->held[h] );
+		}
+		memset( slot, 0, sizeof( *slot ) );
+	}
+
+	// built in the preview's place, which is put back after
+	{
+		CGhoul2Info_v *g2 = nm.previewG2, *held0 = nm.previewHeld[0], *held1 = nm.previewHeld[1];
+		char previewKey[sizeof( nm.previewKey )], previewModel[sizeof( nm.previewModel )];
+		vec3_t mins, maxs;
+		const qboolean own = nm.previewOwnModel, skinMissing = nm.previewSkinMissing;
+		const char *error = nm.previewError;
+
+		Q_strncpyz( previewKey, nm.previewKey, sizeof( previewKey ) );
+		Q_strncpyz( previewModel, nm.previewModel, sizeof( previewModel ) );
+		VectorCopy( nm.previewMins, mins );
+		VectorCopy( nm.previewMaxs, maxs );
+		Q_strncpyz( keepModel, nm.fields[NM_F_MODEL], sizeof( keepModel ) );
+
+		nm.previewG2 = nm.previewHeld[0] = nm.previewHeld[1] = NULL;
+		nm.previewKey[0] = '\0';
+		Q_strncpyz( nm.fields[NM_F_MODEL], s->model, sizeof( nm.fields[NM_F_MODEL] ) );
+		NM_PreviewUpdate( t, NULL );
+
+		Q_strncpyz( slot->key, key, sizeof( slot->key ) );
+		slot->g2 = nm.previewG2;
+		slot->held[0] = nm.previewHeld[0];
+		slot->held[1] = nm.previewHeld[1];
+		VectorCopy( nm.previewMins, slot->mins );
+		slot->used = cls.realtime;
+
+		nm.previewG2 = g2;
+		nm.previewHeld[0] = held0;
+		nm.previewHeld[1] = held1;
+		Q_strncpyz( nm.previewKey, previewKey, sizeof( nm.previewKey ) );
+		Q_strncpyz( nm.previewModel, previewModel, sizeof( nm.previewModel ) );
+		VectorCopy( mins, nm.previewMins );
+		VectorCopy( maxs, nm.previewMaxs );
+		nm.previewOwnModel = own;
+		nm.previewSkinMissing = skinMissing;
+		nm.previewError = error;
+		Q_strncpyz( nm.fields[NM_F_MODEL], keepModel, sizeof( nm.fields[NM_F_MODEL] ) );
+	}
+	return slot->g2 ? slot : NULL;
+}
+
+// its scale in percent: its own, or the one it was given (a multiplier up to 10)
+static int NM_SpawnScale( const nmSpawn_t *s, const nmType_t *t ) {
+	const float f = (float)atof( s->scale );
+
+	if ( !s->scale[0] || f <= 0.0f )
+		return t->scale;
+	return (int)( f <= 10.0f ? f * 100.0f + 0.5f : f );
+}
+
+static void NM_AddGhostAt( const nmSpawn_t *s, const vec3_t pos, int yaw, byte alpha ) {
+	const nmType_t *t = NM_FindType( s->type, s->vehicle );
+	const nmGhost_t *g;
 	refEntity_t ent;
-	vec3_t pos;
-	float s;
-	int yaw;
+	float scale;
 
-	if ( !t || !NM_Ghosting() || !NM_TraceCursor( pos ) )
+	if ( !t || !( g = NM_GhostFor( s, t ) ) )
 		return;
-	NM_PreviewUpdate( t, NULL );
-	if ( !nm.previewG2 )
-		return;
-	if ( nm.pick == NM_PICK_PLACE )
-		NM_HandSpot( 0, pos, pos, &yaw );
-	else
-		yaw = NM_NormalizeYaw( NM_YawToView( pos ) + nm.pickYaw );
-	s = NM_PreviewScale( t ) / 100.0f;
-
+	scale = NM_SpawnScale( s, t ) / 100.0f;
 	memset( &ent, 0, sizeof( ent ) );
 	ent.reType = RT_MODEL;
-	ent.ghoul2 = nm.previewG2;
+	ent.ghoul2 = g->g2;
 	ent.renderfx = RF_NOSHADOW | RF_FORCE_ENT_ALPHA;
 	VectorSet( ent.angles, 0, (float)yaw, 0 );
 	AnglesToAxis( ent.angles, ent.axis );
-	// its feet on the ground under the crosshair
+	// its feet on the ground where it goes
 	VectorCopy( pos, ent.origin );
-	ent.origin[2] -= nm.previewMins[2] * s;
-	if ( s != 1.0f )
-		VectorSet( ent.modelScale, s, s, s );
+	ent.origin[2] -= g->mins[2] * scale;
+	if ( scale != 1.0f )
+		VectorSet( ent.modelScale, scale, scale, scale );
 	memcpy( ent.shaderRGBA, t->rgba, sizeof( ent.shaderRGBA ) );
-	ent.shaderRGBA[3] = 110;
-	ent.radius = 64.0f * s;
+	ent.shaderRGBA[3] = alpha;
+	ent.radius = 64.0f * scale;
 	re->AddRefEntityToScene( &ent );
+}
+
+static void NM_AddGhosts( void ) {
+	vec3_t pos, spot;
+	int yaw;
+
+	if ( nm.pick != NM_PICK_SPAWN && nm.pick != NM_PICK_PLACE )
+		return;
+	// the ones put down, waiting
+	if ( nm.pick == NM_PICK_PLACE ) {
+		for ( int i = 0; i < nm.numPlaced; i++ )
+			NM_AddGhostAt( &nm.placed[i], nm.placed[i].pos, nm.placed[i].yaw, 90 );
+	}
+	if ( !NM_TraceCursor( pos ) )
+		return;
+	// what a click puts down
+	if ( nm.pick == NM_PICK_PLACE ) {
+		for ( int i = 0; i < nm.numHand; i++ ) {
+			NM_HandSpot( i, pos, spot, &yaw );
+			NM_AddGhostAt( &nm.hand[i], spot, yaw, 130 );
+		}
+	} else {
+		nmSpawn_t form;
+
+		if ( NM_FormSpawn( &form ) )
+			NM_AddGhostAt( &form, pos, NM_NormalizeYaw( NM_YawToView( pos ) + nm.pickYaw ), 130 );
+	}
 }
 
 qboolean CL_NpcManager_RenderScene( const refdef_t *fd ) {
@@ -3123,7 +3266,7 @@ qboolean CL_NpcManager_RenderScene( const refdef_t *fd ) {
 	// the snapshot's area mask is from the player's position, the camera can be anywhere
 	memset( view.areamask, 0, sizeof( view.areamask ) );
 	NM_KeepView( &view );
-	NM_AddGhost();
+	NM_AddGhosts();
 	re->RenderScene( &view );
 	return qtrue;
 }
@@ -4967,9 +5110,11 @@ void CL_NpcManager_Draw( void ) {
 	if ( !nm.open )
 		return;
 
-	// kept while the see-through NPC is drawn with it in the world
-	if ( !nm.preview && nm.picker != NM_PICKER_MODEL && !NM_Ghosting() && nm.previewG2 )
+	if ( !nm.preview && nm.picker != NM_PICKER_MODEL && nm.previewG2 )
 		NM_PreviewFree();
+	// the see-through NPCs go once the picking is over (none was drawn with them this frame)
+	if ( !NM_Flying() && NM_AnyGhosts() )
+		NM_FreeGhosts();
 
 	if ( nm.pick != NM_PICK_NONE ) {
 		NM_DrawPick();

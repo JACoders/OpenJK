@@ -120,7 +120,7 @@ Spawn NPCs with a live preview, and run every `/npc` command on the NPCs in the 
 - Select an NPC in the list, or click its label on the map
 - Apply each command to that NPC, to every NPC sharing its targetname, or to all NPCs
 - Kill or **Remove** (no death, no body; bodies go too), each with a confirm click, kill spawners, freeze/unfreeze, set or stop an emote, follow you or another player, set a dialog, hologram on/off, and show the kill score
-- While you aim where to spawn or put down an NPC, a **see-through copy** of it stands at the crosshair, facing the way it will (the wheel turns it), in its model, skin, colour, size and weapons
+- While you aim where to spawn or put down NPCs, a **see-through copy** stands at the crosshair, facing the way it will (the wheel turns it), in its model, skin, colour, size and weapons; a construct in hand shows all of its NPCs, and the ones already put down stay drawn where they'll spawn
 - Teleport to a spot you click, in front of you, **in front of a player** you pick (`npc tele <player>`: the first NPC that matches), or to exact coordinates (X, Y, Z and yaw)
 - All of RPMod's emotes in a searchable list
 - **Talk**: make the selected NPC say a line in chat, as a player would, with the name and name color you choose and the emtalk emote if you want it

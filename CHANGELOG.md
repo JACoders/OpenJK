@@ -6,7 +6,7 @@ OpenJK-rpmod is built on [OpenJK](https://github.com/JACoders/OpenJK); for the c
 
 ## 0.10.4 - in progress
 
-- [Added] `NPC Manager: see where it goes`. While you aim where to spawn or put down an NPC, a see-through copy of it stands at the crosshair, facing the way it will spawn (the wheel turns it), in its model, skin, colour, size and weapons.
+- [Added] `NPC Manager: see where it goes`. While you aim where to spawn or put down NPCs, a see-through copy stands at the crosshair, facing the way it will spawn (the wheel turns it), in its model, skin, colour, size and weapons; a construct in hand shows all of its NPCs, and the ones put down stay drawn till they're spawned.
 - [Changed] `RPMod 0.5.2`. The tools use RPMod 0.5.2's new commands, and need a server running it:
   - **NPC Manager:** **Remove** beside Kill takes NPCs away with no body (`npc remove`), bodies too; **Teleport in front of a player** you pick (`npc tele <player>`). The Cinematic Manager's Remove action uses `npc remove` too.
   - **Shader Manager:** reset and undo put a shader back with `rpshader unmap`; **Reset all** takes every remap away.
