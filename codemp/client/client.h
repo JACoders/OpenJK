@@ -1624,6 +1624,7 @@ qboolean CL_Storyteller_Picking( void );
 //
 void CL_FighterAssist_Init( void );
 void CL_FighterAssist_Shutdown( void );
+const char *CL_VehicleType( const char *vehName );	// a vehicle's .veh type (VH_ANIMAL...), "" not found
 void CL_FighterAssist_FilterCmd( usercmd_t *cmd, qboolean boost );
 
 //

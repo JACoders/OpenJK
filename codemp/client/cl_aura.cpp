@@ -34,7 +34,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // your own Sense level as RPMod's account has it (the game's snapshot can't tell 3, 4 and 5 apart; the
 // snapshot wins when the two disagree: a level dialled down in game isn't on the account). Those it doesn't
 // know are Neutral at level 1. NPCs go by their team, as the crosshair colours them: enemies (red) the
-// Dark Side, allies (green) the Light Side, those of no team (yellow) Neutral; level 1.
+// Dark Side, allies (green) the Light Side, those of no team (yellow) Neutral; level 1. Droids (R2
+// units, protocol droids) and vehicles have none, but an animal ridden (VH_ANIMAL).
 //
 // The outline is a shader of the client's own (re.ext.MakeShader), a body pushed out a little and
 // drawn from behind; renderers without it (rend2) tint the old shell instead. cl_senseAura 0 keeps
@@ -388,8 +389,18 @@ void CL_Aura_OwnColor( const char *alignment, float rgb[3] ) {
 }
 
 // an NPC's aura, as the crosshair colours it: on no team (yellow) Neutral, on the players' team (green)
-// the Light Side, any other team (red) the Dark Side; the alignment's own colour, level 1
-#define AU_NPCTEAM_PLAYER	2		// game/teams.h NPCTEAM_PLAYER
+// the Light Side, any other team (red) the Dark Side; the alignment's own colour, level 1. Droids (R2
+// units, protocol droids) and vehicles (speeders, fighters, walkers) have none; an animal ridden
+// (VH_ANIMAL, a tauntaun) is a being, and has its own
+static qboolean AU_RiddenAnimal( const entityState_t *es ) {
+	const char *model;
+
+	if ( es->modelindex <= 0 || es->modelindex >= MAX_MODELS )
+		return qfalse;
+	// vehicles send their .veh name as their model
+	model = cl.gameState.stringData + cl.gameState.stringOffsets[CS_MODELS + es->modelindex];
+	return (qboolean)( model[0] == '$' && !Q_stricmp( CL_VehicleType( model + 1 ), "VH_ANIMAL" ) );
+}
 
 static auBeing_t AU_NpcBeing( int num ) {
 	auBeing_t b = { qtrue, AU_NEUTRAL, 1 };
@@ -399,8 +410,12 @@ static auBeing_t AU_NpcBeing( int num ) {
 
 		if ( es->number != num )
 			continue;
-		if ( es->eType == ET_NPC && es->teamowner )
-			b.align = es->teamowner == AU_NPCTEAM_PLAYER ? AU_LIGHT : AU_DARK;
+		if ( es->eType != ET_NPC )
+			break;
+		if ( es->NPC_class == CLASS_R2D2 || es->NPC_class == CLASS_PROTOCOL || ( es->NPC_class == CLASS_VEHICLE && !AU_RiddenAnimal( es ) ) )
+			b.color = AU_COLOR_OFF;
+		else if ( es->teamowner )
+			b.align = es->teamowner == NPCTEAM_PLAYER ? AU_LIGHT : AU_DARK;
 		break;
 	}
 	return b;
