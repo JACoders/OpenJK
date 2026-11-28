@@ -24,6 +24,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "qcommon/q_shared.h"
 #include "client/client.h"
 #include "sys/sys_local.h"
+#ifdef _WIN32
+#include <SDL_syswm.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 static cvar_t *in_keyboardDebug     = NULL;
 
@@ -501,6 +508,220 @@ static void IN_DeactivateMouse( void )
 	}
 }
 
+/*
+===============
+Mouse debugging (OpenJK-rpmod)
+
+For a player whose mouse leaves the window while playing:
+  mousedebug         a report of who holds the mouse, once the console is closed again
+  mousedebug watch   keeps watching: logs each grab and let-go and why, window events, and a full
+                     report the moment the cursor is outside the window while the game holds it
+  mousefence         puts the fence back once (the lock, relative mode, and on Windows the cursor clip)
+  in_mousefence 1    puts it back by itself whenever the cursor gets out
+Both commands are typed in the console, which in a window lets the mouse go: they act on the first
+frame the game holds it again. "logfile 2" keeps it all in qconsole.log to send.
+===============
+*/
+static cvar_t	*in_mousefence;
+static qboolean	mouseWatch;			// mousedebug watch
+static qboolean	mouseReportDue;		// mousedebug, once the game holds the mouse
+static qboolean	mouseFenceDue;		// mousefence, the same
+static qboolean	mouseEscaped;		// the cursor is outside while held: said once till it's back
+static const char *mouseReason;		// why the mouse is held or let go, the last said
+
+#ifdef _WIN32
+static HWND IN_GameHwnd( void ) {
+	SDL_SysWMinfo info;
+
+	SDL_VERSION( &info.version );
+	if ( !SDL_window || !SDL_GetWindowWMInfo( SDL_window, &info ) )
+		return NULL;
+	return info.info.win.window;
+}
+
+// a window's program and class (not its title: a log sent on could tell what's open)
+static const char *IN_WindowWho( HWND w ) {
+	typedef BOOL ( WINAPI *queryName_t )( HANDLE, DWORD, LPSTR, PDWORD );
+	static queryName_t queryName;
+	static qboolean looked;
+	static char out[512];
+	char exe[MAX_PATH] = "?", cls[64] = "";
+	DWORD pid = 0;
+
+	if ( !w )
+		return "none";
+	if ( !looked ) {
+		looked = qtrue;
+		queryName = (queryName_t)GetProcAddress( GetModuleHandleA( "kernel32.dll" ), "QueryFullProcessImageNameA" );
+	}
+	GetWindowThreadProcessId( w, &pid );
+	if ( queryName ) {
+		HANDLE h = OpenProcess( 0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, FALSE, pid );
+
+		if ( h ) {
+			DWORD len = sizeof( exe );
+
+			if ( queryName( h, 0, exe, &len ) ) {
+				const char *slash = strrchr( exe, '\\' );
+
+				if ( slash )
+					memmove( exe, slash + 1, strlen( slash ) );
+			}
+			CloseHandle( h );
+		}
+	}
+	GetClassNameA( w, cls, sizeof( cls ) );
+	Com_sprintf( out, sizeof( out ), "%s (pid %lu) [%s]%s", exe, (unsigned long)pid, cls,
+		w == IN_GameHwnd() ? " = the game" : "" );
+	return out;
+}
+#endif
+
+// the window's area on the screen, and where the cursor is
+static qboolean IN_CursorOutside( int *cx, int *cy, int rect[4] ) {
+#ifdef _WIN32
+	HWND w = IN_GameHwnd();
+	POINT p;
+	RECT r;
+
+	if ( !w || !GetCursorPos( &p ) || !GetClientRect( w, &r ) )
+		return qfalse;
+	MapWindowPoints( w, NULL, (POINT *)&r, 2 );
+	*cx = p.x;
+	*cy = p.y;
+	rect[0] = r.left; rect[1] = r.top; rect[2] = r.right; rect[3] = r.bottom;
+#else
+	int wx, wy, ww, wh;
+
+	if ( !SDL_window )
+		return qfalse;
+	SDL_GetGlobalMouseState( cx, cy );
+	SDL_GetWindowPosition( SDL_window, &wx, &wy );
+	SDL_GetWindowSize( SDL_window, &ww, &wh );
+	rect[0] = wx; rect[1] = wy; rect[2] = wx + ww; rect[3] = wy + wh;
+#endif
+	return (qboolean)( *cx < rect[0] || *cy < rect[1] || *cx >= rect[2] || *cy >= rect[3] );
+}
+
+static void IN_MouseReport( const char *why ) {
+	const Uint32 flags = SDL_window ? SDL_GetWindowFlags( SDL_window ) : 0;
+	int cx = 0, cy = 0, rect[4] = { 0, 0, 0, 0 };
+	const qboolean outside = IN_CursorOutside( &cx, &cy, rect );
+
+	Com_Printf( S_COLOR_YELLOW "----- Mouse report: %s (%i ms) -----\n", why, Sys_Milliseconds() );
+	Com_Printf( "The game holds the mouse: %s (%s)\n", mouseActive ? "yes" : "no", mouseReason ? mouseReason : "?" );
+	Com_Printf( "SDL: relative mode %s, window grab %s; window has input focus %s, mouse focus %s, grabbed %s\n",
+		SDL_GetRelativeMouseMode() ? "on" : "off", SDL_window && SDL_GetWindowGrab( SDL_window ) ? "on" : "off",
+		( flags & SDL_WINDOW_INPUT_FOCUS ) ? "yes" : "no", ( flags & SDL_WINDOW_MOUSE_FOCUS ) ? "yes" : "no",
+		( flags & SDL_WINDOW_INPUT_GRABBED ) ? "yes" : "no" );
+	Com_Printf( "Window on the screen: %i,%i to %i,%i (%ix%i); cursor at %i,%i: %s\n", rect[0], rect[1], rect[2], rect[3],
+		rect[2] - rect[0], rect[3] - rect[1], cx, cy, outside ? S_COLOR_RED "OUTSIDE" S_COLOR_WHITE : "inside" );
+	Com_Printf( "Settings: in_mouse %i, in_nograb %i, in_mousefence %i, r_fullscreen %i, r_noborder %i; console %s, state %i\n",
+		in_mouse ? in_mouse->integer : -1, in_nograb ? in_nograb->integer : -1, in_mousefence ? in_mousefence->integer : -1,
+		Cvar_VariableIntegerValue( "r_fullscreen" ), Cvar_VariableIntegerValue( "r_noborder" ),
+		( Key_GetCatcher() & KEYCATCH_CONSOLE ) ? "open" : "closed", cls.state );
+#ifdef _WIN32
+	{
+		RECT clip;
+		POINT p = { cx, cy };
+
+		if ( GetClipCursor( &clip ) )
+			Com_Printf( "Windows' cursor fence: %li,%li to %li,%li%s\n", clip.left, clip.top, clip.right, clip.bottom,
+				clip.left == rect[0] && clip.top == rect[1] && clip.right == rect[2] && clip.bottom == rect[3] ? " (the window)"
+				: clip.right - clip.left >= GetSystemMetrics( SM_CXVIRTUALSCREEN ) ? S_COLOR_RED " (none: the whole screen)" : S_COLOR_RED " (not the window)" );
+		Com_Printf( "Foreground window: %s\n", IN_WindowWho( GetForegroundWindow() ) );
+		Com_Printf( "Window under the cursor: %s\n", IN_WindowWho( WindowFromPoint( p ) ) );
+		Com_Printf( "Window with the mouse captured: %s\n", IN_WindowWho( GetCapture() ) );
+		Com_Printf( "Pointing devices: mouse %s, %i buttons, a pen tablet %s, touch/pen input flags %i\n",
+			GetSystemMetrics( SM_MOUSEPRESENT ) ? "yes" : "no", GetSystemMetrics( SM_CMOUSEBUTTONS ),
+			GetSystemMetrics( 86 /* SM_TABLETPC */ ) ? "yes" : "no", GetSystemMetrics( 94 /* SM_DIGITIZER */ ) );
+	}
+#endif
+}
+
+// the fence put back: SDL's lock and relative mode again, and on Windows the clip and the cursor in the middle
+static void IN_Refence( void ) {
+	if ( !mouseActive || !SDL_window || ( in_nograb && in_nograb->integer && !Cvar_VariableIntegerValue( "r_fullscreen" ) ) )
+		return;
+	SDL_SetWindowGrab( SDL_window, SDL_FALSE );
+	SDL_SetRelativeMouseMode( SDL_FALSE );
+	SDL_SetRelativeMouseMode( SDL_TRUE );
+	SDL_SetWindowGrab( SDL_window, SDL_TRUE );
+#ifdef _WIN32
+	{
+		HWND w = IN_GameHwnd();
+		RECT r;
+
+		if ( w && GetClientRect( w, &r ) ) {
+			MapWindowPoints( w, NULL, (POINT *)&r, 2 );
+			ClipCursor( &r );
+			SetCursorPos( ( r.left + r.right ) / 2, ( r.top + r.bottom ) / 2 );
+		}
+	}
+#endif
+	IN_GobbleMotionEvents();
+}
+
+static void IN_MouseDebug_f( void ) {
+	const char *arg = Cmd_Argv( 1 );
+
+	if ( !Q_stricmp( arg, "watch" ) ) {
+		mouseWatch = qtrue;
+		mouseEscaped = qfalse;
+		Com_Printf( "Mouse: watching. Close the console and play; a report comes the moment the cursor gets out of the window. \"mousedebug off\" stops (\"logfile 2\" keeps it all in qconsole.log)\n" );
+	} else if ( !Q_stricmp( arg, "off" ) ) {
+		mouseWatch = qfalse;
+		Com_Printf( "Mouse: not watching\n" );
+	} else {
+		IN_MouseReport( "now (an open console lets the mouse go, in a window)" );
+		mouseReportDue = qtrue;
+		Com_Printf( "Mouse: another report comes once the console is closed and the game holds the mouse. \"mousedebug watch\" keeps watching\n" );
+	}
+}
+
+static void IN_MouseFence_f( void ) {
+	mouseFenceDue = qtrue;
+	Com_Printf( "Mouse: the fence goes back up once the console is closed. in_mousefence 1 does it by itself whenever the cursor gets out\n" );
+}
+
+// after the frame's grab or let-go: what it was and why, the reports due, and an escape caught
+static void IN_MouseWatchFrame( const char *reason ) {
+	int cx, cy, rect[4];
+
+	if ( mouseWatch && reason != mouseReason )
+		Com_Printf( "Mouse: %s (%s)\n", mouseActive ? "held" : "let go", reason );
+	mouseReason = reason;
+	if ( !mouseActive )
+		return;
+	if ( mouseFenceDue ) {
+		mouseFenceDue = qfalse;
+		IN_Refence();
+		Com_Printf( "Mouse: fence put back\n" );
+	}
+	if ( mouseReportDue ) {
+		mouseReportDue = qfalse;
+		IN_MouseReport( "the game holding the mouse" );
+	}
+	if ( !mouseWatch && !( in_mousefence && in_mousefence->integer ) )
+		return;
+	if ( !IN_CursorOutside( &cx, &cy, rect ) ) {
+		if ( mouseEscaped && mouseWatch )
+			Com_Printf( "Mouse: the cursor is back inside the window\n" );
+		mouseEscaped = qfalse;
+		return;
+	}
+	if ( !mouseEscaped ) {
+		mouseEscaped = qtrue;
+		if ( mouseWatch )
+			IN_MouseReport( S_COLOR_RED "the cursor got OUT of the window while the game holds it" );
+	}
+	if ( in_mousefence && in_mousefence->integer ) {
+		IN_Refence();
+		if ( mouseWatch )
+			Com_Printf( "Mouse: fence put back (in_mousefence)\n" );
+	}
+}
+
 // We translate axes movement into keypresses
 static int joy_keys[16] = {
 	A_CURSOR_LEFT, A_CURSOR_RIGHT,
@@ -628,6 +849,9 @@ void IN_Init( void *windowData )
 	// mouse variables
 	in_mouse = Cvar_Get( "in_mouse", "1", CVAR_ARCHIVE );
 	in_nograb = Cvar_Get( "in_nograb", "0", CVAR_ARCHIVE_ND );
+	in_mousefence = Cvar_Get( "in_mousefence", "0", CVAR_ARCHIVE_ND );	// 1: the fence back whenever the cursor gets out while playing
+	Cmd_AddCommand( "mousedebug", IN_MouseDebug_f );
+	Cmd_AddCommand( "mousefence", IN_MouseFence_f );
 
 	SDL_StartTextInput( );
 
@@ -919,6 +1143,19 @@ static void IN_ProcessEvents( void )
 				break;
 
 			case SDL_WINDOWEVENT:
+				if ( mouseWatch ) {
+					static const char *names[] = { "none", "shown", "hidden", "exposed", "moved", "resized", "size changed",
+						"minimized", "maximized", "restored", "mouse entered", "mouse left", "focus gained", "focus lost", "close", "take focus", "hit test" };
+
+					if ( e.window.event != SDL_WINDOWEVENT_EXPOSED && e.window.event < ARRAY_LEN( names ) ) {
+#ifdef _WIN32
+						if ( e.window.event == SDL_WINDOWEVENT_FOCUS_LOST )
+							Com_Printf( "Mouse: window event: focus lost; the foreground is now %s\n", IN_WindowWho( GetForegroundWindow() ) );
+						else
+#endif
+						Com_Printf( "Mouse: window event: %s\n", names[e.window.event] );
+					}
+				}
 				switch( e.window.event )
 				{
 					case SDL_WINDOWEVENT_MINIMIZED:    Cvar_SetValue( "com_minimized", 1 ); break;
@@ -1181,6 +1418,7 @@ int IN_MousePosition( int *x, int *y ) {
 
 void IN_Frame (void) {
 	qboolean loading;
+	const char *reason;
 
 	IN_JoyMove( );
 
@@ -1191,21 +1429,28 @@ void IN_Frame (void) {
 	{
 		// Console is down in windowed mode
 		IN_DeactivateMouse( );
+		reason = "the console is open, in a window";
 	}
 	else if( !cls.glconfig.isFullscreen && loading && !cls.cursorActive )
 	{
 		// Loading in windowed mode
 		IN_DeactivateMouse( );
+		reason = "loading, in a window";
 	}
 	else if( !( SDL_GetWindowFlags( SDL_window ) & SDL_WINDOW_INPUT_FOCUS ) )
 	{
 		// Window not got focus
 		IN_DeactivateMouse( );
+		reason = "the window doesn't have the focus";
 	}
 	else
+	{
 		IN_ActivateMouse( );
+		reason = !mouseAvailable ? "in_mouse 0: no mouse" : "the window has the focus";
+	}
 
 	IN_ProcessEvents( );
+	IN_MouseWatchFrame( reason );
 }
 
 /*
@@ -1229,6 +1474,8 @@ static void IN_ShutdownJoystick( void )
 
 void IN_Shutdown( void ) {
 	SDL_StopTextInput( );
+	Cmd_RemoveCommand( "mousedebug" );
+	Cmd_RemoveCommand( "mousefence" );
 
 	IN_DeactivateMouse( );
 	mouseAvailable = qfalse;

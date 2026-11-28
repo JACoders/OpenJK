@@ -295,6 +295,8 @@ The console commands, keys and settings this client adds. What each feature does
 - `/c1b3r unlink` ends the link
 - `/c1b3r state` (RPMod admins) lists what's shared on this server for everyone who joins later, who shared it and when; `/c1b3r state clear` takes it all back for everyone
 - `/clientusers` shows who on this server has this client, who's linked and who sends: the players the tools' hooks go to
+- `/mousedebug` reports who holds the mouse: whether the game does and why, the window and the cursor, Windows' cursor fence, and the programs at the front and under the cursor (no window titles); again once the console is closed. `/mousedebug watch` keeps watching while you play and reports the moment the cursor leaves the window while the game holds it, with each grab, let-go and window event; `/mousedebug off` stops. `logfile 2` keeps it in `qconsole.log` to send
+- `/mousefence` puts the mouse's fence back once the console is closed; `in_mousefence 1` does it by itself whenever the cursor gets out of the window
 - `/version` shows your OpenJK-rpmod version and whether it's the newest, with the link to a newer one; `/version check` asks GitHub again
 - `/emotepreview` lists the emotes the Help menu can preview; `/emotepreview forget <emote>` learns one again; `/emotepreview watch` prints your animation's changes after an emote
 
