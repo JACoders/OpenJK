@@ -172,7 +172,7 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 		{ "Seconds", ST_K_NUMBER, "2", NULL } } },
 	{ "pause", "Wait for me", "Flow", "Stops until you press Continue, or run /storyteller continue (bind it to a key). The note shows while it waits.", -1, -1, 1, {
 		{ "Note", ST_K_TEXT, "", NULL } } },
-	{ "trigger", "When someone comes", "Flow", "Waits until someone comes into a map trigger, a door moves, someone says one of the words (| between them), someone uses a world trigger (a world thing by its story name, from the world editor), comes into a walk-in world zone, or rolls an action of the Dice Master. Who can be a team's players only, red or blue. With For, they have to stay in that many seconds. A story starting with it can be armed. Players out of sight are found too: those with this client say where they are (with experimental on), the others are asked for with rporigin.", 5, -1, 12, {
+	{ "trigger", "When someone comes", "Flow", "Waits until someone comes into a map trigger, a door moves, someone says one of the words (| between them), someone uses a world trigger (a world thing by its story name, from the world editor), comes into a walk-in world zone, or rolls an action of the Dice Master. Who can be a team's players only, red or blue. With For, they have to stay in that many seconds. A story starting with it can be armed. Players out of sight are found too: those with this client say where they are, the others are asked for with rporigin.", 5, -1, 12, {
 		{ "Where", ST_K_CHOICE, "map trigger", "map trigger|world zone|door|someone says|someone uses|someone rolls" },
 		{ "Which", ST_K_TEXT, "", NULL },
 		{ "Who", ST_K_CHOICE, "any player", "any player|any NPC|anyone|me|named|red team|blue team" },
@@ -372,8 +372,7 @@ typedef enum {
 	ST_POPUP_SAVE,
 	ST_POPUP_LOAD,
 	ST_POPUP_ARMED,
-	ST_POPUP_CHOOSE,
-	ST_POPUP_EXPERIMENTAL	// the warning before turning them on
+	ST_POPUP_CHOOSE
 } stPopup_t;
 
 // what the choose popup lists
@@ -446,7 +445,7 @@ typedef struct {
 
 // the kinds of "when", each its own action in the list; its Where, in the story file
 #define ST_WHEN_ARMED	" A story starting with it can be armed: it plays each time it's set off."
-#define ST_WHEN_FAR		" Players out of sight are found too: those with this client say where they are (with experimental on), the others are asked for with rporigin."
+#define ST_WHEN_FAR		" Players out of sight are found too: those with this client say where they are, the others are asked for with rporigin."
 // world: listed under World triggers; old: no longer in the list to add (comes near a spot or
 // an effect, from before the world editor's zones), stories that have them still play them
 static const struct {
@@ -463,7 +462,7 @@ static const struct {
 	{ "door", "When a door moves", "Waits until one of the map's doors opens or closes: aim at it, or pick it from the list. Your game only sees a door while it's near you." ST_WHEN_ARMED, qfalse, qfalse },
 	{ "someone says", "When someone says", "Waits until someone says one of the words in chat, | between them." ST_WHEN_ARMED, qfalse, qfalse },
 	{ "someone uses", "When someone uses a world trigger", "Waits until someone uses a world thing (an object, a zone or a body built with /world) by its story name: one with a search time only once it's been held that long. Too early: while the story is at an earlier step (or waits armed for its first), the thing is hidden from the players with this client, or shows them the message instead of being used; as ever, it's left as it is." ST_WHEN_ARMED, qtrue, qfalse },
-	{ "someone rolls", "When someone rolls", "Waits until someone rolls an action of the Dice Master (the datapad's Dice), of any system: the action by its name, or any; and how it went, if it matters. An If the roll was ... under it looks at that roll. The players need the client, with experimental on." ST_WHEN_ARMED, qfalse, qfalse },
+	{ "someone rolls", "When someone rolls", "Waits until someone rolls an action of the Dice Master (the datapad's Dice), of any system: the action by its name, or any; and how it went, if it matters. An If the roll was ... under it looks at that roll. The players need the client." ST_WHEN_ARMED, qfalse, qfalse },
 };
 
 static int ST_WhenKind( const char *where ) {
@@ -1013,26 +1012,6 @@ static qboolean ST_HasEmote( const stStep_t *s ) {
 	return (qboolean)( s->values[3][0] && Q_stricmp( s->values[3], "none" ) );
 }
 
-// sent as cmd: hooks, which only players with this client see
-static qboolean ST_Experimental( stAction_t action ) {
-	switch ( action ) {
-	case ST_A_SKY:
-	case ST_A_NPC_TALK:
-	case ST_A_NPC_WALK:
-	case ST_A_OBJECTIVE:
-	case ST_A_CINEMATIC:
-	case ST_A_CIN_START:
-	case ST_A_CAM_SHOT:
-	case ST_A_CAM_FOV:
-	case ST_A_CIN_BARS:
-	case ST_A_CIN_END:
-	case ST_A_ASKROLL:
-		return qtrue;
-	default:
-		return qfalse;
-	}
-}
-
 // the camera steps from before the cinematic manager: stories that have them still play them,
 // but they're no longer in the list to add
 static qboolean ST_OldAction( int action ) {
@@ -1042,10 +1021,7 @@ static qboolean ST_OldAction( int action ) {
 
 // an action from the list can go in the story
 static qboolean ST_CanAdd( stAction_t action ) {
-	if ( !ST_Experimental( action ) || CL_RpHooks_Experimental() )
-		return qtrue;
-	ST_Message( S_COLOR_YELLOW RP_EXPERIMENTAL_OFF ", top right" );
-	return qfalse;
+	return qtrue;
 }
 
 // the NPC manager's walk along a route, or why it can't; NULL either way when nothing walks
@@ -1209,10 +1185,6 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 	*error = NULL;
 	cmd[0] = '\0';
 
-	if ( ST_Experimental( s->action ) && !CL_RpHooks_Experimental() ) {
-		*error = RP_EXPERIMENTAL_OFF;
-		return NULL;
-	}
 	if ( !ST_HavePos( s ) ) {
 		*error = "Set the spot: X, Y and Z";
 		return NULL;
@@ -1321,10 +1293,6 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 			int num;
 
 			// shown as their chat, which only this client's hook can do
-			if ( !CL_RpHooks_Experimental() ) {
-				*error = RP_EXPERIMENTAL_OFF;
-				return NULL;
-			}
 			if ( !player[0] ) {
 				*error = "Type the player's number or a part of their name";
 				return NULL;
@@ -4151,7 +4119,7 @@ static void ST_FarFrame( void ) {
 		return;
 
 	// where to watch, to everyone with this client
-	if ( CL_RpHooks_Experimental() ) {
+	{
 		if ( ( n || nu ) && ( !stFar.watchSent || sum != stFar.sentSum || cls.realtime - stFar.sentTime > ST_WATCH_RESEND ) ) {
 			char text[MAX_STRING_CHARS];
 
@@ -5268,8 +5236,6 @@ void CL_Storyteller_KeyEvent( int key, qboolean down ) {
 		CL_Storyteller_Close();
 		return;
 	}
-	if ( st.popup == ST_POPUP_EXPERIMENTAL && key != A_MOUSE1 )
-		return;
 	if ( WG_PopupKey( key ) )
 		return;
 
@@ -5763,8 +5729,7 @@ static void ST_DrawActionRow( int row, float x, float y, float w ) {
 
 	if ( r->header )
 		ST_Text( x, y, va( S_COLOR_YELLOW "%s", r->header ), stWhite );
-	else if ( ( ST_Experimental( r->action ) && !CL_RpHooks_Experimental() )
-		|| ( ST_IsCondition( r->action ) && !ST_UnderWhen( st.steps, ST_InsertAt() ) ) )
+	else if ( ST_IsCondition( r->action ) && !ST_UnderWhen( st.steps, ST_InsertAt() ) )
 		ST_TextClipped( x + 8, y, w - 8, va( S_COLOR_GREY "%s", ST_RowName( r ) ), stWhite );
 	else
 		ST_TextClipped( x + 8, y, w - 8, ST_RowName( r ), stWhite );
@@ -5817,15 +5782,12 @@ static void ST_DrawActions( void ) {
 	r = &st.actionRows[st.actionList.sel];
 	if ( r->header )
 		return;
-	const qboolean off = (qboolean)( ST_Experimental( r->action ) && !CL_RpHooks_Experimental() );
-
 	const qboolean noWhen = (qboolean)( ST_IsCondition( r->action ) && !ST_UnderWhen( st.steps, ST_InsertAt() ) );
 
-	if ( ST_Button( ST_ACTIONS_X, listY + ST_ACTIONS_H + 4, ST_ACTIONS_W, va( "Add \"%s\"", ST_RowName( r ) ), qfalse, (qboolean)( !off && !noWhen ) ) )
+	if ( ST_Button( ST_ACTIONS_X, listY + ST_ACTIONS_H + 4, ST_ACTIONS_W, va( "Add \"%s\"", ST_RowName( r ) ), qfalse, (qboolean)!noWhen ) )
 		ST_AddRow( r );
 	ST_TextWrapped( ST_ACTIONS_X, listY + ST_ACTIONS_H + 24, ST_ACTIONS_W,
-		off ? va( S_COLOR_YELLOW "Experimental, off: " RP_EXPERIMENTAL_LABEL " turns it on. " S_COLOR_GREY "%s", ST_RowDesc( r ) )
-		: noWhen ? va( S_COLOR_YELLOW "Goes under a When step: add one, then select it. " S_COLOR_GREY "%s", ST_RowDesc( r ) )
+		noWhen ? va( S_COLOR_YELLOW "Goes under a When step: add one, then select it. " S_COLOR_GREY "%s", ST_RowDesc( r ) )
 		: ST_RowDesc( r ), stDim, 7 );
 }
 
@@ -6114,7 +6076,7 @@ static void ST_DrawEdit( void ) {
 		ST_TextWrapped( ST_EDIT_X, y + ( lines + 1 ) * ST_ROW_H, ST_EDIT_W, ST_TriggerDoor( s )
 			? "Whoever opens it: your game can't see who used it."
 			: ST_TriggerChat( s ) ? "Said in chat from when this step starts waiting, any of the words, | between them."
-			: ST_TriggerUse( s ) ? "Used from when this step starts waiting: by you, or by anyone with this client with experimental on. The world editor (/world) gives things their story names."
+			: ST_TriggerUse( s ) ? "Used from when this step starts waiting: by you, or by anyone with this client. The world editor (/world) gives things their story names."
 			: ST_Number( s, 8 ) > 0 ? "Someone in already counts from when the step starts. Players out of sight count too; NPCs only near you."
 			: "Someone already in has to leave and come back. Players out of sight count too; NPCs only near you.", stDim, 3 );
 	} else if ( s->action == ST_A_IF && ST_UnderWhen( st.steps, st.stepList.sel ) ) {
@@ -6411,28 +6373,8 @@ static void ST_DrawArmedPopup( void ) {
 		st.popup = ST_POPUP_NONE;
 }
 
-static void ST_DrawExperimentalPopup( void ) {
-	const float x = ST_POPUP_X, y = 160, w = ST_POPUP_W, h = 120;
-
-	ST_Box( x, y, w, h, stPanelOpaque );
-	ST_Text( x + 8, y + 8, S_COLOR_YELLOW "Experimental features", stWhite );
-	ST_TextWrapped( x + 8, y + 26, w - 16, RP_EXPERIMENTAL_WARNING, stWhite, 5 );
-	if ( ST_Button( x + 8, y + h - 22, 80, "OK", qfalse, qtrue ) ) {
-		ST_Message( CL_RpHooks_SetExperimental( qtrue ) ? S_COLOR_YELLOW "Experimental features on, for this session"
-			: va( S_COLOR_YELLOW "%s", CL_RpHooks_ExperimentalBlocked() ) );
-		st.popup = ST_POPUP_NONE;
-	}
-	if ( ST_Button( x + w - 88, y + h - 22, 80, "Cancel", qfalse, qtrue ) )
-		st.popup = ST_POPUP_NONE;
-}
-
 static void ST_DrawPopup( void ) {
 	const float x = ST_POPUP_X, w = ST_POPUP_W;
-
-	if ( st.popup == ST_POPUP_EXPERIMENTAL ) {
-		ST_DrawExperimentalPopup();
-		return;
-	}
 
 	if ( st.popup == ST_POPUP_ARMED ) {
 		ST_DrawArmedPopup();
@@ -7361,20 +7303,9 @@ void CL_Storyteller_Draw( void ) {
 			st.focus = ST_F_NONE;
 		}
 	}
-	if ( ST_Button( ST_EDIT_X + ST_EDIT_W - 74 - 124 - 60, 12, 60, "Markers", ST_MarkersOn(), qtrue ) ) {
+	if ( ST_Button( ST_EDIT_X + ST_EDIT_W - 74 - 64, 12, 60, "Markers", ST_MarkersOn(), qtrue ) ) {
 		Cvar_SetValue( "cl_storyMarkers", ST_MarkersOn() ? 0 : 1 );
 		ST_Message( ST_MarkersOn() ? "Markers on: where the stories wait shows on your screen" : "Markers off" );
-	}
-	if ( ST_Button( ST_EDIT_X + ST_EDIT_W - 74 - 120, 12, 120, RP_EXPERIMENTAL_LABEL, CL_RpHooks_Experimental(), qtrue ) ) {
-		if ( CL_RpHooks_Experimental() ) {
-			CL_RpHooks_SetExperimental( qfalse );
-			ST_Message( "Experimental features off" );
-		} else if ( CL_RpHooks_ExperimentalBlocked() ) {
-			ST_Message( va( S_COLOR_YELLOW "%s", CL_RpHooks_ExperimentalBlocked() ) );
-		} else {
-			st.popup = ST_POPUP_EXPERIMENTAL;
-			st.focus = ST_F_NONE;
-		}
 	}
 	if ( ST_Button( ST_EDIT_X + ST_EDIT_W - 70, 12, 70, va( "Armed (%i)", stNumArmed ), (qboolean)( stNumArmed > 0 ), qtrue ) )
 		ST_OpenArmed();

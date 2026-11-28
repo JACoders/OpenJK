@@ -2,14 +2,14 @@
 
 Everything this client adds on top of OpenJK. The commands and settings are in [COMMANDS.md](COMMANDS.md), the changes from version to version in [CHANGELOG.md](CHANGELOG.md).
 
-Some features reach other players through workarounds only this client understands; they are marked *(experimental)* and listed under [Experimental features](#experimental-features).
+Some features reach other players through C1B3R, so only those with this client see them; they are listed under [Shared through C1B3R](#shared-through-c1b3r).
 
 - [Model Manager](#model-manager)
 - [NPC Manager](#npc-manager)
 - [Shader Manager](#shader-manager)
 - [Effect Manager](#effect-manager)
 - [Storyteller](#storyteller)
-- [Cinematic Manager](#cinematic-manager-playing-it-for-others-is-experimental)
+- [Cinematic Manager](#cinematic-manager)
 - [Map Editor](#map-editor)
 - [Sound and Music Managers](#sound-and-music-managers)
 - [Languages](#languages)
@@ -19,7 +19,7 @@ Some features reach other players through workarounds only this client understan
 - [Special Moves](#special-moves)
 - [Instruments](#instruments)
 - [Emote Preview](#emote-preview)
-- [Animation Manager](#animation-manager-custom-emotes-are-experimental)
+- [Animation Manager](#animation-manager)
 - [Presets](#presets)
 - [Skin Select](#skin-select)
 - [Asset Manager](#asset-manager)
@@ -50,7 +50,7 @@ Some features reach other players through workarounds only this client understan
 - [Feedback](#feedback)
 - [C1B3R: Everyone with the Client Connected](#c1b3r-everyone-with-the-client-connected)
 - [Vulkan Renderer](#vulkan-renderer-experimental)
-- [Experimental features](#experimental-features)
+- [Shared through C1B3R](#shared-through-c1b3r)
 
 ## Model Manager
 
@@ -123,10 +123,10 @@ Spawn NPCs with a live preview, and run every `/npc` command on the NPCs in the 
 - Kill (with a confirm click), kill spawners, freeze/unfreeze, set or stop an emote, follow you or another player, set a dialog, hologram on/off, and show the kill score
 - Teleport to a spot you click, in front of you, or to exact coordinates (X, Y, Z and yaw)
 - All of RPMod's emotes in a searchable list
-- **Talk** *(experimental)*: make the selected NPC say a line in chat, as a player would, with the name and name color you choose and the emtalk emote if you want it
+- **Talk**: make the selected NPC say a line in chat, as a player would, with the name and name color you choose and the emtalk emote if you want it
 - The server's reply to each command shows right in the window
 
-### Routes *(experimental)*
+### Routes
 
 - Draw a route on the map (Walk row, *Route on map...*) and the NPC walks it, at a walk or a run, once or round and round, its legs moving and turning at each spot
 - Routes are saved by name, to walk again with `Again`, or from the Storyteller's Walk NPC step
@@ -134,7 +134,7 @@ Spawn NPCs with a live preview, and run every `/npc` command on the NPCs in the 
 - Players with this client see them walk; the others see them hop from spot to spot, as the real NPC is teleported along behind
 - A route is unhooked from an NPC that dies or is gone from the map, and only NPCs can walk one
 
-### Routes tab *(experimental)*
+### Routes tab
 
 - Every NPC in the map with the route it walks, or none; show all of them, only the ones walking, or the ones that aren't
 - Give a saved route to one NPC, to those named alike, or to the marked ones (Ctrl+click) together; walk or run, once or round and round; stop one or all
@@ -142,7 +142,7 @@ Spawn NPCs with a live preview, and run every `/npc` command on the NPCs in the 
 - The routes being walked now, and who walks them; a click selects the NPC
 - **Routes on map...**: a free camera showing every route being walked, each in its own color, its spots numbered and its NPC named where it is. Hide the outlines (O), or show only the one you hover (F). Click an NPC or its route to select it
 
-### Talking through an NPC *(experimental)*
+### Talking through an NPC
 
 - `/npcmanager select <npc> [name]` and everything you say in chat is said by that NPC instead, as the name you give it (RPMod colors work, e.g. `^qDarth ^7Revan`)
 - It lasts until `/npcmanager select off`, or until the map changes
@@ -190,7 +190,7 @@ Click any surface, see what it's made of, and swap its texture for everyone on t
 - Turn it round, tilt and roll it, to put the planet or the sun's glow where you want them
 - Zoom it, from 0.25x to 4x, to make the sky look nearer or farther; a 3D skybox or sky portal zooms its view
 - On a map with a 3D skybox, the whole skybox turns, and can be moved too
-- Shown on your screen as you change it; **Share with all** *(experimental)* sends it to everyone with this client until the map changes, **Reset for all** puts the map's sky back
+- Shown on your screen as you change it; **Share with all** sends it to everyone with this client until the map changes, **Reset for all** puts the map's sky back
 - Click a sky in the free camera and *Sky look...* takes you there. *Needs the release's renderer, OpenGL (rd-vanilla_x86.dll) or Vulkan (rd-vulkan_x86.dll).*
 - **Sky portal**: the map seen from a spot in place of the sky, as a 3D skybox does, even on a map without one. Pick the map's own 3D skybox, or add the free camera's spot; the spots are kept per map. Turn and move it with the sliders above, and Share with all sends it too
 
@@ -200,7 +200,7 @@ Click any surface, see what it's made of, and swap its texture for everyone on t
 - Only yours change: someone else using the same power keeps the standard look on your screen. No command is sent
 - Live shows the new one on your own as you pick it; they're kept for every map and server
 - Click a player effect in the free camera and *Only mine...* takes you there
-- **Shared** *(experimental)*: everyone with this client sees yours on you, sent as you change them, as a map starts and when someone joins. It goes through C1B3R, so it needs a game linked in Discord and approved by staff (`/c1b3r link`)
+- **Shared**: everyone with this client sees yours on you, sent as you change them, as a map starts and when someone joins. It goes through C1B3R, so it needs a game linked in Discord and approved by staff (`/c1b3r link`)
 
 ## Effect Manager
 
@@ -222,7 +222,7 @@ Browse every effect, watch it play live, put it exactly where you want (or on so
 
 - Fly a free camera around the map while the effect plays where your crosshair points
 - Lock it in place, then fine-tune it with the arrow keys and Page Up/Down, or press J for move arrows and drag the X, Y or Z one with the mouse
-- **Size** *(experimental)*: [ and ] (or - and +) make the effect bigger or smaller before you send it, from 0.1x to 8x, also next to Once/Loop in the manager. Everyone with this client sees it that size (sent through C1B3R, again a little after someone joins); others see it as made
+- **Size**: [ and ] (or - and +) make the effect bigger or smaller before you send it, from 0.1x to 8x, also next to Once/Loop in the manager. Everyone with this client sees it that size (sent through C1B3R, again a little after someone joins); others see it as made
 - Rotate it (pitch, yaw, roll), or let it face away from the wall or floor you aim at
 - Send each effect as you place it, or put down several and send them all together
 - Click and it's done: the manager sends the matching `rpeffect once/add` command for you, so your usual RPMod permissions apply
@@ -261,7 +261,7 @@ Browse every effect, watch it play live, put it exactly where you want (or on so
 
 - Lists every effect playing in the map, with its number, position and distance from you
 - Check effects in the list or by clicking their labels on the map, then remove the checked ones in one go
-- Make the checked ones (or the one picked) bigger or smaller with Size *(experimental)*, or back to x1
+- Make the checked ones (or the one picked) bigger or smaller with Size, or back to x1
 - Remove every effect, or everything bolted to you, a player or an NPC
 - One-click presets: alarm, fade out / fade back in, and camera shake with intensity and duration
 - **Sway** (ours, `/camshake`): the camera swayed at the speed you set, for everyone with the client or one player by name or number: 0.5 a slow drunken sway, 1 held by hand, 5 and up a quake. Strength 1 to 10, up to 600 seconds, fading in and out; Stop ends it. An RPMod admin's, sent through C1B3R
@@ -277,7 +277,7 @@ Browse every effect, watch it play live, put it exactly where you want (or on so
 - Use a power or your saber, and **Played as yours lately** lists the effects that just came from you: click one, pick the replacement on the left (it plays live in the window), and **Swap it**
 - An effect is yours when it's bolted to you, or starts nearer you than anyone else, as force powers come out of your hand; an effect that lands on you (someone's drain hitting you) counts as yours too
 - Kept in `effectmanager/mine.txt`, for every map and server, until removed
-- **Shared** *(experimental)*: everyone with this client sees yours on you, if they have the replacement in their own pk3s (if not, they see the standard one). Sent as you change them, as a map starts and when someone joins. It goes through C1B3R, so it needs a game linked in Discord and approved by staff (`/c1b3r link`)
+- **Shared**: everyone with this client sees yours on you, if they have the replacement in their own pk3s (if not, they see the standard one). Sent as you change them, as a map starts and when someone joins. It goes through C1B3R, so it needs a game linked in Discord and approved by staff (`/c1b3r link`)
 
 ## Storyteller
 
@@ -288,11 +288,11 @@ Assemble a mission out of steps, then play it: NPCs, models, effects, sounds, mu
 ![](https://i.ibb.co/cc1QJSmd/openjk-x86-2026-10-14-20-17-25-677.png)
 
 - **Flow**: wait a number of seconds, "wait for me" until you press Continue (or `/storyteller continue`), a "when" for each kind of trigger (someone enters a map trigger, a door moves, someone says something; and under **World triggers**, someone enters a world zone or uses a world trigger), If / Else / End if under a "when", **Go back** and **Mark**, play another saved story alongside (**Play story**), and run any console command
-- **Speech**: say a line in chat, as you or as one of the players on the server *(experimental)*, a center message for everyone or one player, a notification with a countdown, NPC talk and objectives *(experimental)*
+- **Speech**: say a line in chat, as you or as one of the players on the server, a center message for everyone or one player, a notification with a countdown, NPC talk and objectives
 - **Players**: **Give** a player or everyone health, armour, ammo, weapons or items (`rpgive`)
-- **NPCs**: spawn an NPC, teleport NPCs, walk them along a route *(experimental)*, and any `npc` command on them
-- **World**: place a model, play an effect, a screen effect (fade, shake...), remap a shader, a screen overlay, the sky's look *(experimental)*, lock or unlock a door, play a sound, change the music
-- **Cinematic** *(experimental)*: play a cinematic made in the Cinematic Manager, and wait for it to end
+- **NPCs**: spawn an NPC, teleport NPCs, walk them along a route, and any `npc` command on them
+- **World**: place a model, play an effect, a screen effect (fade, shake...), remap a shader, a screen overlay, the sky's look, lock or unlock a door, play a sound, change the music
+- **Cinematic**: play a cinematic made in the Cinematic Manager, and wait for it to end
 - Fill most steps in by picking straight from the NPC, Model, Effect, Shader, Sound and Music Managers
 - Turn steps on and off, reorder them with Ctrl+Up/Down
 - Commands are spaced out so the server's flood protection doesn't drop them, and a story keeps playing with the window closed
@@ -312,7 +312,7 @@ Assemble a mission out of steps, then play it: NPCs, models, effects, sounds, mu
 - **Diagram** shows the story as a flowchart: the "whens", each If splitting into a yes and a no side that join again at its End if, and the stories it plays; click a step to pick it, or a Play story's *open* to open that story's diagram. The wheel or the arrows scroll, Esc goes back
   - It's edited there too: drag a block to move it (an If with all of it, to its End if; several picked, all of them), Ctrl+click and Shift+click pick several, and Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A and Del work as in the list
   - **Panel** brings up the actions on the left, to drag into the diagram where it shows the step would go (on an If's empty no side an Else goes in with it), and the picked step's settings on the right
-- **Dice Master rolls** ([Dice](#datapad)): **When someone rolls** waits for a roll of an action (by its name, or any), by who you say, of a result if it matters (a success or better, a critical failure...). **Ask for a roll** *(experimental)* asks a player (who set it off, or by name) to roll an action of a system you run, against its DC or yours, and waits for it (giving up after the seconds you set). **If the roll was** at least, at most or exactly Success (or a critical one, a failure) branches on it, and **Go back** lets them try again: "When someone says *push*", "Ask for a roll: Telekinesis, DC 15", "If the roll was at least Success", centre message "it moves", "Else", "it doesn't", "End if"
+- **Dice Master rolls** ([Dice](#datapad)): **When someone rolls** waits for a roll of an action (by its name, or any), by who you say, of a result if it matters (a success or better, a critical failure...). **Ask for a roll** asks a player (who set it off, or by name) to roll an action of a system you run, against its DC or yours, and waits for it (giving up after the seconds you set). **If the roll was** at least, at most or exactly Success (or a critical one, a failure) branches on it, and **Go back** lets them try again: "When someone says *push*", "Ask for a roll: Telekinesis, DC 15", "If the roll was at least Success", centre message "it moves", "Else", "it doesn't", "End if"
 - **Center message** can start lower down: at the **bottom** of the screen, or a number of **lines down**. **Typewriter** shows it a letter at a time, with a sound before each (picked in the sound manager, *sound/interface/sub_select* to start with), this many ms apart; like every step, its commands are paced by the server's flood protection
 - Map triggers and doors are picked where you stand or aim, in a free camera, or from a list
 - The **Notification** step shows a line in the top left corner with `rpnotify`, for everyone or one player; give it a countdown and it shows the seconds left, live (`<timer>`)
@@ -331,15 +331,15 @@ Assemble a mission out of steps, then play it: NPCs, models, effects, sounds, mu
 - A story that starts with a "when" can be **armed**: it waits in the background and plays by itself when a player or NPC walks into a map trigger or a world zone, a door moves, or someone says or uses what it waits for
 - Have it fire once, every time, or a set number of times
 - Several stories can be armed at once; they're disarmed when the map changes
-- People too far away to be seen set it off too *(experimental)*: those with this client say when they walk into a watched area, and an admin's client asks RPMod where the others are
+- People too far away to be seen set it off too: those with this client say when they walk into a watched area, and an admin's client asks RPMod where the others are
 - Where the armed stories wait is drawn in the world, on your screen only: a ring round a spot or an effect, a box round a map trigger or a door, with the story's name over it (orange armed, green set off)
 
-### NPC talk and objectives *(experimental)*
+### NPC talk and objectives
 
 - NPC talk: an NPC says a line in chat as a player would, with its own name, name color and an optional emote. During a cinematic with the HUD hidden it shows as a subtitle
 - Objectives: a list of mission objectives on the left while the Esc menu is up, or while playing with `/objectives` (on and off) or `+objectives` (held), for a bind or a radial menu. Add them, strike them through, take them off or clear them, from a step or with `/objective`
 
-## Cinematic Manager *(playing it for others is experimental)*
+## Cinematic Manager
 
 Make a whole cut scene on one timeline, the camera's shots and what the players and NPCs in it do, and play it for everyone: the camera taken over, black bars, the HUD hidden.
 
@@ -426,7 +426,7 @@ Edit the map on your own screen: move or hide any part of it, place models, ligh
 
 - Keep several sets of edits per map, by name, and load the one you want; Save keeps them in the one loaded. Edits saved before this show as the *old-saved-edits* layout
 - `Clear` takes away the edits shown
-- **Share** *(experimental)* sends your edits to everyone on the map who uses this client; **Unshare** takes them back
+- **Share** sends your edits to everyone on the map who uses this client; **Unshare** takes them back
 - Shared edits show in place of the receiver's own without touching their files, until they're unshared or the map changes; `rpc_mapShare 0` opts out
 - Only the look of the map changes for the server: hidden walls still block and moved props have no collision, since it knows nothing of them. Triggers are the world editor's now (`/world`: zones used or walked into, kept by C1B3R)
 - Players who join later get what's shared too (C1B3R keeps it until the map changes)
@@ -527,14 +527,14 @@ Play music in game, on an instrument's keyboard or from a MIDI file, heard by th
 - The instruments are made by the game itself, no sound files: each note is worked out the first time it's played and kept
 - `s_volumeInstruments` (0.8) is how loud instruments play, yours and others'; **Volume** on the panel
 
-## Animation Manager *(custom emotes are experimental)*
+## Animation Manager
 
 Every animation in the game, emotes made of emotes, and emotes of your own. `/animationmanager` opens it (bind it to a key).
 
 - **Animations**: every animation of every skeleton loaded, the base game's and custom pk3s', with a search; each plays on your own model (other skeletons on theirs, or, with no model of their own, copied onto yours as **Copy this pose** would make it), drag it to turn it. The skeleton's button goes to the next one, a right click back one, its arrow lists them all to pick from. Pause it, step it a frame at a time, drag the bar through it, change its speed. **Play on me** plays it on your character, on your screen only, until you move
   - Each says where it comes from: the base game, or the pk3 that **added** it (green) or **changed** it (blue, with the base game's frames and speed beside), found by comparing the animation list in use with the base game's own copy. **All / Base / Custom** shows only those
 - **Emote chains**: one command for several emotes: `/emgreet` does `/emsalute`, then `/emyes` once its animation is over. Pick the emotes from the list (or type any command), set a step's seconds or leave it to its animation's length, reorder them. They're the server's own emotes, so everyone sees them. Moving stops the chain
-- **Custom emotes** *(experimental)*: an animation, played whole or from one frame to another, at a speed, once or looping, ending with it or held until you move; then bones of it following another animation (the arm waving while the rest sits), turned (pitch, yaw, roll) or moved (X, Y, Z), picked from the skeleton's bones; tags move with their bones. The picked bone has rings and arrows on the model: drag a ring to turn it, an arrow to move it, or type the numbers. **Reset this bone** takes it back. An admin's, with **TOGGLE EXPERIMENTAL** on, show for everyone with this client; anyone else's on their own screen only. **Under it** plays an RPMod emote with it, so players without this client see something too
+- **Custom emotes**: an animation, played whole or from one frame to another, at a speed, once or looping, ending with it or held until you move; then bones of it following another animation (the arm waving while the rest sits), turned (pitch, yaw, roll) or moved (X, Y, Z), picked from the skeleton's bones; tags move with their bones. The picked bone has rings and arrows on the model: drag a ring to turn it, an arrow to move it, or type the numbers. **Reset this bone** takes it back. An admin's show for everyone with this client; anyone else's on their own screen only. **Under it** plays an RPMod emote with it, so players without this client see something too
   - **Copy this pose to it** (on the Animations tab): the frame shown, of any skeleton's animation, a mod's .gla on the humanoid's bones too, copied into the custom emote as up to 32 bones turned and moved on its animation (Stand when it has none), held on that frame. Players with this client but without that .gla then see the pose. It's one pose, not the moving animation; bones the humanoid doesn't have are left out
   - **Keys**: **Add key** poses the bones again at a later time, up to 10 keys, and the emote goes smoothly from each key's pose to the next (eased in and out, turns the short way round). Click a key's number to pose it (the preview holds on it), type its time in seconds, **Remove** it; the preview's < and > step through the keys and the bar marks them. With keys, **Copy this pose to it** goes into the picked key: copy a frame into each key to play a mod's animation back for players without its .gla. A looping one goes back to the first key after the last. Shared emotes carry about 3,900 characters, so many keys on many bones can be too much: the last keys are left out and it says so. A client without keys shows the first key's pose
 - Chains and custom emotes are commands of their own, named `em...` like the server's, saved in `emotes/`
@@ -803,7 +803,7 @@ Lightsabers light up what's around them in their own color, pulsing as they hum.
 Put the crosshair on an NPC and its name shows, as a player's does, in the same place and lettering.
 
 - `cl_npcNames 1` shows the targetname of the NPC under the crosshair (the default); NPCs without one show nothing; *0* off
-- Only RPMod's `npc list` says who's who, and it's for admins, so nothing shows until an admin with this client and **TOGGLE EXPERIMENTAL** on runs `/npcnames`: it reads the list quietly and sends the names as they are then to everyone with this client, the admin included. Names not made for roleplay stay out of the way until an admin wants them
+- Only RPMod's `npc list` says who's who, and it's for admins, so nothing shows until an admin with this client runs `/npcnames`: it reads the list quietly and sends the names as they are then to everyone with this client, the admin included. Names not made for roleplay stay out of the way until an admin wants them
 - NPCs spawned and players who joined after that need another `/npcnames`. `/npcnames clear` takes them back from everyone
 
 ## RPMod Colors in the Console
@@ -963,7 +963,7 @@ The tools share what they do with everyone with this client ("hooks": NPC walks 
   2. Press **Continue with Discord** and authorize on Discord's own page (it only tells C1B3R who you are). Staff are asked to approve it, with Approve and Deny buttons
      - Or, without a browser, type `/link <code>` in Discord with the code the console shows (good for 10 minutes), in the project's server or in a DM with C1B3R; `/c1b3r discord` adds C1B3R to your Discord account for that if you're not in the server
   3. Your game keeps a token from then on (`cl_c1b3rToken`, in your `.cfg`: keep it to yourself) and connects with it on every server. Once staff approve, it sends, while you're logged in to the RPMod account you linked; the console says when
-- On JEDI Temple, as for the experimental features, only Department Head, Council and God send, approved or not: your game tells C1B3R the rank `rpstatus` gives it, and C1B3R refuses the rest there. On the other servers an approved link is enough
+- On JEDI Temple only Department Head, Council and God send, approved or not: your game tells C1B3R the rank `rpstatus` gives it, and C1B3R refuses the rest there. On the other servers an approved link is enough
 - Not linked, waiting for approval, or logged in to another account, your hooks show on your screen only, and the console says why. Staff can revoke a link with the button under it; `/unlink` in Discord or `/c1b3r unlink` in game ends it too. C1B3R keeps only the token's fingerprint, and the token works only with your game's own private key; it never shows your account to other players
 - Hooks don't go through `rpnotify` any more: a client from before, still using it, neither reaches this one nor hears from it
 - `/c1b3r` shows your link (connected, linked, approved, the RPMod account you're on); `/clientusers` shows who on the server has the client: linked, and who sends
@@ -1005,43 +1005,39 @@ The tools share what they do with everyone with this client ("hooks": NPC walks 
 - Every tool works with it; the cinematic camera's depth of field and filters need `r_fbo 1`. Its depth of field blurs bright points into round discs (bokeh, `r_dofBokeh`, 0 to 1; 0 is OpenGL's look)
 - On macOS it needs MoltenVK, which macOS doesn't come with
 
-## Experimental features
+## Shared through C1B3R
 
-Some features reach other players through workarounds that are only available to those that use this client. These 'workarounds' will eventually be removed in favor of server support.
+Some features reach other players through C1B3R, so only those with this client, up to date, see them. C1B3R decides who may send them, and logs each one: a game linked in Discord and approved by staff (`/c1b3r link`), and for the tools (cinematics, stories, NPCs, the sky, objectives, map edits, NPC names, custom emotes) an RPMod admin; on JEDI Temple only Department Head, Council and God send at all.
 
-- Client required (Experimental): reaches other players through C1B3R, so only those with this client see it; it needs **TOGGLE EXPERIMENTAL** on, and a game linked in Discord and approved by staff to send it (`/c1b3r link`)
-- Not required (everyone): works with the toggle off
-
-On JEDI Temple only the admin ranks Department Head, Council and God may turn the toggle on. Your rank is asked with `rpstatus` a few seconds after you join; until it's in, the toggle stays off, and for any other rank it's turned off, `/rpexperimental` too. Seeing what others share doesn't need the toggle.
-
-Features not listed here are not experimental.
+- Client required: reaches other players through C1B3R
+- Not required (everyone): works for anyone, with or without this client
 
 - **Cinematic Manager**
-  - Client required (Experimental): **Play for everyone**, **End for everyone**, `/cinematicmanager send`, `/cinematicmanager stop all`, the Storyteller's Play cinematic step
+  - Client required: **Play for everyone**, **End for everyone**, `/cinematicmanager send`, `/cinematicmanager stop all`, the Storyteller's Play cinematic step
   - Not required (everyone): making, saving and opening cinematics, recording, the preview, `/cinematicmanager play` on your own screen
 - **Cinematic camera (`/cincam`)**
-  - Client required (Experimental): sending a shot, the bars or the HUD to others
+  - Client required: sending a shot, the bars or the HUD to others
   - Not required (everyone): playing it `local`, on your own screen
 - **NPC Manager**
-  - Client required (Experimental): NPC talk (**Talk**, `/npcmanager talk`), talking through an NPC (`/npcmanager select`), routes walked for everyone (the Routes tab, `/npcmanager walk`)
+  - Client required: NPC talk (**Talk**, `/npcmanager talk`), talking through an NPC (`/npcmanager select`), routes walked for everyone (the Routes tab, `/npcmanager walk`)
   - Not required (everyone): spawning, managing and the other NPC commands, a route walked with `local` on your own screen
 - **Storyteller**
-  - Client required (Experimental): the steps Say as a player, NPC talk, Walk a route, Objective, Sky look and Play cinematic; seeing players out of sight walk into a watched area
+  - Client required: the steps Say as a player, NPC talk, Walk a route, Objective, Sky look and Play cinematic; seeing players out of sight walk into a watched area
   - Not required (everyone): every other step, condition and timer
 - **NPC Names**
-  - Client required (Experimental): an admin sharing the names; seeing them needs this client, not the toggle
+  - Client required: an admin sharing the names; seeing them needs this client
 - **Animation Manager**
-  - Client required (Experimental): a custom emote shared by an admin; seeing it needs this client, not the toggle. The Custom emotes tab itself is experimental
+  - Client required: a custom emote shared by an admin; seeing it needs this client
   - Not required (everyone): previewing animations, emote chains, a custom emote on your own screen
 - **Objectives**
-  - Client required (Experimental): changing them for everyone with `/objective`
+  - Client required: changing them for everyone with `/objective`
   - Not required (everyone): `/objective list`
 - **Shader Manager**
-  - Client required (Experimental): **Share with all** and **Reset for all** in the Sky tab, **Shared** in the Mine tab
+  - Client required: **Share with all** and **Reset for all** in the Sky tab, **Shared** in the Mine tab
   - Not required (everyone): finding and remapping shaders, overlays, the sky and your player shaders on your own screen
 - **Effect Manager**
-  - Client required (Experimental): sharing an effect's **Size** (with the toggle off it's drawn that size on your screen only), **Shared** in the Mine tab (Effect Replacer)
+  - Client required: sharing an effect's **Size**, **Shared** in the Mine tab (Effect Replacer)
   - Not required (everyone): placing, bolting, moving and removing effects, sent with RPMod's own `rpeffect`; your own effects swapped on your screen
 - **Map Editor**
-  - Client required (Experimental): **Share** and **Unshare** (`/mapedit share`, `/mapedit unshare`)
+  - Client required: **Share** and **Unshare** (`/mapedit share`, `/mapedit unshare`)
   - Not required (everyone): editing and layouts on your own screen

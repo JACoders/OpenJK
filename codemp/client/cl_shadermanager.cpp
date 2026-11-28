@@ -401,8 +401,6 @@ static struct {
 	int			shareAt;						// due then, 0 not
 	int			shareNextTime;
 	int			sharePlayers;					// players on the server, to see someone join
-	qboolean	shareWarned;
-	qboolean	experimentalBox;				// Shared clicked with experimental features off: the warning is up
 
 	// what was sent, for undo: the shader and what it was remapped to before
 	std::vector<std::string> undoShader, undoPrevious;
@@ -788,14 +786,8 @@ static void SM_MineFrame( void ) {
 		sm.shareAt = 0;
 		if ( !SM_ShareOn() )
 			Com_DPrintf( "Shader manager: player shaders not shared: Shared is off in the Mine tab\n" );
-		if ( SM_ShareOn() ) {
-			if ( CL_RpHooks_Experimental() )
-				SM_ShareMine();
-			else if ( !sm.shareWarned ) {
-				sm.shareWarned = qtrue;
-				Com_Printf( S_COLOR_YELLOW "Shader manager: your player shaders aren't shared: TOGGLE EXPERIMENTAL in the npcmanager first\n" );
-			}
-		}
+		if ( SM_ShareOn() )
+			SM_ShareMine();
 	}
 	if ( !sm.shareQueue.empty() && cls.realtime >= sm.shareNextTime ) {
 		Com_Printf( S_COLOR_GREEN "Shader manager: " S_COLOR_WHITE "sharing your player shaders: %s\n", sm.shareQueue.front().c_str() );
@@ -3851,9 +3843,7 @@ static void SM_DrawSkyTab( float x, float y, float w ) {
 	if ( SM_Button( x, y, 60, "Reset", qfalse, SM_SkyAltered( &sm.sky ) ) )
 		SM_SkyDefault( &sm.sky );
 	if ( SM_Button( x + 64, y, 96, "Share with all", qfalse, qtrue ) ) {
-		if ( !CL_RpHooks_Experimental() )
-			SM_SetStatus( S_COLOR_YELLOW "Sharing the sky is experimental: TOGGLE EXPERIMENTAL in the npcmanager first" );
-		else if ( !SM_SkyAltered( &sm.sky ) )
+		if ( !SM_SkyAltered( &sm.sky ) )
 			SM_Send( "c1b3rhook all cmd:sky/off" );
 		else
 			SM_Send( va( "c1b3rhook all cmd:sky/%g %g %g/%g/%g %g %g/%g %g %g%s%s", sm.sky.tint[0], sm.sky.tint[1], sm.sky.tint[2], sm.sky.spin,
@@ -3862,12 +3852,8 @@ static void SM_DrawSkyTab( float x, float y, float w ) {
 				sm.sky.zoom != 1.0f ? va( "/%g", sm.sky.zoom ) : "" ) );
 	}
 	if ( SM_Button( x + 164, y, w - 164, "Reset for all", qfalse, qtrue ) ) {
-		if ( !CL_RpHooks_Experimental() ) {
-			SM_SetStatus( S_COLOR_YELLOW "Sharing the sky is experimental: TOGGLE EXPERIMENTAL in the npcmanager first" );
-		} else {
-			SM_SkyDefault( &sm.sky );
-			SM_Send( "c1b3rhook all cmd:sky/off" );
-		}
+		SM_SkyDefault( &sm.sky );
+		SM_Send( "c1b3rhook all cmd:sky/off" );
 	}
 	y += 22;
 	SM_TextClipped( x, y, w, S_COLOR_GREY "Shared, it shows for everyone with this client until", smWhite );
@@ -4291,58 +4277,7 @@ static void SM_DrawMineRow( int row, float x, float y, float w ) {
 static void SM_StartSharing( void ) {
 	Cvar_Set( "cl_shaderShareMine", "1" );
 	sm.shareAt = cls.realtime;
-	sm.shareWarned = qfalse;
 	SM_SetStatus( "Shared: everyone with this client sees yours on you" );
-}
-
-// the warning, over the view: OK turns experimental features on for the session and shares
-static void SM_DrawExperimentalBox( void ) {
-	const float w = 320, h = 132, x = ( SM_PANEL_X - w ) * 0.5f, y = 150;
-	char text[MAX_STRING_CHARS], *line = text;
-	float ly = y + 24;
-
-	SM_Box( x, y, w, h, smPanelDark );
-	SM_Box( x, y, w, h, smPanelDark );
-	SM_Text( x + 8, y + 6, S_COLOR_YELLOW "Experimental features", smWhite );
-	// wrapped by words
-	Q_strncpyz( text, RP_EXPERIMENTAL_WARNING, sizeof( text ) );
-	while ( *line && ly < y + h - 46 ) {
-		char *end = line, *lastSpace = NULL, keep;
-
-		while ( *end ) {
-			if ( *end == ' ' ) {
-				*end = '\0';
-				const qboolean fits = (qboolean)( SM_TextWidth( line ) <= w - 16 );
-				*end = ' ';
-				if ( !fits )
-					break;
-				lastSpace = end;
-			}
-			end++;
-		}
-		if ( *end && lastSpace )
-			end = lastSpace;
-		keep = *end;
-		*end = '\0';
-		SM_Text( x + 8, ly, line, smWhite );
-		*end = keep;
-		line = *end ? end + 1 : end;
-		ly += SM_ROW_H;
-	}
-	SM_TextClipped( x + 8, y + h - 40, w - 16, S_COLOR_GREY "Sharing your player shaders needs them. rpexperimental keeps them on.", smWhite );
-	if ( SM_Button( x + 8, y + h - 22, 80, "OK", qfalse, qtrue ) ) {
-		sm.experimentalBox = qfalse;
-		if ( CL_RpHooks_SetExperimental( qtrue ) )
-			SM_StartSharing();
-		else
-			SM_SetStatus( va( S_COLOR_YELLOW "%s", CL_RpHooks_ExperimentalBlocked() ) );
-	} else if ( SM_Button( x + w - 88, y + h - 22, 80, "Cancel", qfalse, qtrue ) ) {
-		sm.experimentalBox = qfalse;
-		SM_SetStatus( "Not shared" );
-	}
-	// a click elsewhere on it isn't a pick in the view
-	if ( SM_Clicked( x, y, w, h ) )
-		return;
 }
 
 static void SM_DrawMineTab( float x, float y, float w ) {
@@ -4411,11 +4346,6 @@ static void SM_DrawMineTab( float x, float y, float w ) {
 			Cvar_Set( "cl_shaderShareMine", "0" );
 			SM_QueueShare( va( "cmd:mine/%i/clear", clc.clientNum ) );
 			SM_SetStatus( "Not shared: the others see your standard ones again" );
-		} else if ( CL_RpHooks_ExperimentalBlocked() ) {
-			SM_SetStatus( va( S_COLOR_YELLOW "%s", CL_RpHooks_ExperimentalBlocked() ) );
-		} else if ( !CL_RpHooks_Experimental() ) {
-			// the warning first; its OK turns them on and shares
-			sm.experimentalBox = qtrue;
 		} else {
 			SM_StartSharing();
 		}
@@ -4482,13 +4412,6 @@ static void SM_DrawPanel( void ) {
 	else if ( sm.status[0] )
 		SM_TextClipped( x, SCREEN_HEIGHT - 24, w, va( "%s%s", cls.realtime - sm.sentTime < 1500 ? S_COLOR_GREEN : S_COLOR_GREY, sm.status ), smWhite );
 
-	if ( sm.experimentalBox ) {
-		if ( sm.tab == SM_TAB_MINE )
-			SM_DrawExperimentalBox();
-		else
-			sm.experimentalBox = qfalse;
-	}
-
 	// a click in the view picks what is under it
 	click = sm.click;
 	if ( click && sm.clickX < SM_PANEL_X ) {
@@ -4542,8 +4465,7 @@ void CL_ShaderManager_Draw( void ) {
 	if ( SM_Button( 16, SCREEN_HEIGHT - 48, 110, sm.hideEffects ? "Effect boxes: off" : "Effect boxes: on", (qboolean)!sm.hideEffects, qtrue ) )
 		sm.hideEffects = (qboolean)!sm.hideEffects;
 	SM_DrawPanel();
-	// not over the experimental features warning
-	if ( sm.hitValid && !sm.experimentalBox )
+	if ( sm.hitValid )
 		SM_DrawReadout( sm.cursorX, sm.cursorY + 20.0f );
 	SM_Text( 16, SCREEN_HEIGHT - 28, S_COLOR_GREY "Hold right mouse: look and fly (WASD)", smWhite );
 	SM_Text( 16, SCREEN_HEIGHT - 16, S_COLOR_GREY "Click in the view: pick   Tab: tabs   Esc: back", smWhite );
@@ -4600,7 +4522,6 @@ void CL_ShaderManager_f( void ) {
 				Com_Printf( "Nobody shared their player shaders\n" );
 		} else if ( !Q_stricmp( Cmd_Argv( 2 ), "share" ) ) {
 			sm.shareAt = cls.realtime;
-			sm.shareWarned = qfalse;
 		} else {
 			if ( sm.mineFrom.empty() )
 				Com_Printf( "No player shaders changed on this screen\n" );

@@ -32,16 +32,13 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // Logging in or out of an RPMod account ("You are now logged in as ...") can change the rank:
 // the answer is forgotten, the next tool opened asks again.
 //
-// On Temple, experimental features are only for the ranks in raTempleRanks: there the rank is
-// asked a few seconds into the game, and asked again while the server doesn't answer.
+// On Temple the rank is asked a few seconds into the game (C1B3R sends there for some ranks only), and
+// asked again while the server doesn't answer.
 
 #include "client.h"
 
 #define RA_TEMPLE		"temple.jediholo.net"
 #define RA_TEMPLE_PORT	"29070"
-
-// the admin ranks that may have experimental features on, on Temple
-static const char *raTempleRanks[] = { "Department Head", "Council", "God" };
 
 #define RA_COMMAND		"rpstatus"
 #define RA_TIMEOUT		4000	// ms the reply has to start in
@@ -245,21 +242,6 @@ qboolean CL_RpAdmin_OnTemple( void ) {
 	return ra.temple;
 }
 
-// on Temple, whether the rank may have experimental features on: RA_TEMPLE_NO only once the
-// server has said the rank isn't one of them, RA_TEMPLE_UNKNOWN while it's asked or unanswered
-raTemple_t CL_RpAdmin_TempleRank( void ) {
-	if ( ra.state == RA_ADMIN ) {
-		for ( size_t i = 0; i < ARRAY_LEN( raTempleRanks ); i++ ) {
-			if ( !Q_stricmp( ra.rank, raTempleRanks[i] ) )
-				return RA_TEMPLE_YES;
-		}
-		return RA_TEMPLE_NO;
-	}
-	if ( ra.state == RA_NOT_ADMIN && ra.lastLineTime )
-		return RA_TEMPLE_NO;
-	return RA_TEMPLE_UNKNOWN;
-}
-
 // the admin rank once the server has said: "" for none; NULL while it isn't known
 const char *CL_RpAdmin_Rank( void ) {
 	if ( ra.state == RA_ADMIN )
@@ -306,11 +288,6 @@ static void RA_ToolAccess_f( void ) {
 		Com_Printf( "The last " RA_COMMAND " reply:\n" );
 		for ( int i = 0; i < ra.numLines; i++ )
 			Com_Printf( "  %s\n", ra.lines[i] );
-	}
-	if ( CL_RpAdmin_OnTemple() ) {
-		const raTemple_t rank = CL_RpAdmin_TempleRank();
-		Com_Printf( "Experimental features on Temple: %s\n", rank == RA_TEMPLE_YES ? "allowed for your rank"
-			: rank == RA_TEMPLE_NO ? "not allowed, only for Department Head, Council and God" : "waiting for your rank" );
 	}
 	Com_Printf( "toolaccess check : ask again\n" );
 }

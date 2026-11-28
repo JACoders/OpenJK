@@ -434,7 +434,6 @@ static struct {
 	int			numConstructNpcs;
 	nmSaving_t	saving;						// the name box is open
 	qboolean	teleBox;					// the box to teleport to typed coordinates is open
-	qboolean	experimentalBox;			// the warning before turning experimental features on
 
 	// spawn tab
 	nmShow_t	show;
@@ -2033,7 +2032,7 @@ static void NM_Talk( void ) {
 	const nmNpc_t *npc = NM_SelectedNpc();
 	const char *target = NM_ApplyTarget( qfalse ), *emote = nm.talkEmote ? "emtalk" : "";
 
-	if ( !target || !nm.fields[NM_F_TALK_TEXT][0] || !CL_RpHooks_Experimental() )
+	if ( !target || !nm.fields[NM_F_TALK_TEXT][0] )
 		return;
 	NM_SendManage( CL_RpHooks_NpcTalkCommand( target, NM_TalkName( npc ), va( "^%c", nmTalkColors[nm.talkColor] ), emote, nm.fields[NM_F_TALK_TEXT] ), qfalse );
 	// a story's NPC talk step plays the emote itself; it waits its turn behind the line
@@ -2050,7 +2049,7 @@ static struct {
 	char		map[MAX_QPATH];			// cl.mapname it was chosen in
 } nmSpeak;
 
-// talking through an NPC is NPC talk: an admin's, with experimental features on
+// talking through an NPC is NPC talk: an admin's
 static qboolean NM_TalkAllowed( void ) {
 	if ( cls.state != CA_ACTIVE ) {
 		Com_Printf( "NPC manager: not in game\n" );
@@ -2058,10 +2057,6 @@ static qboolean NM_TalkAllowed( void ) {
 	}
 	if ( !CL_RpAdmin_Allow( "NPC manager", NM_TOGGLE_CMD ) )
 		return qfalse;
-	if ( !CL_RpHooks_Experimental() ) {
-		Com_Printf( S_COLOR_YELLOW "NPC talk is experimental: press TOGGLE EXPERIMENTAL in the npcmanager's Manage tab first\n" );
-		return qfalse;
-	}
 	return qtrue;
 }
 
@@ -3454,8 +3449,6 @@ void CL_NpcManager_KeyEvent( int key, qboolean down ) {
 		return;
 	}
 
-	if ( nm.experimentalBox && key != A_MOUSE1 )
-		return;
 	f = NM_ActiveField();
 	if ( key != A_MOUSE1 && key != A_MWHEELUP && key != A_MWHEELDOWN && !( nm.preview && nm.picker == NM_PICKER_NONE )
 		&& !( !nm.fields[f][0] && ( key == A_CURSOR_LEFT || key == A_CURSOR_RIGHT || key == A_HOME || key == A_END ) ) ) {
@@ -3558,7 +3551,7 @@ void CL_NpcManager_KeyEvent( int key, qboolean down ) {
 void CL_NpcManager_CharEvent( int ch ) {
 	nmField_t f;
 
-	if ( !nm.open || nm.pick != NM_PICK_NONE || nm.experimentalBox || ( nm.preview && nm.picker == NM_PICKER_NONE ) )
+	if ( !nm.open || nm.pick != NM_PICK_NONE || ( nm.preview && nm.picker == NM_PICKER_NONE ) )
 		return;
 	if ( WG_PopupChar( ch ) )
 		return;
@@ -3581,8 +3574,6 @@ void CL_NpcManager_MouseEvent( int dx, int dy ) {
 void CL_NpcManager_Escape( void ) {
 	if ( WG_PopupOpen() )
 		WG_PopupClose();
-	else if ( nm.experimentalBox )
-		nm.experimentalBox = qfalse;
 	else if ( nm.picker != NM_PICKER_NONE )
 		nm.picker = NM_PICKER_NONE;
 	else if ( nm.saving != NM_SAVING_NONE )
@@ -4049,49 +4040,6 @@ static void NM_DrawSpawn( void ) {
 	}
 }
 
-// typing where to teleport to
-static void NM_DrawExperimentalBox( void ) {
-	const float w = 320, h = 120, x = ( SCREEN_WIDTH - w ) * 0.5f, y = 160;
-	char text[MAX_STRING_CHARS], *line = text;
-	float ly = y + 24;
-
-	NM_Box( x, y, w, h, nmPanelOpaque );
-	NM_Text( x + 8, y + 6, S_COLOR_YELLOW "Experimental features", nmWhite );
-	// wrapped by words
-	Q_strncpyz( text, RP_EXPERIMENTAL_WARNING, sizeof( text ) );
-	while ( *line && ly < y + h - 34 ) {
-		char *end = line, *lastSpace = NULL, keep;
-
-		while ( *end ) {
-			if ( *end == ' ' ) {
-				keep = *end;
-				*end = '\0';
-				const qboolean fits = (qboolean)( NM_TextWidth( line ) <= w - 16 );
-				*end = keep;
-				if ( !fits )
-					break;
-				lastSpace = end;
-			}
-			end++;
-		}
-		if ( *end && lastSpace )
-			end = lastSpace;
-		keep = *end;
-		*end = '\0';
-		NM_Text( x + 8, ly, line, nmWhite );
-		*end = keep;
-		line = *end ? end + 1 : end;
-		ly += 13;
-	}
-	if ( NM_Button( x + 8, y + h - 24, 80, "OK", qfalse, qtrue ) ) {
-		NM_Message( CL_RpHooks_SetExperimental( qtrue ) ? S_COLOR_YELLOW "Experimental features on, for this session"
-			: va( S_COLOR_YELLOW "%s", CL_RpHooks_ExperimentalBlocked() ) );
-		nm.experimentalBox = qfalse;
-		return;
-	}
-	if ( NM_Button( x + w - 88, y + h - 24, 80, "Cancel", qfalse, qtrue ) )
-		nm.experimentalBox = qfalse;
-}
 
 static void NM_DrawTeleBox( void ) {
 	static const char *labels[] = { "X", "Y", "Z", "Yaw" };
@@ -4241,7 +4189,6 @@ static void NM_DrawPreview( void ) {
 }
 
 static void NM_DrawManage( void ) {
-	const qboolean experimental = CL_RpHooks_Experimental();
 	const nmNpc_t *npc;
 	const char *target, *targetAll, *walker;
 	float y, w;
@@ -4374,19 +4321,19 @@ static void NM_DrawManage( void ) {
 
 	y += 20;
 	NM_Label( y, "Walk" );
-	if ( NM_Button( NM_CTRL_X, y, 88, "Route on map...", qfalse, (qboolean)( experimental && walker != NULL ) ) ) {
+	if ( NM_Button( NM_CTRL_X, y, 88, "Route on map...", qfalse, (qboolean)( walker != NULL ) ) ) {
 		nm.routeSaveOnly = qfalse;
 		NM_StartPick( NM_PICK_ROUTE );
 	}
 	// a click runs it instead, and back
-	if ( NM_Button( NM_CTRL_X + 92, y, 40, nm.routeRun ? "Run" : "Walk", qfalse, experimental ) )
+	if ( NM_Button( NM_CTRL_X + 92, y, 40, nm.routeRun ? "Run" : "Walk", qfalse, qtrue ) )
 		nm.routeRun = (qboolean)!nm.routeRun;
 	// and round and round, until Stop
-	if ( NM_Button( NM_CTRL_X + 136, y, 40, nm.routeLoop ? "Loop" : "Once", qfalse, experimental ) )
+	if ( NM_Button( NM_CTRL_X + 136, y, 40, nm.routeLoop ? "Loop" : "Once", qfalse, qtrue ) )
 		nm.routeLoop = (qboolean)!nm.routeLoop;
-	if ( NM_Button( NM_CTRL_X + 180, y, 48, "Again", qfalse, (qboolean)( experimental && walker != NULL && nm.routeName[0] ) ) )
+	if ( NM_Button( NM_CTRL_X + 180, y, 48, "Again", qfalse, (qboolean)( walker != NULL && nm.routeName[0] ) ) )
 		NM_Walk( nm.routeName );
-	if ( NM_Button( NM_CTRL_X + 232, y, NM_CTRL_W - 232, "Stop", qfalse, (qboolean)( experimental && walker != NULL ) ) )
+	if ( NM_Button( NM_CTRL_X + 232, y, NM_CTRL_W - 232, "Stop", qfalse, (qboolean)( walker != NULL ) ) )
 		NM_StopWalks( walker );
 
 	y += 20;
@@ -4400,24 +4347,14 @@ static void NM_DrawManage( void ) {
 
 	y += 20;
 	NM_Label( y, "Talk" );
-	if ( experimental ) {
-		NM_Field( NM_F_TALK_TEXT, NM_CTRL_X, y, NM_CTRL_W - 44, "what it says, Enter to say it" );
-	} else {
-		NM_Box( NM_CTRL_X, y, NM_CTRL_W - 44, NM_CTRL_H, nmPanelLight );
-		NM_TextClipped( NM_CTRL_X + 4, y + 2, NM_CTRL_W - 52, RP_EXPERIMENTAL_OFF ", top right", nmDim );
-	}
-	if ( NM_Button( NM_CTRL_X + NM_CTRL_W - 40, y, 40, "Say", qfalse, (qboolean)( experimental && target != NULL && nm.fields[NM_F_TALK_TEXT][0] ) ) )
+	NM_Field( NM_F_TALK_TEXT, NM_CTRL_X, y, NM_CTRL_W - 44, "what it says, Enter to say it" );
+	if ( NM_Button( NM_CTRL_X + NM_CTRL_W - 40, y, 40, "Say", qfalse, (qboolean)( target != NULL && nm.fields[NM_F_TALK_TEXT][0] ) ) )
 		NM_Talk();
 	y += 20;
 	NM_Label( y, "  as" );
-	if ( experimental ) {
-		NM_Field( NM_F_TALK_NAME, NM_CTRL_X, y, w * 2 + 4, npc ? NM_TalkName( npc ) : "name" );
-	} else {
-		NM_Box( NM_CTRL_X, y, w * 2 + 4, NM_CTRL_H, nmPanelLight );
-		NM_TextClipped( NM_CTRL_X + 4, y + 2, w * 2 - 4, npc ? NM_TalkName( npc ) : "name", nmDim );
-	}
+	NM_Field( NM_F_TALK_NAME, NM_CTRL_X, y, w * 2 + 4, npc ? NM_TalkName( npc ) : "name" );
 	// the name's colour: picked from a list, or stepped
-	if ( experimental ) {
+	{
 		static const char *names[] = { "^7White", "^1Red", "^2Green", "^3Yellow", "^4Blue", "^5Cyan", "^6Magenta", "^8Orange", "^9Grey", "^0Black" };
 		const qboolean under = WG_PopupHover( nm.cursorX, nm.cursorY );
 		wgStyle_t style;
@@ -4427,15 +4364,13 @@ static void NM_DrawManage( void ) {
 		style.fill = nmPanelLight;
 		m.cursorX = under ? -1.0f : nm.cursorX;
 		m.cursorY = under ? -1.0f : nm.cursorY;
-		m.click = ( nm.experimentalBox || nm.picker != NM_PICKER_NONE || nm.saving != NM_SAVING_NONE || nm.teleBox ) ? NULL : &nm.click;
+		m.click = ( nm.picker != NM_PICKER_NONE || nm.saving != NM_SAVING_NONE || nm.teleBox ) ? NULL : &nm.click;
 		m.clickX = nm.clickX;
 		m.clickY = nm.clickY;
 		m.wheel = under ? NULL : &nm.wheel;
 		WG_ChoiceBox( &style, &m, NM_CTRL_X + ( w + 4 ) * 2, y, 40, NM_CTRL_H, &nm.talkColor, names, (int)ARRAY_LEN( names ) );
-	} else {
-		NM_Button( NM_CTRL_X + ( w + 4 ) * 2, y, 40, "Color", qfalse, qfalse );
 	}
-	if ( NM_Button( NM_CTRL_X + ( w + 4 ) * 2 + 44, y, w, "emtalk", (qboolean)( experimental && nm.talkEmote ), experimental ) )
+	if ( NM_Button( NM_CTRL_X + ( w + 4 ) * 2 + 44, y, w, "emtalk", nm.talkEmote, qtrue ) )
 		nm.talkEmote = (qboolean)!nm.talkEmote;
 
 	y += 20;
@@ -4491,7 +4426,6 @@ static void NM_DrawWalkRow( int row, float x, float y, float w ) {
 // marked ones together
 static void NM_DrawRoutes( void ) {
 	static const char *showLabels[] = { "All", "Walking", "Not walking" };
-	const qboolean experimental = CL_RpHooks_Experimental();
 	const nmNpc_t *npc;
 	const char *walker, *route;
 	int named, marked, sel, picked, counts[3] = { 0, 0, 0 };
@@ -4584,20 +4518,20 @@ static void NM_DrawRoutes( void ) {
 	sel = NM_SelectedRoute();
 	route = sel >= 0 ? nm.routes[sel].name : NULL;
 	// a double-click gives it to the selection
-	if ( picked >= 0 && experimental && walker )
+	if ( picked >= 0 && walker )
 		NM_Walk( nm.routes[picked].name );
 
 	y = NM_ROUTE_LIST_Y + NM_ROUTE_LIST_H + 6;
 	NM_Label( y, "Walk" );
-	if ( NM_Button( NM_CTRL_X, y, 64, "Give it", qfalse, (qboolean)( experimental && walker && route ) ) )
+	if ( NM_Button( NM_CTRL_X, y, 64, "Give it", qfalse, (qboolean)( walker && route ) ) )
 		NM_Walk( route );
-	if ( NM_Button( NM_CTRL_X + 68, y, 40, nm.routeRun ? "Run" : "Walk", qfalse, experimental ) )
+	if ( NM_Button( NM_CTRL_X + 68, y, 40, nm.routeRun ? "Run" : "Walk", qfalse, qtrue ) )
 		nm.routeRun = (qboolean)!nm.routeRun;
-	if ( NM_Button( NM_CTRL_X + 112, y, 40, nm.routeLoop ? "Loop" : "Once", qfalse, experimental ) )
+	if ( NM_Button( NM_CTRL_X + 112, y, 40, nm.routeLoop ? "Loop" : "Once", qfalse, qtrue ) )
 		nm.routeLoop = (qboolean)!nm.routeLoop;
-	if ( NM_Button( NM_CTRL_X + 156, y, 44, "Stop", qfalse, (qboolean)( experimental && walker ) ) )
+	if ( NM_Button( NM_CTRL_X + 156, y, 44, "Stop", qfalse, (qboolean)( walker != NULL ) ) )
 		NM_StopWalks( walker );
-	if ( NM_DangerButton( NM_CTRL_X + 204, y, NM_CTRL_W - 204, "Stop all", NM_CONFIRM_STOP_WALKS, (qboolean)( experimental && nm.numWalks > 0 ) ) ) {
+	if ( NM_DangerButton( NM_CTRL_X + 204, y, NM_CTRL_W - 204, "Stop all", NM_CONFIRM_STOP_WALKS, (qboolean)( nm.numWalks > 0 ) ) ) {
 		char all[MAX_STRING_CHARS] = "";
 
 		for ( int i = 0; i < nm.numWalks; i++ )
@@ -4637,10 +4571,7 @@ static void NM_DrawRoutes( void ) {
 		NM_RebuildNpcView();
 		NM_ListMove( &nm.npcList, nm.numNpcView, NM_NpcListRows(), 0 );
 	}
-	if ( !experimental )
-		NM_TextClipped( NM_RIGHT_X, NM_BUTTON_Y - 30, NM_RIGHT_W, S_COLOR_YELLOW RP_EXPERIMENTAL_OFF ", top right, to walk them", nmWhite );
-	else
-		NM_DrawCommandLines( NULL );
+	NM_DrawCommandLines( NULL );
 }
 
 // the model highlighted in the model picker, with the selected type's scale and tint
@@ -4998,16 +4929,14 @@ void CL_NpcManager_Draw( void ) {
 			nm.focus = NM_F_NONE;
 	}
 
-	// the warning, the picker, the name box and the preview sit on top and get the clicks first,
-	// but are drawn last
-	qboolean experimentalOpen = nm.experimentalBox;
+	// the picker, the name box and the preview sit on top and get the clicks first, but are drawn last
 	qboolean pickerOpen = (qboolean)( nm.picker != NM_PICKER_NONE );
 	qboolean savingOpen = (qboolean)( nm.saving != NM_SAVING_NONE && !pickerOpen );
 	qboolean teleOpen = (qboolean)( nm.teleBox && !pickerOpen && !savingOpen );
 	qboolean previewOpen = (qboolean)( nm.preview && !pickerOpen && !savingOpen && !teleOpen );
 	qboolean click = nm.click;
 	int wheel = nm.wheel;
-	if ( experimentalOpen || pickerOpen || savingOpen || teleOpen || previewOpen )
+	if ( pickerOpen || savingOpen || teleOpen || previewOpen )
 		nm.click = qfalse, nm.wheel = 0;
 
 	NM_Fill( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, nmPanel );
@@ -5018,17 +4947,6 @@ void CL_NpcManager_Draw( void ) {
 		NM_SetTab( NM_TAB_MANAGE );
 	if ( NM_Button( 222, 12, 50, "Routes", (qboolean)( nm.tab == NM_TAB_ROUTES ), qtrue ) )
 		NM_SetTab( NM_TAB_ROUTES );
-	if ( NM_Button( NM_RIGHT_X + NM_RIGHT_W - 120, 12, 120, RP_EXPERIMENTAL_LABEL, CL_RpHooks_Experimental(), qtrue ) ) {
-		if ( CL_RpHooks_Experimental() ) {
-			CL_RpHooks_SetExperimental( qfalse );
-			NM_Message( "Experimental features off" );
-		} else if ( CL_RpHooks_ExperimentalBlocked() ) {
-			NM_Message( va( S_COLOR_YELLOW "%s", CL_RpHooks_ExperimentalBlocked() ) );
-		} else {
-			nm.experimentalBox = qtrue;
-			nm.focus = NM_F_NONE;
-		}
-	}
 
 	// the server's answer to the last command
 	if ( nm.reply[0] && cls.realtime - nm.replyTime < 8000 )
@@ -5049,11 +4967,7 @@ void CL_NpcManager_Draw( void ) {
 		Key_GetKey( NM_TOGGLE_CMD ) >= 0 ? "Your npcmanager bind closes" : "Tip: bind a key to npcmanager" );
 	NM_Text( NM_LEFT_X, 452, buf, nmWhite );
 
-	if ( experimentalOpen ) {
-		nm.click = click;
-		nm.wheel = wheel;
-		NM_DrawExperimentalBox();
-	} else if ( pickerOpen && nm.picker != NM_PICKER_NONE ) {
+	if ( pickerOpen && nm.picker != NM_PICKER_NONE ) {
 		nm.click = click;
 		nm.wheel = wheel;
 		NM_DrawPicker();

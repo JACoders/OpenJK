@@ -2699,10 +2699,6 @@ static void CL_CinCam_f( void ) {
 			CL_RpCinematic_ShotWalks( Cmd_Argv( 3 ), qtrue );
 		return;
 	}
-	if ( !CL_RpHooks_Experimental() ) {
-		Com_Printf( S_COLOR_YELLOW "Not sent: " RP_EXPERIMENTAL_OFF " in the storyteller or NPC manager\n" );
-		return;
-	}
 	// the server takes a // for a comment
 	if ( strstr( hook, "//" ) ) {
 		Com_Printf( S_COLOR_YELLOW "Not sent: an empty part would make a // the server cuts the line at\n" );

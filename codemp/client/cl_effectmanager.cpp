@@ -505,9 +505,8 @@ static struct {
 	char		reply[MAX_STRING_CHARS];
 	int			replyTime;
 
-	// how big the form's effect goes down, 1 as made (experimental: for everyone with this client)
+	// how big the form's effect goes down, 1 as made (for everyone with this client)
 	float		scale;
-	qboolean	shareWarned;
 
 	// the move arrows in the free camera: the mouse a cursor, an arrow dragged moves along it
 	qboolean	gizmo;
@@ -1747,7 +1746,7 @@ static void EM_Message( const char *text ) {
 /*
 ===============================================================================
 
-SIZES (experimental)
+SIZES
 
 An effect can be drawn bigger or smaller than it was made, on this screen: the effects system
 asks CL_EffectManager_FxScale how big one is as it plays, and finds it here by where it is.
@@ -1882,13 +1881,6 @@ static void EM_ShareScale( const char *path, const vec3_t org, float scale, qboo
 	char split[MAX_QPATH * 2];
 	int run = 0, n = 0;
 
-	if ( !CL_RpHooks_Experimental() ) {
-		if ( !em.shareWarned ) {
-			em.shareWarned = qtrue;
-			EM_Message( S_COLOR_YELLOW "Sizes show on your screen only: TOGGLE EXPERIMENTAL in the npcmanager to share them" );
-		}
-		return;
-	}
 	// the name with a space now and then, taken out again where it's read
 	for ( const char *c = path; *c && n < (int)sizeof( split ) - 2; c++ ) {
 		split[n++] = *c;
@@ -4204,7 +4196,7 @@ static void EM_ScaleKeyPressed( int sign ) {
 
 	if ( !em.selecting ) {
 		em.scale = EM_ClampScale( EM_ClampScale( em.scale ) * f );
-		EM_Message( va( "Size x%.2g " S_COLOR_GREY "(experimental: everyone with this client sees it)", em.scale ) );
+		EM_Message( va( "Size x%.2g " S_COLOR_GREY "(everyone with this client sees it)", em.scale ) );
 		return;
 	}
 	for ( int h = EM_FirstHandle(); h < EM_EndHandle(); h = EM_NextHandle( h ) ) {
@@ -5568,7 +5560,7 @@ static void EM_DrawEffects( void ) {
 		em.loop = qfalse;
 	if ( EM_Button( EM_CTRL_X + 78, y, 74, "Loop (add)", em.loop, qtrue ) )
 		em.loop = qtrue;
-	// how big, experimental
+	// how big
 	{
 		const float now = EM_ClampScale( em.scale );
 		int steps;
@@ -5857,7 +5849,7 @@ static void EM_DrawActive( void ) {
 			em.active[em.activeView[i]].checked = (qboolean)!em.active[em.activeView[i]].checked;
 	}
 
-	// how big the checked ones are drawn, or the one picked; experimental, shared
+	// how big the checked ones are drawn, or the one picked; shared
 	y += 24;
 	EM_Label( rx, y, "Size" );
 	{
@@ -6292,7 +6284,7 @@ static void EM_DrawPlace( void ) {
 		"G              cycle snap",
 		"Arrows PgUp/Dn nudge (locks)",
 		"V              select and move effects",
-		"[ ] or - +     size (experimental, shared)",
+		"[ ] or - +     size (shared)",
 		"J              move arrows (drag X Y Z; RMB looks)",
 		"WASD Space C   fly (Shift fast, Ctrl slow)",
 		"Tab / Esc      back to the manager",

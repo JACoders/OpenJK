@@ -569,7 +569,6 @@ typedef struct {
 	char		cineWasName[MAX_QPATH];
 	int			numLayouts, layoutScroll, layoutSel;
 	int			confirmTime;
-	qboolean	experimentalBox;	// the warning before turning experimental features on
 
 	// shared: ours going out, a paced hook at a time; someone's coming in
 	char		share[ME_MAX_SHARE][ME_SHARE_LEN + 64];
@@ -619,18 +618,6 @@ static int ME_Round( float f ) {
 static void ME_Message( const char *text ) {
 	Q_strncpyz( me.message, text, sizeof( me.message ) );
 	me.messageTime = cls.realtime;
-}
-
-// the warning before experimental features go on, unless they can't be on here
-static void ME_AskExperimental( void ) {
-	const char *blocked = CL_RpHooks_ExperimentalBlocked();
-
-	if ( blocked ) {
-		ME_Message( va( S_COLOR_YELLOW "%s", blocked ) );
-		return;
-	}
-	me.experimentalBox = qtrue;
-	me.field = ME_FIELD_NONE;
 }
 
 static void ME_Changed( void ) {
@@ -3889,10 +3876,6 @@ static void ME_Share( void ) {
 
 	if ( cls.state != CA_ACTIVE || !me.map[0] )
 		return;
-	if ( !CL_RpHooks_Experimental() ) {
-		ME_Message( S_COLOR_YELLOW RP_EXPERIMENTAL_OFF ", in Layouts" );
-		return;
-	}
 	if ( me.shareSent < me.numShare ) {
 		ME_Message( S_COLOR_YELLOW "Still sending the last share" );
 		return;
@@ -3978,10 +3961,6 @@ static void ME_Share( void ) {
 static void ME_Unshare( void ) {
 	if ( cls.state != CA_ACTIVE || !me.map[0] )
 		return;
-	if ( !CL_RpHooks_Experimental() ) {
-		ME_Message( S_COLOR_YELLOW RP_EXPERIMENTAL_OFF ", in Layouts" );
-		return;
-	}
 	// what's still going isn't wanted now
 	me.numShare = me.shareSent = 0;
 	ME_QueueShare( va( "cmd:" ME_SHARE_HOOK "/clear: %s", me.map ) );
@@ -4915,17 +4894,8 @@ void CL_MapEditor_KeyEvent( int key, qboolean down ) {
 		return;
 	}
 	// an open list or number field of the panel's takes its keys
-	if ( !me.flying && !me.experimentalBox && WG_PopupKey( key ) )
+	if ( !me.flying && WG_PopupKey( key ) )
 		return;
-	// the warning only takes clicks
-	if ( me.experimentalBox ) {
-		if ( key == A_MOUSE1 ) {
-			me.click = qtrue;
-			me.clickX = me.cursorX;
-			me.clickY = me.cursorY;
-		}
-		return;
-	}
 
 	switch ( key ) {
 	case A_MOUSE1:
@@ -5049,9 +5019,9 @@ void CL_MapEditor_CharEvent( int ch ) {
 	int size;
 	char *buf;
 
-	if ( me.open && !me.flying && !me.experimentalBox && WG_PopupChar( ch ) )
+	if ( me.open && !me.flying && WG_PopupChar( ch ) )
 		return;
-	if ( !me.open || !me.field || me.flying || me.experimentalBox )
+	if ( !me.open || !me.field || me.flying )
 		return;
 	if ( me.field == ME_FIELD_PATTERN && ch >= 'A' && ch <= 'Z' )
 		ch += 'a' - 'A';
@@ -5076,13 +5046,11 @@ void CL_MapEditor_MouseEvent( int dx, int dy ) {
 // escape backs out one level: the text box, carrying, the selection, then the editor
 void CL_MapEditor_Escape( void ) {
 	// picking for the storyteller: straight back to it
-	if ( me.storyPick >= 0 && !me.field && !me.experimentalBox && !WG_PopupOpen() ) {
+	if ( me.storyPick >= 0 && !me.field && !WG_PopupOpen() ) {
 		CL_MapEditor_Close();
 		return;
 	}
-	if ( me.experimentalBox ) {
-		me.experimentalBox = qfalse;
-	} else if ( WG_PopupOpen() ) {
+	if ( WG_PopupOpen() ) {
 		WG_PopupClose();
 	} else if ( me.field ) {
 		me.field = ME_FIELD_NONE;
@@ -7814,7 +7782,6 @@ static void ME_DrawLabels( void ) {
 static void ME_DrawLayouts( float x, float y, float w ) {
 	const float half = ( w - 4 ) * 0.5f;
 	const qboolean armed = (qboolean)( me.confirmTime && cls.realtime - me.confirmTime < 3000 );
-	const qboolean experimental = CL_RpHooks_Experimental();
 	const qboolean sending = (qboolean)( me.shareSent < me.numShare );
 	const int rows = 10;
 	int clicked;
@@ -7859,28 +7826,10 @@ static void ME_DrawLayouts( float x, float y, float w ) {
 
 	ME_Text( x, y, "Everyone on the map with this client", meWhite );
 	y += ME_ROW_H + 2;
-	if ( ME_Button( x, y, w, RP_EXPERIMENTAL_LABEL, experimental, qtrue ) ) {
-		if ( experimental ) {
-			CL_RpHooks_SetExperimental( qfalse );
-			ME_Message( "Experimental features off" );
-		} else {
-			ME_AskExperimental();
-		}
-	}
-	y += ME_CTRL_H + ME_GAP;
-	// off, either of them asks first
-	if ( ME_Button( x, y, half, sending ? va( "Sending %i/%i", me.shareSent, me.numShare ) : "Share", sending, (qboolean)!sending ) ) {
-		if ( experimental )
-			ME_Share();
-		else
-			ME_AskExperimental();
-	}
-	if ( ME_Button( x + half + 4, y, half, "Unshare", qfalse, qtrue ) ) {
-		if ( experimental )
-			ME_Unshare();
-		else
-			ME_AskExperimental();
-	}
+	if ( ME_Button( x, y, half, sending ? va( "Sending %i/%i", me.shareSent, me.numShare ) : "Share", sending, (qboolean)!sending ) )
+		ME_Share();
+	if ( ME_Button( x + half + 4, y, half, "Unshare", qfalse, qtrue ) )
+		ME_Unshare();
 	y += ME_CTRL_H + ME_GAP;
 	if ( me.shared ) {
 		ME_TextClipped( x, y, w, S_COLOR_CYAN "Showing edits shared with you", meWhite );
@@ -7892,60 +7841,11 @@ static void ME_DrawLayouts( float x, float y, float w ) {
 	ME_Text( x, y + ME_ROW_H * 3, S_COLOR_GREY "Who joins later needs it shared again.", meWhite );
 }
 
-// the warning, over the world: OK turns experimental features on for the session
-static void ME_DrawExperimentalBox( void ) {
-	const float w = 320, h = 120, x = ( ME_PANEL_X - w ) * 0.5f, y = 160;
-	char text[MAX_STRING_CHARS], *line = text;
-	float ly = y + 24;
-
-	ME_Box( x, y, w, h, mePanelOpaque );
-	ME_Text( x + 8, y + 6, S_COLOR_YELLOW "Experimental features", meWhite );
-	// wrapped by words
-	Q_strncpyz( text, RP_EXPERIMENTAL_WARNING, sizeof( text ) );
-	while ( *line && ly < y + h - 34 ) {
-		char *end = line, *lastSpace = NULL, keep;
-
-		while ( *end ) {
-			if ( *end == ' ' ) {
-				keep = *end;
-				*end = '\0';
-				const qboolean fits = (qboolean)( ME_TextWidth( line ) <= w - 16 );
-				*end = keep;
-				if ( !fits )
-					break;
-				lastSpace = end;
-			}
-			end++;
-		}
-		if ( *end && lastSpace )
-			end = lastSpace;
-		keep = *end;
-		*end = '\0';
-		ME_Text( x + 8, ly, line, meWhite );
-		*end = keep;
-		line = *end ? end + 1 : end;
-		ly += ME_ROW_H;
-	}
-	if ( ME_Button( x + 8, y + h - 24, 80, "OK", qfalse, qtrue ) ) {
-		ME_Message( CL_RpHooks_SetExperimental( qtrue ) ? S_COLOR_YELLOW "Experimental features on, for this session"
-			: va( S_COLOR_YELLOW "%s", CL_RpHooks_ExperimentalBlocked() ) );
-		me.experimentalBox = qfalse;
-		return;
-	}
-	if ( ME_Button( x + w - 88, y + h - 24, 80, "Cancel", qfalse, qtrue ) )
-		me.experimentalBox = qfalse;
-}
-
 static void ME_DrawEditor( void ) {
 	const float x = ME_PANEL_X + 6, w = ME_PANEL_W - 12;
 	const float third = ( w - 8 ) / 3.0f, tabW = ( w - 4.0f * ( ME_TABS_PER_ROW - 1 ) ) / ME_TABS_PER_ROW;
-	// the warning sits on top and gets the clicks first, but is drawn last
-	const qboolean popup = me.experimentalBox, click = me.click;
-	const int wheel = me.wheel;
 	float y = 8;
 
-	if ( popup )
-		me.click = qfalse, me.wheel = 0;
 	// the shared controls' open list or number field: a click on it is its own, one elsewhere
 	// closes it; no text box is typed in meanwhile
 	{
@@ -8046,13 +7946,6 @@ static void ME_DrawEditor( void ) {
 	}
 
 	WG_DrawOverlay();
-
-	if ( popup && me.experimentalBox ) {
-		me.click = click;
-		me.wheel = wheel;
-		ME_DrawExperimentalBox();
-		me.click = qfalse;
-	}
 
 	// a click that's left: on the world it picks, on the panel it leaves the text box
 	if ( me.click ) {
@@ -8169,7 +8062,7 @@ void CL_MapEditor_f( void ) {
 			"mapedit load <name> : a layout in place of the edits shown\n"
 			"mapedit layouts : the layouts kept for this map, in %s\n"
 			"mapedit clear : no edits; a map always starts without any\n"
-			"mapedit share : the edits to everyone on the map with this client (experimental)\n"
+			"mapedit share : the edits to everyone on the map with this client\n"
 			"mapedit unshare : everyone back to their own\n"
 			"mapedit brush add <box|wedge|cylinder|stairs> : a brush of ours at the crosshair\n"
 			"mapedit brush edit : the map's brush at the crosshair made into one of ours, to reshape and retexture\n"

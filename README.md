@@ -22,9 +22,9 @@ Most of it lives in the engine, so it works with the game module RPMod's server 
 
 Everything is described in [FEATURES.md](FEATURES.md), the commands and settings are in [COMMANDS.md](COMMANDS.md), and what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
-### Experimental features
+### Shared through C1B3R
 
-A few features reach other players hidden inside RPMod's `rpnotify`, until RPMod supports them itself. Only players with this client, up to date, see them, and they stay off until you turn on **TOGGLE EXPERIMENTAL** (or `/rpexperimental on`). They're listed in [FEATURES.md](FEATURES.md#experimental-features).
+A few features reach other players through C1B3R, until RPMod supports them itself. Only players with this client, up to date, see them, and C1B3R decides who may send them (a game linked in Discord; the tools for RPMod admins). They're listed in [FEATURES.md](FEATURES.md#shared-through-c1b3r).
 
 ## Installing
 

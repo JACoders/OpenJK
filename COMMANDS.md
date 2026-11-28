@@ -10,7 +10,7 @@ The console commands, keys and settings this client adds. What each feature does
 - [Effect Manager keys](#effect-manager-keys-free-camera)
 - [Storyteller](#storyteller)
 - [Storyteller keys](#storyteller-keys)
-- [Cinematic Manager](#cinematic-manager-playing-it-for-others-is-experimental)
+- [Cinematic Manager](#cinematic-manager)
 - [Cinematic Manager keys](#cinematic-manager-keys)
 - [Map Editor](#map-editor)
 - [Map Editor keys](#map-editor-keys)
@@ -68,14 +68,14 @@ The console commands, keys and settings this client adds. What each feature does
 - `/npcmanager spawn | manage | routing` opens it on that tab
 - `/npcmanager loadnpc <name>` puts one of your saved NPCs in the spawn form
 - `/npcmanager loadconstruct <name>` picks up an NPC construct to put it down
-- `/npcmanager talk <npc> <message>` the NPC (targetname or number) says it in chat (experimental)
-- `/npcmanager select <npc> [name]` what you say in chat is said by that NPC, as that name; `/npcmanager select` alone shows who you talk through (experimental)
+- `/npcmanager talk <npc> <message>` the NPC (targetname or number) says it in chat
+- `/npcmanager select <npc> [name]` what you say in chat is said by that NPC, as that name; `/npcmanager select` alone shows who you talk through
 - `/npcmanager select off` talks as yourself again (`/npcmanager unselect` too)
-- `/npcmanager walk <npc>[,<npc>...] <route> [walk|run|<speed>] [loop] [local]` walks the NPCs along a saved route, together if several; `local` on your screen only (experimental)
+- `/npcmanager walk <npc>[,<npc>...] <route> [walk|run|<speed>] [loop] [local]` walks the NPCs along a saved route, together if several; `local` on your screen only
 - `/npcmanager walk <npc>[,<npc>...] stop` stops them where they are; `/npcmanager routes` lists the saved routes
 - `/npcmanager reindex` rescans for NPC types and models, e.g. after installing a new pk3
 - `/npcmanager close` closes the manager
-- `/npcnames` reads the NPC names and shows them under the crosshair to everyone with this client, you included, as they are now (admins, experimental); `/npcnames clear` takes them back
+- `/npcnames` reads the NPC names and shows them under the crosshair to everyone with this client, you included, as they are now (admins); `/npcnames clear` takes them back
 
 ## Shader Manager
 
@@ -137,7 +137,7 @@ The console commands, keys and settings this client adds. What each feature does
 - `/storyteller arm <name> [again|<times>]` arms a saved story: it plays when its first step is set off, once, every time with `again`, or that many times
 - `/storyteller disarm [name|all]` disarms one, or all; `/storyteller armed` lists the armed stories
 - `/storyteller close` closes the storyteller
-- `/objective [list]` lists the objectives; `/objective add|done|undone|remove <text or number>`, `/objective clear [done]` and `/objective title [text]` change them for everyone with this client (experimental)
+- `/objective [list]` lists the objectives; `/objective add|done|undone|remove <text or number>`, `/objective clear [done]` and `/objective title [text]` change them for everyone with this client
 - `/objectives [on|off]` shows the objectives while you play (or hides them); `+objectives` shows them while the key is held. Both work in binds and radial menus
 
 ## Storyteller keys
@@ -148,7 +148,7 @@ The console commands, keys and settings this client adds. What each feature does
 - `Esc` back / close
 - In the diagram: the wheel, `Up/Down`, `Left/Right` and `PgUp/PgDn` scroll, `Home` back to the top, `Esc` back
 
-## Cinematic Manager (playing it for others is experimental)
+## Cinematic Manager
 
 - `/cinematicmanager [name]` opens the manager, on that cinematic or a new one by that name
 - `/cinematicmanager send <name> [to <client>]` plays a saved one for everyone, or for that player alone (its server side driven from your game, not shown on it); `/cinematicmanager play <name>` on your screen only, to try it
@@ -179,7 +179,7 @@ The console commands, keys and settings this client adds. What each feature does
 - `/mapedit load <name>` loads a layout in place of the edits shown
 - `/mapedit layouts` lists the layouts kept for this map
 - `/mapedit clear` takes away the edits shown
-- `/mapedit share` sends your edits to everyone on the map with this client; `/mapedit unshare` takes them back (experimental)
+- `/mapedit share` sends your edits to everyone on the map with this client; `/mapedit unshare` takes them back
 - `/mapedit on | off` shows the edits outside the editor too, or not
 - `/mapedit brush add <box|wedge|cylinder|stairs>` puts a brush of your own at the crosshair, with the texture it's on
 - `/mapedit brush edit` makes the map's brush at the crosshair one of yours, to reshape and retexture
@@ -290,7 +290,7 @@ The console commands, keys and settings this client adds. What each feature does
 - `/datapad pos <x> <y>` moves where it opens on the 640x480 screen (its top left; `cl_datapadX`, `cl_datapadY`); `/datapad pos` puts it back above the HUD
 - `cl_chatLog 1` records by itself on joining a server; `cl_chatLogTells`, `cl_chatLogTeam`, `cl_chatLogWhispers`, `cl_chatLogOOC`, `cl_chatLogEmotes`, `cl_chatLogAdmin` (1 or 0) keep those kinds of chat or not
 
-- `/toolaccess` shows whether the admin tools open for you on this server, and on Temple whether your rank may turn experimental features on; `/toolaccess check` asks again
+- `/toolaccess` shows whether the admin tools open for you on this server; `/toolaccess check` asks again
 - `/feedback` sends a bug report or an idea for the OpenJK-RPMod project, with your RPMod account, and shows the answers; `/feedback mine` opens on your reports, `/feedback close` closes it
 - `/c1b3r` shows your link to C1B3R: connected, linked, approved by staff, and the RPMod account you're on
 - `/c1b3r link` links this game, logged in to your RPMod account: your browser opens, you log in with Discord there, and staff approve it. Then you send what the tools share. The code it shows also works as `/link <code>` in Discord
@@ -299,7 +299,6 @@ The console commands, keys and settings this client adds. What each feature does
 - `/c1b3r state` (RPMod admins) lists what's shared on this server for everyone who joins later, who shared it and when; `/c1b3r state clear` takes it all back for everyone
 - `/clientusers` shows who on this server has this client, who's linked and who sends: the players the tools' hooks go to
 - `/version` shows your OpenJK-rpmod version and whether it's the newest, with the link to a newer one; `/version check` asks GitHub again
-- `/rpexperimental [on|off]` turns the experimental features on or off, and keeps them so every time the game starts; on Temple only for Department Head, Council and God, and turned off for anyone else
 - `/emotepreview` lists the emotes the Help menu can preview; `/emotepreview forget <emote>` learns one again; `/emotepreview watch` prints your animation's changes after an emote
 
 ## Console and scripts
@@ -349,7 +348,6 @@ The console commands, keys and settings this client adds. What each feature does
 - `cl_safeModels 1` shows map objects with too many verts as missing models; `cl_safePlayerModels 1` shows such player models as Kyle
 - `cl_shaderShareMine 1` shares your player shaders (the Mine tab's Shared)
 - `cl_effectShareMine 1` shares the effects you swapped in the Effect Replacer (its Shared, on by default)
-- `cl_rpExperimental 1` experimental features on as the game starts (`/rpexperimental`)
 - `con_modernInput 1` the console's line goes on to more rows, with word jumps, selection and copy and paste
 - `cl_chatSplit 1` a chat too long for the server is sent in parts; `cl_chatSplitLength`, `cl_chatSplitMark`, `cl_chatSplitDelay`, `cl_chatSplitCommands`
 - `cl_chatCapital 1` chat and each sentence in it start with a capital; `cl_chatCapitalEmotes 1` each emote's first letter too; `cl_chatCapitalCommands` the commands it works in

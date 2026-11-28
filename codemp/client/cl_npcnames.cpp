@@ -22,7 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 // cl_npcNames 1 (the default) shows the targetname of the NPC the crosshair is on, nothing for one
 // without. Only RPMod's "npc list" says who's who, and only admins may ask for it. Nothing is
-// read or shown until an admin with this client and experimental on runs /npcnames: the list is
+// read or shown until an admin with this client runs /npcnames: the list is
 // read then, once, and the names go to everyone with this client, the admin too. Names not made
 // for roleplay stay out of the way until an admin wants them. /npcnames clear takes them back:
 //
@@ -324,10 +324,6 @@ static void NN_Cmd_f( void ) {
 	}
 	if ( cls.state != CA_ACTIVE || com_sv_running->integer ) {
 		Com_Printf( "npcnames: only on an RPMod server\n" );
-		return;
-	}
-	if ( !CL_RpHooks_Experimental() ) {
-		Com_Printf( "npcnames: needs experimental on (/rpexperimental on)\n" );
 		return;
 	}
 	if ( !CL_RpAdmin_Allow( "npcnames", "npcnames" ) )

@@ -2754,10 +2754,6 @@ static qboolean CM_Send( const cmCine_t *c, int to ) {
 
 	if ( cls.state != CA_ACTIVE )
 		return qfalse;
-	if ( !CL_RpHooks_Experimental() ) {
-		Com_Printf( S_COLOR_YELLOW "Cinematic not sent: " RP_EXPERIMENTAL_OFF " in the storyteller or NPC manager\n" );
-		return qfalse;
-	}
 	if ( !c->numShots ) {
 		Com_Printf( S_COLOR_YELLOW "Cinematic not sent: it has no shots\n" );
 		return qfalse;
@@ -10365,8 +10361,8 @@ static void CM_DrawEditor( void ) {
 		// try it
 		y = CM_BOTTOM_Y;
 		CM_Fill( x, y - 4, w, 1, cmBorder );
-		CM_Text( x, y, CL_RpHooks_Experimental() ? va( S_COLOR_GREY "%.1f s, %i shot%s, %i in it", total / 1000.0f, cm.cine.numShots, cm.cine.numShots == 1 ? "" : "s", cm.cine.numEnts )
-			: S_COLOR_GREY "For everyone: " RP_EXPERIMENTAL_LABEL, cmWhite );
+		CM_Text( x, y, va( S_COLOR_GREY "%.1f s, %i shot%s, %i in it", total / 1000.0f, cm.cine.numShots, cm.cine.numShots == 1 ? "" : "s", cm.cine.numEnts ),
+			cmWhite );
 		y += CM_ROW_H;
 		if ( CM_Button( x, y, third, cm.loop ? "Preview, loop" : cm.tlPinned && cm.tlMs < total ? va( "Preview %.1f s", cm.tlMs / 1000.0f ) : "Preview (P)", qfalse,
 			(qboolean)( total > 0 ) ) )
@@ -10379,9 +10375,9 @@ static void CM_DrawEditor( void ) {
 		if ( CM_PartsLeft() ) {
 			CM_Text( x, y + 2, va( S_COLOR_GREEN "Sending it, %i part%s to go", CM_PartsLeft(), CM_PartsLeft() == 1 ? "" : "s" ), cmWhite );
 		} else {
-			if ( CM_Button( x, y, half, "Play for everyone", qfalse, (qboolean)( total > 0 && CL_RpHooks_Experimental() ) ) && CM_Send( &cm.cine, -1 ) )
+			if ( CM_Button( x, y, half, "Play for everyone", qfalse, (qboolean)( total > 0 ) ) && CM_Send( &cm.cine, -1 ) )
 				CM_Message( S_COLOR_GREEN "Sending it to everyone: it plays once it's all there" );
-			if ( CM_Button( x + half + 4, y, half, "End for everyone", qfalse, CL_RpHooks_Experimental() ) ) {
+			if ( CM_Button( x + half + 4, y, half, "End for everyone", qfalse, qtrue ) ) {
 				CM_SendStop();
 				CM_Message( S_COLOR_GREEN "Ending it for everyone" );
 			}

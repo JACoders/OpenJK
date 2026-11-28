@@ -30,9 +30,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // then /emyes when its animation is over (or after the seconds given). They're the server's own
 // emotes, sent as typed, so everyone sees them.
 //
-// Custom emotes (experimental): an animation, and bones of it following other animations, or
+// Custom emotes: an animation, and bones of it following other animations, or
 // turned. The server knows nothing of them: they're drawn on the model by this client. An
-// admin's, with experimental on, go to everyone with this client through C1B3R (as an rpnotify hook,
+// admin's go to everyone with this client through C1B3R (as an rpnotify hook,
 // taken by cl_presence.cpp; the game's link must be approved there):
 //
 //   rpnotify -1 1 cmd:emote/<client number>/<part>/<parts>: <the emote, see AM_Encode>
@@ -1302,9 +1302,9 @@ static qboolean AM_Decode( const char *text, amCustom_t *c ) {
 	return (qboolean)( c->anim[0] != '\0' );
 }
 
-// ours, to everyone with this client: only an admin's, with experimental on
+// ours, to everyone with this client: only an admin's
 static qboolean AM_CanShare( void ) {
-	return (qboolean)( CL_RpHooks_Experimental() && CL_RpAdmin_IsAdmin() && !com_sv_running->integer );
+	return (qboolean)( CL_RpAdmin_IsAdmin() && !com_sv_running->integer );
 }
 
 static int AM_ShareAny( const amCustom_t *c );
@@ -1422,7 +1422,6 @@ static void AM_StopOwn( qboolean say ) {
 static void AM_NotShared( const amCustom_t *c ) {
 	Com_Printf( S_COLOR_YELLOW "%s: on your screen only: %s\n", c->name[0] ? c->name : "Custom emote",
 		com_sv_running->integer ? "you're on a local server"
-		: !CL_RpHooks_Experimental() ? "experimental features are off (/rpexperimental to turn them on)"
 		: "custom emotes are shared by RPMod admins, and the server shows no admin rank for you" );
 }
 
@@ -1447,7 +1446,7 @@ static void AM_PlayOwn( const amCustom_t *c, qboolean share ) {
 			Com_Printf( S_COLOR_YELLOW "%s: its last %i key%s too much to send, the others see it without\n", c->name[0] ? c->name : "Custom emote",
 				left, left == 1 ? " is" : "s are" );
 		p->shared = qtrue;
-	} else if ( share && CL_RpHooks_Experimental() && !com_sv_running->integer && !CL_RpAdmin_RankKnown() ) {
+	} else if ( share && !com_sv_running->integer && !CL_RpAdmin_RankKnown() ) {
 		// the admin rank isn't known yet (no admin tool opened on this server): asked, and shared
 		// as soon as the answer's in (AM_OwnFrame)
 		p->wantShare = qtrue;
@@ -4419,7 +4418,7 @@ static void AM_SaveCustomEdit( void ) {
 	qsort( amCustoms, amNumCustoms, sizeof( amCustoms[0] ), AM_CompareCustoms );
 	am.customSel = AM_FindCustom( am.custom.name );
 	AM_Message( va( S_COLOR_GREEN "Saved: /%s plays it%s", am.custom.name, AM_CanShare() ? ", for everyone with this client"
-		: ", on your screen (only an admin's with experimental on are shared)" ) );
+		: ", on your screen (only an admin's are shared)" ) );
 }
 
 static void AM_DeleteCustom( void ) {
@@ -4640,7 +4639,6 @@ static void AM_DrawCustomTab( amShow_t *show ) {
 	}
 	if ( AM_DangerButton( x + 138, AM_BUTTON_Y, 56, "Delete", (qboolean)( am.customSel >= 0 ) ) )
 		AM_DeleteCustom();
-	AM_TextClipped( x + 198, AM_BUTTON_Y + 2, w - 198, S_COLOR_YELLOW "experimental", amWhite );
 
 	// the picked key as its fields have it, for the preview
 	if ( am.custom.numKeys )
