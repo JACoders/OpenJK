@@ -2419,8 +2419,9 @@ static const char *CM_ActCommand( const cmCine_t *c, const cmClip_t *clip ) {
 	// an extra is this client's alone: nothing goes to the server
 	if ( !who[0] || strchr( who, ',' ) || CM_IsExtra( who ) )
 		return NULL;
+	// gone at once, no body left (RPMod 0.5.2)
 	if ( clip->kind == CM_CLIP_REMOVE )
-		return va( "npc kill %s", who );
+		return va( "npc remove %s", who );
 	if ( clip->kind == CM_CLIP_SPAWN ) {
 		if ( !clip->npcType[0] || Q_isanumber( who ) )
 			return NULL;
@@ -7104,6 +7105,12 @@ qboolean CL_Cinematic_CaptureEffect( const char *cmd, float scale ) {
 	if ( argc < 3 || ( argc > 3 && !Q_stricmp( argv[3], "bolted" ) ) ) {
 		Com_Printf( S_COLOR_YELLOW "Cinematic manager: an effect bolted to someone can't go in a cinematic; put one down at a place\n" );
 		return qtrue;
+	}
+	// a looping one's name (its targetname, RPMod 0.5.2) means nothing to a cinematic
+	if ( argc > 3 && !Q_stricmp( argv[1], "add" ) && !( isdigit( (unsigned char)argv[3][0] ) || argv[3][0] == '-' ) ) {
+		for ( int i = 3; i < argc - 1; i++ )
+			argv[i] = argv[i + 1];
+		argc--;
 	}
 	memset( f, 0, sizeof( *f ) );
 	Q_strncpyz( f->path, argv[2], sizeof( f->path ) );

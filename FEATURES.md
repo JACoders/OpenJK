@@ -64,7 +64,7 @@ Place new models, and select, move, copy and delete the ones already in the map,
 - Filter buttons to show everything, only Base or only Custom
 - Type to search across all folders at once
 - Preview the selected model before you place it
-- Your saved constructs and states are listed here too
+- Your saved constructs are listed here too
 - Click the star by a model to make it a **favorite**; the Favorites row lists them all
 
 ### Placing and editing
@@ -87,11 +87,10 @@ Place new models, and select, move, copy and delete the ones already in the map,
 - B turns the outlines off and on, for a clean look at the scene
 - With outlines off, hold O or the middle mouse button to outline only the model you aim at
 
-### Names, constructs and states
+### Names and constructs
 
-- Shift+Enter gives a name to what you place or send, e.g. "bridge", and `/modelmanager remove bridge` removes all of it later
+- Shift+Enter gives a name to what you place or send, e.g. "bridge", and `/modelmanager remove bridge` removes all of it later. The name is the models' RPMod targetname (`rpmodel add <model> bridge ...`), so the server keeps it, `rpdump` too; naming models already placed sends them again under it
 - K saves the selection as a **construct**: a group of models you can place again anywhere, in any map
-- Shift+K saves a **state**: the models you placed and their names. RPMod doesn't keep the names, so after an `rpdump load`, reload the state to get them back
 
 ## NPC Manager
 
@@ -120,8 +119,8 @@ Spawn NPCs with a live preview, and run every `/npc` command on the NPCs in the 
 - Lists every NPC in the map with its number, type and targetname, and how far it is from you
 - Select an NPC in the list, or click its label on the map
 - Apply each command to that NPC, to every NPC sharing its targetname, or to all NPCs
-- Kill (with a confirm click), kill spawners, freeze/unfreeze, set or stop an emote, follow you or another player, set a dialog, hologram on/off, and show the kill score
-- Teleport to a spot you click, in front of you, or to exact coordinates (X, Y, Z and yaw)
+- Kill or **Remove** (no death, no body; bodies go too), each with a confirm click, kill spawners, freeze/unfreeze, set or stop an emote, follow you or another player, set a dialog, hologram on/off, and show the kill score
+- Teleport to a spot you click, in front of you, **in front of a player** you pick (`npc tele <player>`: the first NPC that matches), or to exact coordinates (X, Y, Z and yaw)
 - All of RPMod's emotes in a searchable list
 - **Talk**: make the selected NPC say a line in chat, as a player would, with the name and name color you choose and the emtalk emote if you want it
 - The server's reply to each command shows right in the window
@@ -174,7 +173,7 @@ Click any surface, see what it's made of, and swap its texture for everyone on t
 - See it on the surface on your own screen first, before anyone else does
 - Click and it's done: the manager sends the matching `rpshader remap` command for you, with an optional time offset
 - A sky can only be swapped for another sky, so a remap can't break the map's sky
-- A list of everything remapped in the map, and an undo for your own remaps
+- A list of everything remapped in the map, and an undo for your own remaps. Reset and undo put a shader back with `rpshader unmap`, and **Reset all** (a second click to be sure) takes every `rpshader` remap away at once; the map's own remaps stay
 
 ### Overlays
 
@@ -248,12 +247,11 @@ Browse every effect, watch it play live, put it exactly where you want (or on so
 - J shows the move arrows over the selection here too; [ and ] change the selected ones' size
 - Effects already playing are moved with `rpeffect remove` and `rpeffect add` for you
 
-### Names, constructs and states
+### Names and constructs
 
-- Shift+Enter names a looping effect, or a selection, and `/effectmanager remove <name>` removes all of it later
+- Shift+Enter names a looping effect, or a selection, and `/effectmanager remove <name>` removes all of it later. The name is the effects' RPMod targetname, kept by the server; naming effects already playing sends them again under it
 - K saves the selection, or what's waiting to be sent, as an **effect construct** to place again anywhere
 - Constructs can hold bolted effects too: the player or NPC isn't saved, so you pick who wears them each time you use it
-- States work like the Model Manager's: save one before `rpdump`, reload it after `rpdump load` to get the names back
 
 ### Active effects and presets
 
@@ -289,7 +287,7 @@ Assemble a mission out of steps, then play it: NPCs, models, effects, sounds, mu
 
 - **Flow**: wait a number of seconds, "wait for me" until you press Continue (or `/storyteller continue`), a "when" for each kind of trigger (someone enters a map trigger, a door moves, someone says something; and under **World triggers**, someone enters a world zone or uses a world trigger), If / And / Or / Else / End if under a "when", **Switch** / **Case** / **Default** / **End switch**, **Set a variable**, **Go back** and **Mark**, play another saved story alongside (**Play story**), and run any console command
 - **Speech**: say a line in chat, as you or as one of the players on the server, a center message for everyone or one player, a notification with a countdown, NPC talk and objectives
-- **Players**: **Give** a player or everyone health, armour, ammo, weapons or items (`rpgive`)
+- **Players**: **Give** a player or everyone health, armour, ammo, weapons or items, or **take** a weapon or an item away till they respawn (`rpgive`)
 - **NPCs**: spawn an NPC, teleport NPCs, walk them along a route, and any `npc` command on them
 - **World**: place a model, play an effect, a screen effect (fade, shake...), remap a shader, a screen overlay, the sky's look, lock or unlock a door, play a sound, change the music
 - **Cinematic**: play a cinematic made in the Cinematic Manager, and wait for it to end
@@ -318,7 +316,8 @@ Assemble a mission out of steps, then play it: NPCs, models, effects, sounds, mu
 - **Dice Master rolls** ([Dice](#datapad)): **When someone rolls** waits for a roll of an action (by its name, or any), by who you say, of a result if it matters (a success or better, a critical failure...). **Ask for a roll** asks a player (who set it off, or by name) to roll an action of a system you run, against its DC or yours, and waits for it (giving up after the seconds you set). **If the roll was** at least, at most or exactly Success (or a critical one, a failure) branches on it, and **Go back** lets them try again: "When someone says *push*", "Ask for a roll: Telekinesis, DC 15", "If the roll was at least Success", centre message "it moves", "Else", "it doesn't", "End if"
 - **Center message** can start lower down: at the **bottom** of the screen, or a number of **lines down**. **Typewriter** shows it a letter at a time, with a sound before each (picked in the sound manager, *sound/interface/sub_select* to start with), this many ms apart; like every step, its commands are paced by the server's flood protection
 - Map triggers and doors are picked where you stand or aim, in a free camera, or from a list
-- The **Notification** step shows a line in the top left corner with `rpnotify`, for everyone or one player; give it a countdown and it shows the seconds left, live (`<timer>`)
+- The **Notification** step shows a line in the top left corner with `rpnotify`, for everyone or one player; give it a countdown and it shows the seconds left, live (`<timer>`). **Do: clear them** takes every notification off their screens instead (`rpnotify <who> clear`)
+- **Several players**: the player of Give, Center message and Notification can be a list, commas between them: `Rex,who set it off,3`
 - The **Lock** step locks a door or a trigger to a rank with `rplock`, or unlocks it, picked in the Map Editor's Locks tab
 
 ### Tabs and multiselect
@@ -362,7 +361,7 @@ Make a whole cut scene on one timeline, the camera's shots and what the players 
   - **Spawn**: the NPC appears at that moment, of the type and team you pick, where you aim, with the row's targetname, so its moves and lines can follow; sent when it's played for everyone (the NPC manager's spawn)
   - **Look**: how they look for as long as you drag it, their **face** (talking, smiling, frowning, alert, eyes closed), and what they hold: any model in the right or left hand (a blaster, a datapad, a cup), turned to sit right; **hidden**, their **size** from 25% to 400% (standing on the same floor, their saber still in hand), **drawn as** a hologram or cloaked, or with a shell over them (force glow, light side, dark side, electric, red or yellow glow, force protect), and their **saber**: off, another colour, its blades longer or shorter. Seen on screens with this client; a saber that's off can't be lit this way
   - **Force**: a force power at someone else in it, for as long as you drag it: lightning (one hand or both), drain, grip, push, pull, heal or rage. Its effect plays from their hands to the one it's at, again and again while it lasts, and both of them act it if you like: the lightning pose and the one hit covering their ears, a grip and a choke. Only seen, on screens with this client; no one is hurt
-  - **Remove**: the NPC is taken out of the game at that moment (`npc kill`), and nothing after it moves it
+  - **Remove**: the NPC is taken out of the game at that moment (`npc remove`, no body left), and nothing after it moves it
   - **Record**: act it out yourself after a 3-2-1, moving, jumping, swinging your saber, using the force, and press *F10* (or `cl_cinRecordKey`) to stop: they do exactly that from where they are at that moment, up to 30 s. While you record someone else you see through their eyes, where they are and the way they face, wherever you stand and face yourself, moving as you move, and the rest of the cinematic plays along in time, other recordings included, so you can fight or talk with them; you still bump into the walls where you really are, so act it out in the open
 - Blades that meet anywhere along them while a cinematic plays clash, sparks and a ring, fast swings too; a blade through someone else cuts them, sparks and a hiss
 - A recording keeps what you are heard doing: saber swings, igniting it, jumps, rolls

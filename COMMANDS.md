@@ -32,8 +32,6 @@ The console commands, keys and settings this client adds. What each feature does
 - `/modelmanager load <name>` picks up a saved construct to place it
 - `/modelmanager names` lists the names you've given to models
 - `/modelmanager remove <name>` removes the models with that name from the map
-- `/modelmanager savestate <name>` saves the models you placed or named, and their names
-- `/modelmanager reloadstate <name>` gives the models of a state their names back, after `rpdump load`
 - `/modelmanager scale <percent>` sets the scale of the selection, or of new models
 - `/modelmanager solid <0|1>` sets whether the selection, or new models, are solid
 - `/modelmanager angles <pitch> <yaw> <roll>` sets the angles of the selection, or of new models
@@ -56,7 +54,7 @@ The console commands, keys and settings this client adds. What each feature does
 - `G` cycle the snapping presets
 - `B` outlines on/off; hold `O` or the middle mouse button to outline the model you aim at
 - `V` copy, `Del` delete, `U` undo
-- `K / Shift+K` save the selection as a construct / save the state
+- `K` saves the selection as a construct
 - `I` send each change as you make it / on Enter
 - `L` read the map's models again
 - `WASD, Space, C` fly (Shift fast, Ctrl slow)
@@ -102,8 +100,6 @@ The console commands, keys and settings this client adds. What each feature does
 - `/effectmanager loadconstruct <name>` shows a saved construct, ready to use
 - `/effectmanager names` lists the names you've given to effects
 - `/effectmanager remove <name>` removes the effects with that name from the map
-- `/effectmanager savestate <name>` saves the effects you sent or named, and their names
-- `/effectmanager reloadstate <name>` gives the effects of a state their names back, after `rpdump load`
 - `/effectmanager reindex` rescans for effects, e.g. after installing a new pk3
 - `/effectmanager close` closes the manager
 

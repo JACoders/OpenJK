@@ -673,6 +673,10 @@ qboolean CL_ModelManager_FilterEntity( const refEntity_t *ent );
 void CL_ModelManager_RenderScene( const refdef_t *fd );
 qboolean CL_ModelManager_Camera( vec3_t origin, vec3_t angles );
 qboolean CL_ModelManager_ServerPrint( const char *text );
+// RPMod 0.5.2 lists: "targetname: X" and "[state]" cut off a list line, the targetname kept
+void CL_RpListSuffix( char *line, char *targetname, int size );
+// why a name can't be an rpmodel or rpeffect targetname, NULL when it can
+const char *CL_RpTargetnameProblem( const char *name, qboolean effect );
 void CL_ModelManager_Draw( void );
 
 //

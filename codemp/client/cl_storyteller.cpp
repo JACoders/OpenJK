@@ -172,7 +172,7 @@ typedef struct {
 
 #define ST_GIVE_WEAPONS		"stun_baton|melee|saber|blaster_pistol|concussion_rifle|bryar_pistol|blaster|disruptor|bowcaster|repeater|demp2|flechette|rocket_launcher|thermal|trip_mine|det_pack|all"
 #define ST_GIVE_ITEMS		"seeker|shield|medpac|medpac_big|binoculars|sentry_gun|jetpack|healthdisp|ammodisp|eweb_holdable|cloak|all"
-#define ST_NPC_COMMANDS		"kill|freeze|unfreeze|emote|stop emote|follow me|stop following|dialog|no dialog|hologram|projector|no hologram"
+#define ST_NPC_COMMANDS		"kill|remove|freeze|unfreeze|emote|stop emote|follow me|stop following|dialog|no dialog|hologram|projector|no hologram"
 
 // an If's fields, And's and Or's too: what it looks at (field 0) and how. A variable: its name in
 // Which (1), how it compares in How many (8), with what in Name (3)
@@ -253,11 +253,12 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 		{ "Typewriter", ST_K_CHOICE, "no", "no|yes" },
 		{ "Letter ms", ST_K_NUMBER, "100", NULL },
 		{ "Sound", ST_K_TEXT, "sound/interface/sub_select", NULL } } },
-	{ "notify", "Notification", "Speech", "Shows the text in the top left corner with rpnotify, for everyone (all), one player or who set it off, this many seconds. A countdown is a live count of the seconds left (rpnotify's <timer>), on each player's screen; or type <timer> in the text where it goes.", -1, -1, 4, {
+	{ "notify", "Notification", "Speech", "Shows the text in the top left corner with rpnotify, for everyone (all), one player, several (commas between them) or who set it off, this many seconds. A countdown is a live count of the seconds left (rpnotify's <timer>), on each player's screen; or type <timer> in the text where it goes. Do: clear them takes every notification off their screens instead.", -1, -1, 5, {
 		{ "Who", ST_K_TEXT, "all", NULL },
 		{ "Seconds", ST_K_NUMBER, "10", NULL },
 		{ "Text", ST_K_TEXT, "", NULL },
-		{ "Countdown", ST_K_CHOICE, "no", "no|after the text|before the text" } } },
+		{ "Countdown", ST_K_CHOICE, "no", "no|after the text|before the text" },
+		{ "Do", ST_K_CHOICE, "show it", "show it|clear them" } } },
 	{ "npctalk", "NPC talk", "Speech", "The NPC says it in chat, as a player would, for everyone with this client (sent through C1B3R). The emote is played on the NPC with npc emote.", -1, -1, 5, {
 		{ "NPC", ST_K_TEXT, "", NULL },
 		{ "Name", ST_K_TEXT, "", NULL },
@@ -267,9 +268,9 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 	{ "objective", "Objective", "Speech", "Adds to the mission's objectives, listed on the left while Esc is up, for everyone with this client (sent through C1B3R). Done strikes one through; it and undone and remove take its number or its text. Clear takes them all, or with done only the struck ones.", -1, -1, 2, {
 		{ "Do", ST_K_CHOICE, "add", "add|done|undone|remove|clear|title" },
 		{ "Text", ST_K_TEXT, "", NULL } } },
-	{ "give", "Give", "Players", "Gives a player, or everyone (all), health, armour, ammo, weapons or items with rpgive. An amount for health, armour or ammo is what it's set to; none fills it up. Player who set it off gives it to whoever set off the When before it (or used the world trigger).", -1, -1, 5, {
+	{ "give", "Give", "Players", "Gives a player, several (commas between them), or everyone (all), health, armour, ammo, weapons or items with rpgive, or takes a weapon or an item away (till they respawn). An amount for health, armour or ammo is what it's set to; none fills it up. Player who set it off gives it to whoever set off the When before it (or used the world trigger).", -1, -1, 5, {
 		{ "Player", ST_K_TEXT, "all", NULL },
-		{ "Give", ST_K_CHOICE, "weapon", "weapon|item|health|armor|ammo|all" },
+		{ "Give", ST_K_CHOICE, "weapon", "weapon|item|health|armor|ammo|all|take a weapon|take an item" },
 		{ "Amount", ST_K_NUMBER, "", NULL },
 		{ "Weapon", ST_K_CHOICE, "blaster", ST_GIVE_WEAPONS },
 		{ "Item", ST_K_CHOICE, "medpac", ST_GIVE_ITEMS } } },
@@ -299,7 +300,7 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 		{ "Route", ST_K_TEXT, "", NULL },
 		{ "Pace", ST_K_CHOICE, "walk", "walk|run" },
 		{ "Loop", ST_K_CHOICE, "no", "no|yes" } } },
-	{ "model", "Place model", "World", "Places a model at the spot with rpmodel add, as the model manager does. Scale is in percent. A name gives it one in the model manager, as Shift+Enter does there: later steps, and modelmanager remove <name>, find it by it.", 1, 5, 10, {
+	{ "model", "Place model", "World", "Places a model at the spot with rpmodel add, as the model manager does. Scale is in percent. A name is its targetname on the server, as Shift+Enter gives in the model manager: later steps, rpmodel remove <name> and modelmanager remove <name> find it by it.", 1, 5, 10, {
 		{ "Model", ST_K_TEXT, "", NULL },
 		{ "X", ST_K_NUMBER, "", NULL },
 		{ "Y", ST_K_NUMBER, "", NULL },
@@ -323,7 +324,7 @@ static const stActionDef_t stActions[ST_NUM_ACTIONS] = {
 		{ "Effect", ST_K_CHOICE, "fade out", "fade out|fade in|alarm|stop alarm|camera shake" },
 		{ "Intensity", ST_K_NUMBER, "5", NULL },
 		{ "Duration", ST_K_NUMBER, "2", NULL } } },
-	{ "shader", "Remap shader", "World", "Swaps a shader for another with rpshader remap, as the shader manager does.", -1, -1, 3, {
+	{ "shader", "Remap shader", "World", "Swaps a shader for another with rpshader remap, as the shader manager does. With no shader to put instead, it puts the shader back as it was (rpshader unmap).", -1, -1, 3, {
 		{ "From", ST_K_TEXT, "", NULL },
 		{ "To", ST_K_TEXT, "", NULL },
 		{ "Time offset", ST_K_NUMBER, "", NULL } } },
@@ -1003,11 +1004,14 @@ static qboolean ST_FieldShown( const stStep_t *s, int field ) {
 	if ( s->action == ST_A_GIVE ) {
 		switch ( field ) {
 		case 2:		return (qboolean)( !Q_stricmp( s->values[1], "health" ) || !Q_stricmp( s->values[1], "armor" ) || !Q_stricmp( s->values[1], "ammo" ) );
-		case 3:		return (qboolean)!Q_stricmp( s->values[1], "weapon" );
-		case 4:		return (qboolean)!Q_stricmp( s->values[1], "item" );
+		case 3:		return (qboolean)( !Q_stricmp( s->values[1], "weapon" ) || !Q_stricmp( s->values[1], "take a weapon" ) );
+		case 4:		return (qboolean)( !Q_stricmp( s->values[1], "item" ) || !Q_stricmp( s->values[1], "take an item" ) );
 		default:	return qtrue;
 		}
 	}
+	// clearing the notifications: only who
+	if ( s->action == ST_A_NOTIFY && field >= 1 && field <= 3 )
+		return (qboolean)Q_stricmp( s->values[4], "clear them" );
 	if ( s->action == ST_A_SOUND ) {
 		if ( field == 3 )
 			return (qboolean)!Q_stricmp( s->values[2], "player" );
@@ -1278,14 +1282,6 @@ static const char *ST_StepExtra( const stStep_t *s, qboolean *local ) {
 	static char cmd[MAX_STRING_CHARS];
 
 	*local = qfalse;
-	// a model placed with a name: the model manager names it once the server lists it
-	if ( s->action == ST_A_MODEL && s->values[9][0] && s->values[0][0] ) {
-		*local = qtrue;
-		Com_sprintf( cmd, sizeof( cmd ), "modelmanager stated %s %s %s %s %s %s %s %s %i %i 1", s->values[9], s->values[0],
-			s->values[1], s->values[2], s->values[3], s->values[4][0] ? s->values[4] : "0", s->values[5][0] ? s->values[5] : "0",
-			s->values[6][0] ? s->values[6] : "0", s->values[7][0] ? atoi( s->values[7] ) : 100, Q_stricmp( s->values[8], "no" ) ? 1 : 0 );
-		return cmd;
-	}
 	if ( s->action != ST_A_NPC_TALK || !ST_HasEmote( s ) )
 		return NULL;
 	Com_sprintf( cmd, sizeof( cmd ), "npc emote %s %s", s->values[3], s->values[0] );
@@ -1373,14 +1369,12 @@ static int ST_PlayerNamed( const char *who ) {
 	return -1;
 }
 
-// a step's player as its command takes it: who set it off made their number. Only looked at, it
+// one player of a step's player field: who set it off made their number. Only looked at, it
 // stands as player 0, found when it's played; NULL and why if no player set it off
-static const char *ST_Target( const char *value, const char *def, const char **error ) {
+static const char *ST_OneTarget( const char *value, const char **error ) {
 	static char num[16], why[MAX_STRING_CHARS];
 	int n;
 
-	if ( !value[0] )
-		return def;
 	if ( !ST_IsBy( value ) )
 		return value;
 	if ( !stBy ) {
@@ -1397,6 +1391,50 @@ static const char *ST_Target( const char *value, const char *def, const char **e
 	}
 	Com_sprintf( num, sizeof( num ), "%i", n );
 	return num;
+}
+
+// a step's players as the command takes them: one, all, or several with commas between them
+// (RPMod 0.5.2: "Rex,who set it off,3"), each as ST_OneTarget makes it. Sent as one argument, no
+// spaces after the commas, in quotes when a name has spaces
+static const char *ST_Target( const char *value, const char *def, const char **error ) {
+	static char out[MAX_STRING_CHARS];
+	char list[MAX_STRING_CHARS], *entry, *next;
+	int count = 0;
+
+	if ( !value[0] )
+		return def;
+	Q_strncpyz( list, value, sizeof( list ) );
+	out[0] = '\0';
+	for ( entry = list; entry; entry = next ) {
+		const char *one;
+		int len;
+
+		next = strchr( entry, ',' );
+		if ( next )
+			*next++ = '\0';
+		while ( *entry == ' ' )
+			entry++;
+		for ( len = strlen( entry ); len > 0 && entry[len - 1] == ' '; len-- )
+			entry[len - 1] = '\0';
+		if ( !entry[0] )
+			continue;
+		if ( ( next || count ) && ( !Q_stricmp( entry, "all" ) || !strcmp( entry, "-1" ) ) ) {
+			*error = "all can't be in a list of players";
+			return NULL;
+		}
+		if ( !( one = ST_OneTarget( entry, error ) ) )
+			return NULL;
+		if ( count++ )
+			Q_strcat( out, sizeof( out ), "," );
+		Q_strcat( out, sizeof( out ), one );
+	}
+	if ( !count )
+		return def;
+	if ( strchr( out, ' ' ) ) {
+		Q_strncpyz( list, out, sizeof( list ) );
+		Com_sprintf( out, sizeof( out ), "\"%s\"", list );
+	}
+	return out;
 }
 
 // what a step sends: a server command, or with *local a console command; NULL and why if it can't
@@ -1502,9 +1540,15 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 		return NULL;
 
 	case ST_A_NOTIFY: {
-		// rpnotify <player|all|-1> <seconds> <message>, <timer> counting down in it
+		// rpnotify <player|all|-1> <seconds> <message>, <timer> counting down in it; or clear
 		char text[ST_VALUE_LEN + 16];
 
+		if ( !Q_stricmp( v[4], "clear them" ) ) {
+			if ( !( value = ST_Target( v[0], "all", error ) ) )
+				return NULL;
+			Com_sprintf( cmd, sizeof( cmd ), "rpnotify %s clear", value );
+			return cmd;
+		}
 		if ( ST_Number( s, 1 ) <= 0 ) {
 			*error = "Give it some seconds";
 			return NULL;
@@ -1582,19 +1626,22 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 		return CL_RpHooks_NpcTalkCommand( v[0], v[1], v[2], ST_HasEmote( s ) ? v[3] : "", v[4] );
 
 	case ST_A_GIVE: {
-		// rpgive <player|all|-1> all | health|armor|ammo [amount] | weapon <name|all> | item <name|all>
+		// rpgive <player|all|-1> all | health|armor|ammo [amount] | weapon [remove] <name|all> | item [remove] <name|all>
 		const char *who = ST_Target( v[0], "all", error );
+		const qboolean take = (qboolean)!Q_stricmpn( v[1], "take ", 5 );
+		const qboolean weapon = (qboolean)( !Q_stricmp( v[1], "weapon" ) || !Q_stricmp( v[1], "take a weapon" ) );
 
 		if ( !who )
 			return NULL;
-		if ( !Q_stricmp( v[1], "weapon" ) || !Q_stricmp( v[1], "item" ) ) {
-			const char *name = !Q_stricmp( v[1], "weapon" ) ? v[3] : v[4];
+		if ( weapon || !Q_stricmp( v[1], "item" ) || !Q_stricmp( v[1], "take an item" ) ) {
+			const char *name = weapon ? v[3] : v[4];
 
 			if ( !name[0] ) {
-				*error = !Q_stricmp( v[1], "weapon" ) ? "Pick the weapon" : "Pick the item";
+				*error = weapon ? "Pick the weapon" : "Pick the item";
 				return NULL;
 			}
-			Com_sprintf( cmd, sizeof( cmd ), "rpgive %s %s %s", who, v[1], name );
+			// taken till they respawn
+			Com_sprintf( cmd, sizeof( cmd ), "rpgive %s %s %s%s", who, weapon ? "weapon" : "item", take ? "remove " : "", name );
 		} else if ( Q_stricmp( v[1], "all" ) && v[2][0] ) {
 			if ( ST_Number( s, 2 ) < 0 ) {
 				*error = "The amount is 0 or more; none fills it up";
@@ -1727,6 +1774,7 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 			return NULL;
 		}
 		if ( !Q_stricmp( value, "kill" ) )					Com_sprintf( cmd, sizeof( cmd ), "npc kill %s", v[0] );
+		else if ( !Q_stricmp( value, "remove" ) )			Com_sprintf( cmd, sizeof( cmd ), "npc remove %s", v[0] );	// no body
 		else if ( !Q_stricmp( value, "freeze" ) )			Com_sprintf( cmd, sizeof( cmd ), "npc freeze %s 1", v[0] );
 		else if ( !Q_stricmp( value, "unfreeze" ) )			Com_sprintf( cmd, sizeof( cmd ), "npc freeze %s 0", v[0] );
 		else if ( !Q_stricmp( value, "emote" ) )			Com_sprintf( cmd, sizeof( cmd ), "npc emote %s %s", v[2], v[0] );
@@ -1745,7 +1793,16 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 			*error = "Type the model, e.g. models/map_objects/imperial/crate_banded.md3";
 			return NULL;
 		}
-		Com_sprintf( cmd, sizeof( cmd ), "rpmodel add %s %s %i %i %i %i %i", v[0], ST_PosArgs( s ),
+		// its name is its targetname (RPMod 0.5.2), right after the model
+		if ( v[9][0] ) {
+			const char *problem = CL_RpTargetnameProblem( v[9], qfalse );
+
+			if ( problem ) {
+				*error = problem;
+				return NULL;
+			}
+		}
+		Com_sprintf( cmd, sizeof( cmd ), "rpmodel add %s%s%s %s %i %i %i %i %i", v[0], v[9][0] ? " " : "", v[9], ST_PosArgs( s ),
 			ST_Round( AngleNormalize360( ST_Number( s, 4 ) ) ), ST_Round( AngleNormalize360( ST_Number( s, 5 ) ) ),
 			ST_Round( AngleNormalize360( ST_Number( s, 6 ) ) ), v[7][0] ? ST_Round( ST_Number( s, 7 ) ) : 100,
 			Q_stricmp( v[8], "no" ) ? 1 : 0 );
@@ -1832,11 +1889,14 @@ static const char *ST_StepCommand( const stStep_t *s, qboolean *local, const cha
 		return cmd;
 
 	case ST_A_SHADER:
-		if ( !v[0][0] || !v[1][0] ) {
-			*error = "Type the shader to swap, and the one to put instead";
+		if ( !v[0][0] ) {
+			*error = "Type the shader to swap, and the one to put instead (none puts it back)";
 			return NULL;
 		}
-		if ( v[2][0] )
+		// none, or itself: back to the map's own
+		if ( !v[1][0] || !Q_stricmp( v[0], v[1] ) )
+			Com_sprintf( cmd, sizeof( cmd ), "rpshader unmap %s", v[0] );
+		else if ( v[2][0] )
 			Com_sprintf( cmd, sizeof( cmd ), "rpshader remap %s %s %s", v[0], v[1], v[2] );
 		else
 			Com_sprintf( cmd, sizeof( cmd ), "rpshader remap %s %s", v[0], v[1] );
@@ -2722,6 +2782,10 @@ static const char *ST_StepSummary( const stStep_t *s ) {
 		Com_sprintf( buf, sizeof( buf ), "Mark %s", s->values[0][0] ? s->values[0] : "?" );
 		break;
 	case ST_A_NOTIFY:
+		if ( !Q_stricmp( s->values[4], "clear them" ) ) {
+			Com_sprintf( buf, sizeof( buf ), "Clear the notifications of %s", s->values[0][0] ? s->values[0] : "all" );
+			break;
+		}
 		Com_sprintf( buf, sizeof( buf ), "Notify %s, %s s%s: %s", s->values[0][0] ? s->values[0] : "all", s->values[1],
 			Q_stricmp( s->values[3], "no" ) || Q_stristr( s->values[2], "<timer>" ) ? ", counting down" : "", s->values[2] );
 		break;
@@ -2747,6 +2811,12 @@ static const char *ST_StepSummary( const stStep_t *s ) {
 		Com_sprintf( buf, sizeof( buf ), "%s: %s", s->values[1][0] ? s->values[1] : s->values[0][0] ? s->values[0] : "?", s->values[4] );
 		break;
 	case ST_A_GIVE:
+		if ( !Q_stricmpn( s->values[1], "take ", 5 ) ) {
+			const qboolean weapon = (qboolean)!Q_stricmp( s->values[1], "take a weapon" );
+
+			Com_sprintf( buf, sizeof( buf ), "Take %s from %s", weapon ? s->values[3] : s->values[4], s->values[0][0] ? s->values[0] : "all" );
+			break;
+		}
 		Com_sprintf( buf, sizeof( buf ), "Give %s %s%s%s", s->values[0][0] ? s->values[0] : "all", s->values[1],
 			!Q_stricmp( s->values[1], "weapon" ) || !Q_stricmp( s->values[1], "item" ) || s->values[2][0] ? " " : "",
 			!Q_stricmp( s->values[1], "weapon" ) ? s->values[3] : !Q_stricmp( s->values[1], "item" ) ? s->values[4]
@@ -2783,7 +2853,7 @@ static const char *ST_StepSummary( const stStep_t *s ) {
 		Com_sprintf( buf, sizeof( buf ), "Screen: %s", s->values[0] );
 		break;
 	case ST_A_SHADER:
-		Com_sprintf( buf, sizeof( buf ), "Remap %s", s->values[0][0] ? s->values[0] : "?" );
+		Com_sprintf( buf, sizeof( buf ), !s->values[1][0] || !Q_stricmp( s->values[0], s->values[1] ) ? "Put %s back" : "Remap %s", s->values[0][0] ? s->values[0] : "?" );
 		break;
 	case ST_A_SAY:
 		if ( ST_IsBy( s->values[1] ) )
@@ -5162,8 +5232,8 @@ static qboolean ST_NpcStep( char **argv, int argc, stStep_t *s ) {
 		return qtrue;
 	}
 
-	if ( !Q_stricmp( verb, "kill" ) && argc == 3 && Q_stricmp( target, "spawners" ) ) {
-		command = "kill";
+	if ( ( !Q_stricmp( verb, "kill" ) || !Q_stricmp( verb, "remove" ) ) && argc == 3 && Q_stricmp( target, "spawners" ) ) {
+		command = !Q_stricmp( verb, "kill" ) ? "kill" : "remove";
 	} else if ( !Q_stricmp( verb, "freeze" ) && argc == 4 && ( !strcmp( argv[3], "1" ) || !strcmp( argv[3], "0" ) ) ) {
 		command = !strcmp( argv[3], "1" ) ? "freeze" : "unfreeze";
 		target = argv[2];
@@ -5267,6 +5337,14 @@ static void ST_StepFromCommand( const char *cmd, stStep_t *s ) {
 	argc = ST_SplitLine( line, argv, ARRAY_LEN( argv ) );
 
 	// rpnotify <who> <seconds> <text>, not a hook
+	// rpnotify <who> clear
+	if ( argc == 3 && !Q_stricmp( argv[0], "rpnotify" ) && !Q_stricmp( argv[2], "clear" ) ) {
+		s->action = ST_A_NOTIFY;
+		ST_SetDefaults( s );
+		Q_strncpyz( s->values[0], argv[1], ST_VALUE_LEN );
+		Q_strncpyz( s->values[4], "clear them", ST_VALUE_LEN );
+		return;
+	}
 	if ( argc >= 4 && !Q_stricmp( argv[0], "rpnotify" ) && ST_IsNumber( argv[2] ) && !Q_stristr( cmd, "cmd:" ) ) {
 		s->action = ST_A_NOTIFY;
 		ST_SetDefaults( s );
@@ -5317,13 +5395,21 @@ static void ST_StepFromCommand( const char *cmd, stStep_t *s ) {
 		return;
 	}
 
-	// rpmodel add <model> <x y z> <pitch yaw roll> <scale> <solid>
-	if ( argc == 10 && !Q_stricmp( argv[0], "rpmodel" ) && !Q_stricmp( argv[1], "add" ) && ST_AllNumbers( argv, 3, 10 ) ) {
-		s->action = ST_A_MODEL;
-		for ( int i = 0; i < 8; i++ )
-			Q_strncpyz( s->values[i], argv[i + 2], ST_VALUE_LEN );
-		Q_strncpyz( s->values[8], atoi( argv[9] ) ? "yes" : "no", ST_VALUE_LEN );
-		return;
+	// rpmodel add <model> [<targetname>] <x y z> <pitch yaw roll> <scale> [<solid>]
+	if ( argc >= 10 && argc <= 12 && !Q_stricmp( argv[0], "rpmodel" ) && !Q_stricmp( argv[1], "add" ) ) {
+		const int at = ST_IsNumber( argv[3] ) ? 3 : 4;	// the model's x
+		const int numbers = argc - at;
+
+		if ( ( numbers == 7 || numbers == 8 ) && ST_AllNumbers( argv, at, argc ) ) {
+			s->action = ST_A_MODEL;
+			Q_strncpyz( s->values[0], argv[2], ST_VALUE_LEN );
+			for ( int i = 0; i < 7; i++ )
+				Q_strncpyz( s->values[i + 1], argv[at + i], ST_VALUE_LEN );
+			Q_strncpyz( s->values[8], numbers == 7 || atoi( argv[at + 7] ) ? "yes" : "no", ST_VALUE_LEN );
+			if ( at == 4 )
+				Q_strncpyz( s->values[9], argv[3], ST_VALUE_LEN );
+			return;
+		}
 	}
 	// rpeffect once|add <effect> [<x y z> [<pitch yaw roll>]]; one at the player, with no spot or
 	// 0 0 0, is where the storyteller stands now
@@ -5416,6 +5502,13 @@ static void ST_StepFromCommand( const char *cmd, stStep_t *s ) {
 			Q_strncpyz( s->values[0], "play", ST_VALUE_LEN );
 			Q_strncpyz( s->values[1], argv[1], ST_VALUE_LEN );
 		}
+		return;
+	}
+	// rpshader unmap <from>: the step with nothing to put instead
+	if ( argc == 3 && !Q_stricmp( argv[0], "rpshader" ) && !Q_stricmp( argv[1], "unmap" ) && Q_stricmp( argv[2], "all" ) ) {
+		s->action = ST_A_SHADER;
+		Q_strncpyz( s->values[0], argv[2], ST_VALUE_LEN );
+		s->values[1][0] = '\0';
 		return;
 	}
 	// rpshader remap <from> <to> [<time offset>]

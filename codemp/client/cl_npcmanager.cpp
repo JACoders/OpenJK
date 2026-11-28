@@ -251,6 +251,7 @@ typedef enum {
 typedef enum {
 	NM_CONFIRM_NONE,
 	NM_CONFIRM_KILL,
+	NM_CONFIRM_REMOVE,
 	NM_CONFIRM_SPAWNERS,
 	NM_CONFIRM_CLEAR,
 	NM_CONFIRM_DELETE_ROUTE,
@@ -398,6 +399,7 @@ static struct {
 	nmTab_t		tab;
 	nmPick_t	pick;
 	nmPicker_t	picker;
+	qboolean	pickerTele;		// the player picked is who to teleport the NPC in front of, not to follow
 
 	// input; clicks and the wheel are handled where the control under them is drawn
 	float		cursorX, cursorY;
@@ -2609,6 +2611,12 @@ static void NM_ChoosePicker( int index ) {
 			NM_SendManage( va( "npc emote %s %s", item, target ), qfalse );
 		break;
 	case NM_PICKER_PLAYER:
+		if ( nm.pickerTele ) {
+			target = NM_ApplyTarget( qfalse );
+			if ( target )
+				NM_SendManage( va( "npc tele %i %s", index, target ), qtrue );
+			break;
+		}
 		target = NM_ApplyTarget( qtrue );
 		if ( target )
 			NM_SendManage( va( "npc follow %i %s", index, target ), qfalse );
@@ -4262,8 +4270,11 @@ static void NM_DrawManage( void ) {
 	w = 66;
 	y += 24;
 	NM_Label( y, "Kill" );
-	if ( NM_DangerButton( NM_CTRL_X, y, w * 2 + 4, nm.apply == NM_APPLY_ALL ? "Kill all NPCs" : "Kill", NM_CONFIRM_KILL, (qboolean)( targetAll != NULL ) ) )
+	if ( NM_DangerButton( NM_CTRL_X, y, w, nm.apply == NM_APPLY_ALL ? "Kill all" : "Kill", NM_CONFIRM_KILL, (qboolean)( targetAll != NULL ) ) )
 		NM_SendManage( va( "npc kill %s", targetAll ), qtrue );
+	// gone at once: no death, no body (bodies go too)
+	if ( NM_DangerButton( NM_CTRL_X + w + 4, y, w, nm.apply == NM_APPLY_ALL ? "Remove all" : "Remove", NM_CONFIRM_REMOVE, (qboolean)( targetAll != NULL ) ) )
+		NM_SendManage( va( "npc remove %s", targetAll ), qtrue );
 	if ( NM_DangerButton( NM_CTRL_X + ( w + 4 ) * 2, y, w * 2 + 4, "Kill all spawners", NM_CONFIRM_SPAWNERS, qtrue ) )
 		NM_SendManage( "npc kill spawners", qtrue );
 
@@ -4290,8 +4301,10 @@ static void NM_DrawManage( void ) {
 	NM_Label( y, "Follow" );
 	if ( NM_Button( NM_CTRL_X, y, w, "Me", qfalse, (qboolean)( targetAll != NULL ) ) )
 		NM_SendManage( va( "npc follow %i %s", clc.clientNum, targetAll ), qfalse );
-	if ( NM_Button( NM_CTRL_X + w + 4, y, w, "Player...", qfalse, (qboolean)( targetAll != NULL ) ) )
+	if ( NM_Button( NM_CTRL_X + w + 4, y, w, "Player...", qfalse, (qboolean)( targetAll != NULL ) ) ) {
+		nm.pickerTele = qfalse;
 		NM_OpenPicker( NM_PICKER_PLAYER );
+	}
 	if ( NM_Button( NM_CTRL_X + ( w + 4 ) * 2, y, w, "Stop", qfalse, (qboolean)( targetAll != NULL ) ) )
 		NM_SendManage( va( "npc follow none %s", targetAll ), qfalse );
 
@@ -4305,19 +4318,22 @@ static void NM_DrawManage( void ) {
 
 	y += 20;
 	NM_Label( y, "Teleport" );
-	if ( NM_Button( NM_CTRL_X, y, 88, "Pick on map...", qfalse, (qboolean)( target != NULL ) ) )
+	if ( NM_Button( NM_CTRL_X, y, 72, "On map...", qfalse, (qboolean)( target != NULL ) ) )
 		NM_StartPick( NM_PICK_TELE );
-	if ( NM_Button( NM_CTRL_X + 92, y, 88, "In front of me", qfalse, (qboolean)( target != NULL ) ) ) {
+	if ( NM_Button( NM_CTRL_X + 76, y, 72, "Before me", qfalse, (qboolean)( target != NULL ) ) ) {
 		vec3_t pos;
 		int yaw;
 
 		NM_InFrontOfPlayer( pos, &yaw );
 		NM_Teleport( pos, yaw );
 	}
-	if ( NM_Button( NM_CTRL_X + 184, y, NM_CTRL_W - 184, "Coordinates...", qfalse, (qboolean)( target != NULL ) ) )
+	// in front of a player, by RPMod (npc tele <player> <npc>): only the first NPC it finds
+	if ( NM_Button( NM_CTRL_X + 152, y, 72, "Before...", qfalse, (qboolean)( target != NULL ) ) ) {
+		nm.pickerTele = qtrue;
+		NM_OpenPicker( NM_PICKER_PLAYER );
+	}
+	if ( NM_Button( NM_CTRL_X + 228, y, NM_CTRL_W - 228, "Coords...", qfalse, (qboolean)( target != NULL ) ) )
 		NM_OpenTeleBox();
-	if ( nm.apply == NM_APPLY_ALL )
-		NM_Text( NM_CTRL_X + ( w + 4 ) * 4, y + 2, S_COLOR_GREY "not on all", nmWhite );
 
 	y += 20;
 	NM_Label( y, "Walk" );
@@ -4617,7 +4633,7 @@ static void NM_DrawPicker( void ) {
 
 	NM_Box( x, y, w, h, nmPanel );
 	NM_Fill( x + 1, y + 1, w - 2, h - 2, nmPanel );
-	NM_Text( x + 8, y + 6, titles[nm.picker], nmWhite );
+	NM_Text( x + 8, y + 6, nm.picker == NM_PICKER_PLAYER && nm.pickerTele ? "Teleport in front of a player" : titles[nm.picker], nmWhite );
 	NM_Field( NM_F_PICKER_SEARCH, x + 8, y + 22, lw, "Type to search" );
 	if ( nm.picker == NM_PICKER_PLAYER )
 		NM_RebuildPickerView();	// people come and go

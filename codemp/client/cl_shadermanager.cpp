@@ -1661,7 +1661,10 @@ static void SM_SendRemap( const char *from, const char *to, qboolean record ) {
 			sm.undoPrevious.erase( sm.undoPrevious.begin() );
 		}
 	}
-	if ( offset[0] && Q_stricmp( from, to ) )
+	// back to itself: RPMod 0.5.2 takes the remap away
+	if ( !Q_stricmp( from, to ) )
+		Com_sprintf( cmd, sizeof( cmd ), "rpshader unmap %s", from );
+	else if ( offset[0] )
 		Com_sprintf( cmd, sizeof( cmd ), "rpshader remap %s %s %s", from, to, offset );
 	else
 		Com_sprintf( cmd, sizeof( cmd ), "rpshader remap %s %s", from, to );
@@ -3465,8 +3468,24 @@ static void SM_DrawRemapsTab( float x, float y, float w ) {
 		SM_SelectShader( from );
 		sm.tab = SM_TAB_OBJECT;
 	}
-	if ( SM_Button( x + 178, y, w - 178, "Undo last", qfalse, (qboolean)!sm.undoShader.empty() ) )
+	if ( SM_Button( x + 178, y, 80, "Undo last", qfalse, (qboolean)!sm.undoShader.empty() ) )
 		SM_Undo();
+	// every rpshader remap in the map, a second click to be sure (the map's own stay)
+	{
+		static int armedAt;
+		const qboolean armed = (qboolean)( armedAt && cls.realtime - armedAt < 3000 );
+
+		if ( SM_Button( x + 262, y, w - 262, armed ? "Click again" : "Reset all", armed, (qboolean)( count > 0 ) ) ) {
+			if ( armed ) {
+				armedAt = 0;
+				SM_Send( "rpshader unmap all" );
+				sm.undoShader.clear();
+				sm.undoPrevious.clear();
+			} else {
+				armedAt = cls.realtime;
+			}
+		}
+	}
 }
 
 /*
