@@ -341,7 +341,7 @@ The console commands, keys and settings this client adds. What each feature does
 - `cl_customEmotes 0` hides the custom emotes admins share
 - `cl_discord 1` your Discord profile shows what you're playing (off by default); `cl_discordPrivate 1` your Discord status leaves out the server and your character's name
 - `cl_adminFlags 1` shows the noclip, nodraw, nonsolid and notarget line (*0* by default)
-- `ui_cameraSettings 1` shows the camera settings beside the in-game menu (Setup > Game Options > Camera Settings)
+- `ui_cameraSettings 1` shows the camera settings beside the in-game menu (Setup > OpenJK-RPMOD > Camera Settings)
 - `cl_modelFollowFront 1` keeps what's in the modelmanager's hand in front of you; `cl_modelHoldDistance` how far (128)
 - `cl_wallStick 1` keeps you on a wall you grabbed until you press jump again (`/cl_wallstick`)
 - `cl_cinRecordKey F10` the key that ends a recording in the cinematic manager

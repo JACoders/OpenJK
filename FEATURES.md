@@ -574,17 +574,17 @@ What's been put on the map, where each comes from, and all of it packed into a p
 Your Discord profile shows what you're playing: "Playing ::JEDI::", the server ("On JEDI Temple"), "Playing as" your character, the players there, the time since you joined, the map's picture (Temple, Grounds, Region and Galaxy's maps; the logo on any other), and a **Join JEDI** button.
 
 - Spoken straight to the Discord app on your computer: nothing to install, and nothing happens when Discord isn't running
-- Off until you turn it on: **Setup > Game Options > Discord Status**, or `cl_discord 1`; `cl_discordPrivate 1` leaves out the server and your character's name
+- Off until you turn it on: **Setup > OpenJK-RPMOD > Discord Status**, or `cl_discord 1`; `cl_discordPrivate 1` leaves out the server and your character's name
 
 ## Esc Menu
 
-A menu drawn by this client, with room for everything, in two looks: **Modern** or **KOTOR**. Esc still opens the game's own bar (below, **Classic**) until you pick one of them in **Setup > Game Options > Esc Menu** (or `cl_escMenu`); `/escmenu` opens it anytime.
+A menu drawn by this client, with room for everything, in two looks: **Modern** or **KOTOR**. Esc still opens the game's own bar (below, **Classic**) until you pick one of them in **Setup > OpenJK-RPMOD > Esc Menu** (or `cl_escMenu`); `/escmenu` opens it anytime.
 
 - **Modern:** the categories down the left (Game, Character, Abilities, Messages, Tools, Settings) and the picked one's entries as cards on the right, scrolled with the wheel or the bar. Type anywhere to search every entry; Esc clears the search. **Resume** and **Leave** stay at the bottom left
 - **KOTOR:** as KOTOR's in-game screens: a framed panel with tabs along the top (Character, Equipment, Inventory, Abilities, Messages, Journal, Map, Options), the tab's entries on the left and the picked one told about on the right, with **Open**. A click picks an entry, a second click (or Enter) opens it. The Character tab shows you, turning, with your name and model
 - **What's in it:** joining the game or spectating, JEDI's servers (their maps and players, **Connect**), Leave and Quit (each asks first), your Profile, Presets, Skin Select, Languages, the Effect Replacer, Special Moves, the Animation Manager, Radial Menus, the Chat Log, your datapad and its HoloNet, Comport and Pazaak, Feedback, every tool under Tools (Inventory in KOTOR), and Settings: Controls, Setup and the Renderer page (the game's own pages, opened straight there), the Camera (the same settings as the classic menu's camera panel, with **Back to defaults**), Console Settings and **Menu Style**
 - Keys: Up and Down pick, Enter opens, Tab or Left and Right change category or tab, Backspace leaves a panel, Esc closes (a panel first)
-- **Menu Style**, in its Settings or **Setup > Game Options > Esc Menu**, picks Modern, KOTOR or Classic (`cl_escMenu` 1, 2, 0). `/escmenu` opens it whichever is picked, so Classic players can still reach it
+- **Menu Style**, in its Settings or **Setup > OpenJK-RPMOD > Esc Menu**, picks Modern, KOTOR or Classic (`cl_escMenu` 1, 2, 0). `/escmenu` opens it whichever is picked, so Classic players can still reach it
 
 ## In-game Menu and Camera Settings
 
@@ -592,7 +592,7 @@ A menu drawn by this client, with room for everything, in two looks: **Modern** 
 - **TOOLS** between Quick Connect and Exit opens a panel of every tool this client adds, in the menu's own look, five a page with **Back** and **Next**: the Model, NPC, Effect, Shader, Sound, Music, Animation and Asset managers, the Map Editor, the Storyteller, the Cinematic Manager, Presets, Skin Select, Languages, Radial Menus, Console Settings and [Feedback](#feedback). Each says what it does and its command; clicked, the menu closes and the tool opens. Esc puts the panel away
 - **QUICK CONNECT** after Setup: JEDI Temple, Grounds, Region and Galaxy, each with its address and its map and players as the server says now (asked when it opens, or **Refresh**); click one, or its **Connect**, to go there
 - **Admin flags** (`cl_adminFlags 1`, off by default): when noclip, nodraw, nonsolid or notarget is turned on for you, a small line at the bottom says which are on (green) and off (red), until they're all off. They're read from the commands' replies (noclip from the game too); it hides with the HUD (`cg_draw2D 0`, `cg_drawStatus 0`), `/adminflags` lists them, `/adminflags reset` takes them all as off
-- **Setup > Game Options > Camera Settings** on shows the third person camera's settings beside the in-game menu: third person on or off, distance, angle around you, height, side, tilt, how closely it follows your aim, see-through, field of view and the HUD, and **Defaults**. While it's on, the camera keeps right behind you (`cg_thirdPersonCameraDamp 1`), so it never swings round as you turn. They're the game's own settings (`cg_thirdPerson...`, `cg_fov`)
+- **Setup > OpenJK-RPMOD > Camera Settings** on shows the third person camera's settings beside the in-game menu: third person on or off, distance, angle around you, height, side, tilt, how closely it follows your aim, see-through, field of view and the HUD, and **Defaults**. While it's on, the camera keeps right behind you (`cg_thirdPersonCameraDamp 1`), so it never swings round as you turn. They're the game's own settings (`cg_thirdPerson...`, `cg_fov`)
 - **Camera presets**: type a name under the settings and **Save** them as it; **<** and **>** go through the saved ones, each loaded as it comes up; **Delete** takes the one named out. Kept in `camerapresets.txt`, also `/campreset`
 - Nothing is shipped for it: the menus, RPMod's or the base game's, are changed as the game reads them
 
@@ -973,7 +973,7 @@ The tools share what they do with everyone with this client ("hooks": NPC walks 
 
 [TaystJK](https://github.com/taysta/TaystJK)'s Vulkan renderer comes with the game, next to the usual OpenGL one, which stays the default.
 
-- Setup's RENDERER page (under DEFAULTS, in the main menu and in game) picks it and sets what's below; Apply restarts the video with them. The rows for Vulkan's own settings show once Vulkan is picked; the effects that need **Post Effects** (`r_fbo`) show under it once it's on, and *More Settings >* at the bottom goes to a second page of them
+- Setup's RENDERER page (under DEFAULTS, in the main menu and in game) picks it and sets what's below; Apply restarts the video with them. The rows for Vulkan's own settings show once Vulkan is picked; the effects that need **Post Effects** (`r_fbo`) show under it once it's on, and *More Settings >* at the bottom goes through three more pages of them; the last has bloom's look: its strength, its threshold, what counts as bright and its colour (`r_bloom_intensity`, `r_bloom_threshold`, `r_bloom_threshold_mode`, `r_bloom_modulate`)
 - Or by hand: `/cl_renderer rd-vulkan` then `/vid_restart` switches to it, without leaving the server; `/cl_renderer rd-vanilla` and `/vid_restart` switch back
 - Anti-aliasing (`r_ext_multisample 2`, 4 or 8), bloom (`r_bloom 1`), HDR (`r_hdr`), dithering (`r_dither 1`) and a render resolution of its own (`r_renderScale`, `r_renderWidth`, `r_renderHeight`); most of them need `r_fbo 1`
 - `r_vbo 1` and `r_vbo_models 1` keep the map's and the models' surfaces on the graphics card, for more frames per second
