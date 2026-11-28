@@ -3046,6 +3046,49 @@ static void NM_KeepView( const refdef_t *fd ) {
 }
 
 // every cgame scene passes through here before reaching the renderer; qtrue if it was rendered
+static qboolean NM_TraceCursor( vec3_t out );
+
+// spawning, or putting down one NPC from the form: a see-through one shows where the crosshair is,
+// turned as it will face (not for a construct in hand, whose NPCs aren't all the form's)
+static qboolean NM_Ghosting( void ) {
+	return (qboolean)( nm.pick == NM_PICK_SPAWN || ( nm.pick == NM_PICK_PLACE && !nm.handConstruct && nm.numHand == 1 ) );
+}
+
+static void NM_AddGhost( void ) {
+	const nmType_t *t = NM_SelectedType();
+	refEntity_t ent;
+	vec3_t pos;
+	float s;
+	int yaw;
+
+	if ( !t || !NM_Ghosting() || !NM_TraceCursor( pos ) )
+		return;
+	NM_PreviewUpdate( t, NULL );
+	if ( !nm.previewG2 )
+		return;
+	if ( nm.pick == NM_PICK_PLACE )
+		NM_HandSpot( 0, pos, pos, &yaw );
+	else
+		yaw = NM_NormalizeYaw( NM_YawToView( pos ) + nm.pickYaw );
+	s = NM_PreviewScale( t ) / 100.0f;
+
+	memset( &ent, 0, sizeof( ent ) );
+	ent.reType = RT_MODEL;
+	ent.ghoul2 = nm.previewG2;
+	ent.renderfx = RF_NOSHADOW | RF_FORCE_ENT_ALPHA;
+	VectorSet( ent.angles, 0, (float)yaw, 0 );
+	AnglesToAxis( ent.angles, ent.axis );
+	// its feet on the ground under the crosshair
+	VectorCopy( pos, ent.origin );
+	ent.origin[2] -= nm.previewMins[2] * s;
+	if ( s != 1.0f )
+		VectorSet( ent.modelScale, s, s, s );
+	memcpy( ent.shaderRGBA, t->rgba, sizeof( ent.shaderRGBA ) );
+	ent.shaderRGBA[3] = 110;
+	ent.radius = 64.0f * s;
+	re->AddRefEntityToScene( &ent );
+}
+
 qboolean CL_NpcManager_RenderScene( const refdef_t *fd ) {
 	refdef_t view;
 
@@ -3080,6 +3123,7 @@ qboolean CL_NpcManager_RenderScene( const refdef_t *fd ) {
 	// the snapshot's area mask is from the player's position, the camera can be anywhere
 	memset( view.areamask, 0, sizeof( view.areamask ) );
 	NM_KeepView( &view );
+	NM_AddGhost();
 	re->RenderScene( &view );
 	return qtrue;
 }
@@ -4923,7 +4967,8 @@ void CL_NpcManager_Draw( void ) {
 	if ( !nm.open )
 		return;
 
-	if ( !nm.preview && nm.picker != NM_PICKER_MODEL && nm.previewG2 )
+	// kept while the see-through NPC is drawn with it in the world
+	if ( !nm.preview && nm.picker != NM_PICKER_MODEL && !NM_Ghosting() && nm.previewG2 )
 		NM_PreviewFree();
 
 	if ( nm.pick != NM_PICK_NONE ) {
