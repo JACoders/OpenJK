@@ -21,22 +21,452 @@
 #define AGEN_LIGHTING_SPECULAR			6
 #define AGEN_PORTAL						8
 
-#if defined(SHADER_FRAG) && defined(USE_VBO_MODEL)
-	bool needsShading( in int rgbType )
-	{
-		return rgbType >= CGEN_LIGHTING_DIFFUSE &&
-			   rgbType != CGEN_FOG &&
-			   rgbType != CGEN_CONST &&
-			   rgbType != CGEN_LIGHTMAPSTYLE;
-	}
+#if defined(SHADER_FRAG)
+    #if defined(SHADER_BASE_COLOR)
+        void CalcBaseColors( out vec4 color0, out vec4 color1, out vec4 color2, 
+                             out vec3 diffuse0, out vec3 diffuse1, out vec3 diffuse2, out vec4 base )
+        {
+            vec4 texel0, texel1, texel2;
 
-	float CalcLightAttenuation(float point, float normDist)
-	{
-		// zero light at 1.0, approximating q3 style
-		// also don't attenuate directional light
-		float attenuation = ( 0.5 * normDist - 1.5 ) * point + 1.0;
-		return clamp( attenuation, 0.0, 1.0 );
-	}
+            texel0 = texture(texture0, frag_tex_coord0);
+            diffuse0 = texel0.rgb;
+
+            #ifdef USE_FIXED_COLOR
+                const vec4 frag_color = vec4(identity_color, identity_color, identity_color, identity_alpha);
+                color0 = texel0 * frag_color;
+                diffuse0 *= frag_color.rgb; // ~sunny, required?
+            #else
+            #ifdef USE_CLX_IDENT
+                color0 = texel0;
+            #else
+                color0 = texel0 * frag_color0;
+            #endif
+            #endif
+
+            // triple-texture with non-identity colors in color1 and color2
+            #if defined(USE_TX2)
+            #ifdef USE_CL2
+                // special blend modes for non-identity colors
+                if (tex_mode == 1 || tex_mode == 2)
+                {
+                    // add
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+                    color2 = texel2 * frag_color2;
+            #endif
+            #endif
+                    base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+                }
+                else if (tex_mode == 3)
+                {
+                    // modulate by alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+                    color2 = texel2 * frag_color2;
+            #endif
+            #endif
+                    color0 *= color0.a;
+                    color1 *= color1.a;
+                    color2 *= color2.a;
+                    base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+                }
+                else if (tex_mode == 4)
+                {
+                    // modulate by 1.0-alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+                    color2 = texel2 * frag_color2;
+            #endif
+            #endif
+                    color0 *= 1.0 - color0.a;
+                    color1 *= 1.0 - color1.a;
+                    color2 *= 1.0 - color2.a;
+                    base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+                }
+                else if (tex_mode == 5)
+                {
+                    // mix by src alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+                    color2 = texel2 * frag_color2;
+            #endif
+            #endif
+                    base = mix(mix(color0, color1, color1.a), color2, color2.a);
+                }
+                else if (tex_mode == 6)
+                {
+                    // mix by 1-src alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+                    color2 = texel2 * frag_color2;
+            #endif
+            #endif
+                    base = mix(color2, mix(color1, color0, color1.a), color2.a);
+                }
+                else if (tex_mode == 7)
+                {
+                    // 0 + 2x GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+                    color2 = texel2 * frag_color2;
+            #endif
+            #endif
+                    base = (color2 + color2.a) * (color1 + color1.a) * color0;
+                }
+                else
+                {
+                    // default case, modulate
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+                    color2 = texel2 * frag_color2;
+            #endif
+            #endif
+                    base = color0 * color1 * color2;
+                }
+            #else
+                // triple-texture with identity colors (1.0) in color1 and color2
+                if (tex_mode == 1)
+                {
+                    // add (identity color0 == 1.0)
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+                    color1 = texel1;
+                    color2 = texel2;
+                    base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+                }
+                else if (tex_mode == 2)
+                {
+                    // add (color0 != 1.0)
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+                    color2 = texel2;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+                    color2 = texel2 * frag_color;
+            #else
+                    color1 = texel1 * frag_color0;
+                    color2 = texel2 * frag_color0;
+            #endif
+            #endif
+                    base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+                }
+                else
+                {
+                    // default case, modulate
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    texel2 = texture(texture2, frag_tex_coord2);
+                    diffuse1 = texel1.rgb;
+                    diffuse2 = texel2.rgb;
+                    color1 = texel1;
+                    color2 = texel2;
+                    base = color0 * color1 * color2;
+                }
+            #endif // !USE_CL2
+
+            #elif defined(USE_TX1)
+                // double-texture with non-identity colors in color1
+            #ifdef USE_CL1
+                // special blend modes for non-identity colors
+                if (tex_mode == 1 || tex_mode == 2)
+                {
+                    // add
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+            #endif
+            #endif
+                    base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+                }
+                else if (tex_mode == 3)
+                {
+                    // modulate by alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+            #endif
+            #endif
+                    color0 *= color0.a;
+                    color1 *= color1.a;
+                    base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+                }
+                else if (tex_mode == 4)
+                {
+                    // modulate by 1.0-alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+            #endif
+            #endif
+                    color0 *= 1.0 - color0.a;
+                    color1 *= 1.0 - color1.a;
+                    base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+                }
+                else if (tex_mode == 5)
+                {
+                    // mix by src alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+            #endif
+            #endif
+                    base = mix(color0, color1, color1.a);
+                }
+                else if (tex_mode == 6)
+                {
+                    // mix by 1-src alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+            #endif
+            #endif
+                    base = mix(color1, color0, color1.a);
+                }
+                else if (tex_mode == 7)
+                {
+                    // modulate color1 by color0
+                    // modulate color0 by color1.alpha
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+            #endif
+            #endif
+                    base = (color1 + color1.a) * color0;
+                }
+                else
+                {
+                    // default case, modulate
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color1;
+            #endif
+            #endif
+                    base = color0 * color1;
+                }
+            #else
+                // double-texture with identity colors (1.0) in color1
+                if (tex_mode == 1)
+                {
+                    // add (identity)
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+                    color1 = texel1;
+                    base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+                }
+                else if (tex_mode == 2)
+                {
+                    // add
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_CLX_IDENT
+                    color1 = texel1;
+            #else
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1 * frag_color0;
+            #endif
+            #endif
+                    base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+                }
+                else
+                {
+                    // modulate
+                    texel1 = texture(texture1, frag_tex_coord1);
+                    diffuse1 = texel1.rgb;
+            #ifdef USE_FIXED_COLOR
+                    color1 = texel1 * frag_color;
+            #else
+                    color1 = texel1;
+            #endif
+                    base = color0 * color1;
+                }
+            #endif // !USE_CL1
+            #endif // !USE_TX1
+        }
+    #endif
+
+	#if defined(USE_VBO_MODEL)
+		bool needsShading( in int rgbType )
+		{
+			return rgbType >= CGEN_LIGHTING_DIFFUSE &&
+				   rgbType != CGEN_FOG &&
+				   rgbType != CGEN_CONST &&
+				   rgbType != CGEN_LIGHTMAPSTYLE;
+		}
+	#endif
+
+	#if defined(USE_VBO_MODEL) || defined(VK_DLIGHT_GPU)
+		float CalcLightAttenuation(float point, float normDist)
+		{
+			// zero light at 1.0, approximating q3 style
+			// also don't attenuate directional light
+			float attenuation = ( 0.5 * normDist - 1.5 ) * point + 1.0;
+			return clamp( attenuation, 0.0, 1.0 );
+		}
+
+		vec3 CalcDynamicLightContribution(in vec3 N, in vec3 viewOrigin, in vec3 viewDir, in vec3 diffuse, in uint light_flags)
+		{
+			vec3 outColor = vec3(0.0);
+			vec3 position = viewOrigin - viewDir;
+			vec3 E = normalize(viewDir);
+
+			for (int i = 0; i < u_lights.num_lights; i++) {
+				vkUniformLightEntry_t light = u_lights.light[i];
+				float radius = light.radius;
+				vec3 L = light.origin.xyz - position;
+				float sqrLightDist = dot(L, L);
+				float radiusSqr = radius * radius;
+
+				if (sqrLightDist >= radiusSqr || sqrLightDist <= 1e-6)
+					continue;
+
+				float attenuation = 1.0 - (sqrLightDist / radiusSqr);
+				vec3 nL = normalize(L);
+
+				float NL = max(dot(N, nL), 0.0);
+				vec3 reflectance = diffuse * NL;
+
+				#if !defined(USE_CLX_IDENT) && defined(USE_VBO_MODEL)
+					//if (u_global.bundle[0].alphaGen == AGEN_LIGHTING_SPECULAR) {
+					if ((light_flags & LIGHTDEF_USE_SPECULAR) != 0u) {
+						vec3 reflected = reflect(-nL, N);
+						float specFactor = pow(max(dot(reflected, E), 0.0), 16.0);
+						reflectance = diffuse * specFactor;
+					}
+				#endif
+
+				outColor += light.color * reflectance * attenuation;
+			}
+
+			return outColor;
+		}
+	#endif
 #endif
 
 #if defined(SHADER_VERT) && defined(USE_VBO_MODEL)

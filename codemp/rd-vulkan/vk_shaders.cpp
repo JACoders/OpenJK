@@ -200,7 +200,7 @@ void vk_create_shader_modules( void )
 
 void vk_destroy_shader_modules( void )
 {
-    int i, j, k, l, m, sh_count;
+    int i, j, k, l, m, o, sh_count;
 
     sh_count = 1;
 #ifdef USE_VBO_GHOUL2
@@ -211,13 +211,15 @@ void vk_destroy_shader_modules( void )
 #endif
 
     for (i = 0; i < sh_count; i++) {
-        for (j = 0; j < 3; j++) {
-            for (k = 0; k < 2; k++) {
-                for (l = 0; l < 2; l++) {
-                    for (m = 0; m < 2; m++) {
-                        if (vk.shaders.vert.gen[i][j][k][l][m] != VK_NULL_HANDLE) {
-                            qvkDestroyShaderModule(vk.device, vk.shaders.vert.gen[i][j][k][l][m], NULL);
-                            vk.shaders.vert.gen[i][j][k][l][m] = VK_NULL_HANDLE;
+        for (o = 0; o < 2; o++) {
+            for (j = 0; j < 3; j++) {
+                for (k = 0; k < 2; k++) {
+                    for (l = 0; l < 2; l++) {
+                        for (m = 0; m < 2; m++) {
+                            if (vk.shaders.vert.gen[i][o][j][k][l][m] != VK_NULL_HANDLE) {
+                                qvkDestroyShaderModule(vk.device, vk.shaders.vert.gen[i][o][j][k][l][m], NULL);
+                                vk.shaders.vert.gen[i][o][j][k][l][m] = VK_NULL_HANDLE;
+                            }
                         }
                     }
                 }
@@ -225,12 +227,14 @@ void vk_destroy_shader_modules( void )
         }
     }
     for (i = 0; i < sh_count; i++) {
-        for (j = 0; j < 3; j++) {
-            for (k = 0; k < 2; k++) {
-                for (l = 0; l < 2; l++) {
-                    if (vk.shaders.frag.gen[i][j][k][l] != VK_NULL_HANDLE) {
-                        qvkDestroyShaderModule(vk.device, vk.shaders.frag.gen[i][j][k][l], NULL);
-                        vk.shaders.frag.gen[i][j][k][l] = VK_NULL_HANDLE;
+        for (o = 0; o < 2; o++) {
+            for (j = 0; j < 3; j++) {
+                for (k = 0; k < 2; k++) {
+                    for (l = 0; l < 2; l++) {
+                        if (vk.shaders.frag.gen[i][o][j][k][l] != VK_NULL_HANDLE) {
+                            qvkDestroyShaderModule(vk.device, vk.shaders.frag.gen[i][o][j][k][l], NULL);
+                            vk.shaders.frag.gen[i][o][j][k][l] = VK_NULL_HANDLE;
+                        }
                     }
                 }
             }
@@ -249,28 +253,32 @@ void vk_destroy_shader_modules( void )
         }
     }
     for ( i = 0; i < sh_count; i++ ) {
-        for ( j = 0; j < 2; j++ ) {
-	        for ( k = 0; k < 2; k++ ) {
-			    for ( l = 0; l < 2; l++ ) {
-				    qvkDestroyShaderModule( vk.device, vk.shaders.vert.ident1[i][j][k][l], NULL );
-				    vk.shaders.vert.ident1[i][j][k][l] = VK_NULL_HANDLE;
-			    }
-			    qvkDestroyShaderModule( vk.device, vk.shaders.frag.ident1[i][j][k], NULL );
-			    vk.shaders.frag.ident1[i][j][k] = VK_NULL_HANDLE;
-		    }
-	    }
+        for (o = 0; o < 2; o++) {
+            for ( j = 0; j < 2; j++ ) {
+	            for ( k = 0; k < 2; k++ ) {
+			        for ( l = 0; l < 2; l++ ) {
+				        qvkDestroyShaderModule( vk.device, vk.shaders.vert.ident1[i][o][j][k][l], NULL );
+				        vk.shaders.vert.ident1[i][o][j][k][l] = VK_NULL_HANDLE;
+			        }
+			        qvkDestroyShaderModule( vk.device, vk.shaders.frag.ident1[i][o][j][k], NULL );
+			        vk.shaders.frag.ident1[i][o][j][k] = VK_NULL_HANDLE;
+		        }
+	        }
+        }
     }
     for ( i = 0; i < sh_count; i++ ) {
-	    for ( j = 0; j < 2; j++ ) {
-		    for ( k = 0; k < 2; k++ ) {
-			    for ( l = 0; l < 2; l++ ) {
-				    qvkDestroyShaderModule( vk.device, vk.shaders.vert.fixed[i][j][k][l], NULL );
-				    vk.shaders.vert.fixed[i][j][k][l] = VK_NULL_HANDLE;
-			    }
-			    qvkDestroyShaderModule( vk.device, vk.shaders.frag.fixed[i][j][k], NULL );
-			    vk.shaders.frag.fixed[i][j][k] = VK_NULL_HANDLE;
-		    }
-	    }
+        for (o = 0; o < 2; o++) {
+	        for ( j = 0; j < 2; j++ ) {
+		        for ( k = 0; k < 2; k++ ) {
+			        for ( l = 0; l < 2; l++ ) {
+				        qvkDestroyShaderModule( vk.device, vk.shaders.vert.fixed[i][o][j][k][l], NULL );
+				        vk.shaders.vert.fixed[i][o][j][k][l] = VK_NULL_HANDLE;
+			        }
+			        qvkDestroyShaderModule( vk.device, vk.shaders.frag.fixed[i][o][j][k], NULL );
+			        vk.shaders.frag.fixed[i][o][j][k] = VK_NULL_HANDLE;
+		        }
+	        }
+        }
     }
 
     for (i = 0; i < 2; i++) {

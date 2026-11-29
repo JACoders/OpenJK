@@ -26,6 +26,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #define USE_OPENJK
 
+#define VK_DLIGHT_GPU
+
 #define USE_VBO					// store static world geometry in VBO
 
 #ifdef USE_VBO
@@ -1960,6 +1962,9 @@ extern cvar_t	*r_bloom_modulate;
 extern cvar_t	*r_renderWidth;
 extern cvar_t	*r_renderHeight;
 extern cvar_t	*r_renderScale;
+#ifdef VK_DLIGHT_GPU
+extern cvar_t	*r_dlightMethod;		// 0 - CPU, 1 - GPU
+#endif
 #ifdef USE_PMLIGHT
 extern cvar_t	*r_dlightMode;			// 0 - vq3, 1 - pmlight
 extern cvar_t	*r_dlightScale;			// 0.1 - 1.0

@@ -11,7 +11,7 @@ layout(push_constant) uniform Transform {
 };
 
 
-#if defined(USE_FOG) || defined(USE_ENV)
+#if defined(USE_FOG) || defined(USE_ENV) || (defined(USE_LIGHT) && !defined(USE_VBO_MODEL))
 layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UBO {
 	// light/env/material parameters:
 	vec4 eyePos;
@@ -25,17 +25,15 @@ layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UB
 	vec4 fogEyeT;
 	vec4 fogColor;
 
-#if defined(USE_FOG) && !defined(USE_VBO_MODEL)
+#if (defined(USE_FOG) || defined(USE_LIGHT)) && !defined(USE_VBO_MODEL)
     vkEntityMatrix_t u_entity; // modelMatrix
 #endif
 };
 #endif
 
-#if defined(USE_FOG)
-	layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_CAMERA_BINDING) uniform Camera {
-		vkUniformCamera_t u_camera;
-	};
-#endif
+layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_CAMERA_BINDING) uniform Camera {
+	vkUniformCamera_t u_camera;
+};
 
 #if defined(USE_VBO_MODEL)
 	layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_ENTITY_BINDING) uniform Entity {
@@ -50,9 +48,12 @@ layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UB
 		vkUniformGlobal_t u_global;
 	};
 
-	layout(location = 7) out vec4 var_Normal;
 	layout(location = 8) out vec4 var_LightDir;
-	//layout(location = 9) out vec4 var_ViewDir;
+#endif
+
+#if defined(USE_VBO_MODEL) || defined(USE_LIGHT)
+	layout(location = 7) out vec4 var_Normal;
+	layout(location = 9) out vec4 var_ViewDir;
 #endif
 
 layout(location = 0) in vec3 in_position;
@@ -68,7 +69,7 @@ layout(location = 3) in vec2 in_tex_coord1;
 layout(location = 4) in vec2 in_tex_coord2;
 #endif
 
-#if defined(USE_ENV) || defined(USE_VBO_MODEL)
+#if defined(USE_ENV) || defined(USE_VBO_MODEL) || defined(USE_LIGHT)
 layout(location = 5) in vec3 in_normal;
 #endif
 
@@ -151,7 +152,7 @@ void main() {
 	}
 #else
 	vec3 position = in_position;
-	#if defined(USE_ENV)
+	#if defined(USE_ENV) || defined(USE_LIGHT)
 		vec3 normal = in_normal;
 	#endif
 #endif
@@ -269,12 +270,22 @@ void main() {
 	position		= (u_entity.modelMatrix * vec4(position, 1.0)).xyz;
 	normal			= normalize(mat3(u_entity.modelMatrix) * normal);
 
-	//vec3 viewDir = u_camera.u_ViewOrigin.xyz - position;
-
 	vec3 L	= u_entity.localLightOrigin.xyz - (position * u_entity.localLightOrigin.w);
 
 	var_LightDir	= vec4(L, 0.0);
 	var_Normal		= vec4(normal, 0.0);
-	//var_ViewDir		= vec4(viewDir, 0.0);
+#endif
+
+#if defined(USE_LIGHT)
+	#if !defined(USE_VBO_MODEL)
+		if (int(fogDistanceVector[3]) == 1) {
+			position = (u_entity.modelMatrix * vec4(position, 1.0)).xyz;
+			normal = normalize(mat3(u_entity.modelMatrix) * normal);
+		}
+	#endif
+	vec3 viewDir	= u_camera.viewOrigin.xyz - position;
+
+	var_Normal		= vec4(normal, 0.0);
+	var_ViewDir		= vec4(viewDir, 0.0);
 #endif
 }

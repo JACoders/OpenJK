@@ -463,6 +463,9 @@ typedef struct {
 	int abs_light;
 	int allow_discard;
 	int acff; // none, rgb, rgba, alpha
+#ifdef VK_DLIGHT_GPU
+	uint32_t				vk_light_flags;
+#endif
 	struct {
 		byte rgb;
 		byte alpha;
@@ -613,6 +616,7 @@ typedef struct vk_tess_s {
 	VkRect2D			scissor_rect;
 
 	uint32_t			camera_ubo_offset;
+	uint32_t			light_ubo_offset;
 	uint32_t			entity_ubo_offset[REFENTITYNUM_WORLD + 1];
 	uint32_t			bones_ubo_offset;
 	uint32_t			fogs_ubo_offset;
@@ -771,15 +775,14 @@ typedef struct {
 	uint32_t uniform_alignment;
 	uint32_t storage_alignment;
 
-	uint32_t uniform_fogs_item_size;
 	uint32_t uniform_camera_item_size;
-#ifdef USE_VBO_GHOUL2
 	uint32_t uniform_global_item_size;
+	uint32_t uniform_light_item_size;
 	uint32_t uniform_entity_item_size;
+	uint32_t uniform_fogs_item_size;
 
 	uint32_t ghoul2_vbo_stride;
 	uint32_t mdv_vbo_stride;
-#endif
 
 	struct {
 		VkBuffer		vertex_buffer;
@@ -883,18 +886,18 @@ typedef struct {
 	// shader modules.
 	struct {
 		struct {
-			VkShaderModule gen[3][3][2][2][2]; // sh[0,1,2], tx[0,1,2], cl[0,1] env0[0,1] fog[0,1]
-			VkShaderModule ident1[3][2][2][2];
-			VkShaderModule fixed[3][2][2][2];
+			VkShaderModule gen[3][2][3][2][2][2]; // sh[0,1,2], tx[0,1,2], cl[0,1] env0[0,1] fog[0,1]
+			VkShaderModule ident1[3][2][2][2][2];
+			VkShaderModule fixed[3][2][2][2][2];
 			VkShaderModule light[2]; // fog[0,1]
 			VkShaderModule fog[3][2];	// vbo[0,1,2], fog mode[0,1]
 		}	vert;
 
 		struct {
 			VkShaderModule gen0_df;
-			VkShaderModule gen[3][3][2][2]; // sh[0,1,2], tx[0,1,2] cl[0,1] fog[0,1]
-			VkShaderModule ident1[3][2][2]; // tx[0,1], fog[0,1]
-			VkShaderModule fixed[3][2][2];  // tx[0,1], fog[0,1]
+			VkShaderModule gen[3][2][3][2][2]; // sh[0,1,2], tx[0,1,2] cl[0,1] fog[0,1]
+			VkShaderModule ident1[3][2][2][2]; // tx[0,1], fog[0,1]
+			VkShaderModule fixed[3][2][2][2];  // tx[0,1], fog[0,1]
 			VkShaderModule light[2][2]; // linear[0,1] fog[0,1]
 			VkShaderModule fog[2];	// vbo[0,1,2], fog mode[0,1]
 		}	frag;
@@ -934,6 +937,10 @@ typedef struct {
 	qboolean vboWorldActive;
 	qboolean vboGhoul2Active;
 	qboolean vboMdvActive;
+
+#ifdef VK_DLIGHT_GPU
+	qboolean useGPUDLight;
+#endif
 
 	float maxAnisotropy;
 	float maxLod;

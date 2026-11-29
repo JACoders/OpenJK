@@ -4340,6 +4340,10 @@ shader_t *FinishShader( void )
 		}
 	}*/
 
+//#if defined(USE_PMLIGHT) && defined(VK_DLIGHT_GPU)
+//	FindLightingBundle();
+//#endif
+
 	{
 		// create pipelines for each shader stage
 		Vk_Pipeline_Def def;
@@ -4357,6 +4361,7 @@ shader_t *FinishShader( void )
 			int env_mask;
 			shaderStage_t *pStage = &stages[i];
 			def.state_bits = pStage->stateBits;
+			def.vk_light_flags = 0;
 
 			if (pStage->mtEnv3) {
 				switch (pStage->mtEnv3) {
@@ -4546,6 +4551,42 @@ shader_t *FinishShader( void )
 				def.face_culling = CT_TWO_SIDED;
 			}
 
+#ifdef VK_DLIGHT_GPU
+			if ( vk.useGPUDLight && def.shader_type >= TYPE_GENERIC_BEGIN )
+			{
+				if ( pStage->numTexBundles > 1 && pStage->bundle[1].isLightmap && !pStage->bundle[0].isLightmap )
+					def.vk_light_flags |= LIGHTDEF_USE_LIGHTMAP;
+
+				else if ( pStage->bundle[0].rgbGen == CGEN_LIGHTING_DIFFUSE ||
+						  pStage->bundle[0].rgbGen == CGEN_LIGHTING_DIFFUSE_ENTITY )
+				{
+					def.vk_light_flags |= LIGHTDEF_USE_LIGHT_VECTOR;
+				}
+
+				else if ( pStage->bundle[0].rgbGen == CGEN_VERTEX || 
+						  pStage->bundle[0].rgbGen == CGEN_EXACT_VERTEX )
+					def.vk_light_flags |= LIGHTDEF_USE_LIGHT_VERTEX;
+		
+				// additonal dlight flags
+				if ( !(pStage->tessFlags & TESS_ENV) ) // ~sunny, lets skip env stages for now
+				{
+					//if ( i == shader.lightingStage ) // use pm_light selected stages only
+					//	def.vk_light_flags |= LIGHTDEF_USE_GPU_DLIGHT;
+
+					if ( pStage->numTexBundles == 1 && pStage->bundle[0].isLightmap && pStage->bundle[0].rgbGen == CGEN_IDENTITY )
+						def.vk_light_flags |= LIGHTDEF_USE_LIGHTMAP_IDENT;
+
+					if ( pStage->bundle[0].alphaGen == AGEN_LIGHTING_SPECULAR )
+						def.vk_light_flags |= LIGHTDEF_USE_SPECULAR;
+
+					//if ( pStage->tessFlags & TESS_ENV )
+					//	def.vk_light_flags |= LIGHTDEF_USE_ENV;
+				}
+
+				if ( def.vk_light_flags )
+					pStage->tessFlags |= TESS_NNN;
+			}
+#endif
 
 			def.mirror = qfalse;
 			pStage->vk_pipeline[0] = vk_find_pipeline_ext(0, &def, qtrue);
@@ -4561,7 +4602,7 @@ shader_t *FinishShader( void )
 				pStage->vk_mirror_pipeline_df = vk_find_pipeline_ext( 0, &def, qfalse );
 			}
 
-			// this will be a copy of the vk_pipeline[0] but with faceculling disabled
+			// this will be a copy of the vk_pipeline[0] but with faceculling & light flags disabled
 			pStage->vk_2d_pipeline = 0;
 
 #ifdef USE_FOG_COLLAPSE
@@ -4589,7 +4630,7 @@ shader_t *FinishShader( void )
 		}
 	}
 
-#ifdef USE_PMLIGHT
+#if defined(USE_PMLIGHT) // && !defined(VK_DLIGHT_GPU)
 	FindLightingBundle();
 #endif
 

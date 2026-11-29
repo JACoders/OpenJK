@@ -3,7 +3,15 @@
 
 #include "global.h"
 
-#if defined (USE_FOG)
+layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_CAMERA_BINDING) uniform Camera {
+	vkUniformCamera_t u_camera;
+};
+
+layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_LIGHT_BINDING) uniform Light {
+	vkUniformLight_t u_lights;
+};
+
+#if defined(USE_FOG)
 	layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_MAIN_BINDING) uniform UBO {
 		// light/env/material parameters:
 		vec4 eyePos;
@@ -17,10 +25,6 @@
 		vec4 fogEyeT;
 		vec4 fogColor;
 	//#endif
-	};
-
-	layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_CAMERA_BINDING) uniform Camera {
-		vkUniformCamera_t u_camera;
 	};
 
 	layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_FOGS_BINDING) uniform Fog {
@@ -41,9 +45,14 @@
 		vkUniformGlobal_t u_global;
 	};
 
-	layout(location = 7) in vec4 var_Normal;
 	layout(location = 8) in vec4 var_LightDir;
-	//layout(location = 9) in vec4 var_ViewDir;
+#endif
+
+#if defined(USE_VBO_MODEL) || defined(USE_LIGHT)
+	layout(location = 7) in vec4 var_Normal;
+	layout(location = 9) in vec4 var_ViewDir;
+
+	layout(constant_id = 12) const uint light_flags = 0u;
 #endif
 
 layout(set = VK_DESC_TEXTURE0, binding = 0) uniform sampler2D texture0;
@@ -117,337 +126,20 @@ layout (constant_id = 11) const int acff = 0; // NONE, RGB, RGBA, ALPHA
 #endif
 
 #define SHADER_FRAG
+#define SHADER_BASE_COLOR
 #include "common/utils.glsl"
 #include "common/fog.glsl"
 #include "common/color.glsl"
 
 void main() {
-	vec4 diffuse;
+	vec4 color0, color1, color2, base;
+    vec3 diffuse0, diffuse1, diffuse2;
+
 	float attenuation;
 	vec3 lightColor, ambientColor;
 	vec3 L, N;
 
-#ifdef USE_FIXED_COLOR
-	const vec4 frag_color = vec4(identity_color, identity_color,identity_color, identity_alpha);
-	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color;
-#else
-#ifdef USE_CLX_IDENT
-	vec4 color0 = texture(texture0, frag_tex_coord0);
-#else
-	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color0;
-#endif
-#endif
-
-	vec4 base;
-
-	// triple-texture with non-identity colors in color1 and color2
-#if defined (USE_TX2)
-#ifdef USE_CL2
-	// special blend modes for non-identity colors
-	if ( tex_mode == 1 || tex_mode == 2 )
-	{
-		// add
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-#endif
-#endif
-
-		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
-	}
-	else if ( tex_mode == 3 )
-	{
-		// modulate by alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-#endif
-#endif
-		color0 *= color0.a;
-		color1 *= color1.a;
-		color2 *= color2.a;
-		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
-	}
-	else if ( tex_mode == 4 )
-	{
-		// modulate by 1.0-alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-#endif
-#endif
-		color0 *= 1.0-color0.a;
-		color1 *= 1.0-color1.a;
-		color2 *= 1.0-color2.a;
-		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
-	}
-	else if ( tex_mode == 5 )
-	{
-		// mix by src alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-#endif
-#endif
-		//base = mix( color0, color1, color1.a );
-		//base = mix( base, color2, color2.a );
-		base = mix( mix( color0, color1, color1.a ), color2, color2.a );
-	}
-	else if ( tex_mode == 6 )
-	{
-		// mix by 1-src alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-#endif
-#endif
-		//base = mix( color1, color0, color1.a );
-		//base = mix( color2, base, color2.a );
-		base = mix( color2, mix( color1, color0, color1.a ), color2.a );
-	}
-	else if ( tex_mode == 7 ) // 0 + 2x GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
-	{
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-#endif
-#endif
-		base = (color2 + color2.a) * (color1 + color1.a) * color0;
-	}
-	else
-	{
-		// default case, modulate
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-#endif
-#endif
-		base = color0 * color1 * color2;
-	}
-#else // !USE_CL2
-	// triple-texture with identity colors (1.0) in color1 and color2
-	if ( tex_mode == 1 )
-	{
-		// add (identity color0 == 1.0)
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
-	}
-	else if ( tex_mode == 2 )
-	{
-		// add (color0 != 1.0)
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color0;
-#endif
-#endif
-		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
-	}
-	else
-	{
-		// default case, modulate
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-		base = color0 * color1 * color2;
-	}
-#endif // !USE_TX2
-#elif defined(USE_TX1)
-	// double-texture with non-identity colors in color1
-#ifdef USE_CL1
-	// special blend modes for non-identity colors
-	if ( tex_mode == 1 || tex_mode == 2 )
-	{
-		// add
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-#endif
-#endif
-		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
-	}
-	else if ( tex_mode == 3 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_SRC_ALPHA
-	{
-		// modulate by alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-#endif
-#endif
-		color0 *= color0.a;
-		color1 *= color1.a;
-		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
-	}
-	else if ( tex_mode == 4 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
-	{
-		// modulate by 1.0-alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-#endif
-#endif
-		color0 *= 1.0-color0.a;
-		color1 *= 1.0-color1.a;
-		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
-	}
-	else if ( tex_mode == 5 ) // 0 + GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_SRCBLEND_SRC_ALPHA
-	{
-		// mix by src alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-#endif
-#endif
-		base = mix( color0, color1, color1.a );
-	}
-	else if ( tex_mode == 6 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
-	{
-		// mix by 1-src alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-#endif
-#endif
-		base = mix( color1, color0, color1.a );
-	}
-	else if ( tex_mode == 7 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
-	{
-		// modulate color1 by color0
-		// moduleta color0 by color1.alpha
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-#endif
-#endif
-		base = (color1 + color1.a) * color0;
-	}
-	else
-	{
-		// default case, modulate
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-#endif
-#endif
-		base = color0 * color1;
-	}
-#else
-	// double-texture with identity colors (1.0) in color1
-	if ( tex_mode == 1 )
-	{
-		// add (identity)
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
-	}
-	else if ( tex_mode == 2 )
-	{
-		// add
-#ifdef USE_CLX_IDENT
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#else
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
-#endif
-#endif
-		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
-	}
-	else // default case
-	{
-		// modulate
-#ifdef USE_FIXED_COLOR
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
-#else
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-#endif
-		base = color0 * color1;
-	}
-#endif // !USE_CL1
-#endif // !USE_TX1
+    CalcBaseColors(color0, color1, color2, diffuse0, diffuse1, diffuse2, base);
 
 #ifdef USE_ATEST
 	if (alpha_to_coverage != 0) {
@@ -493,6 +185,27 @@ void main() {
 		color += ambientColor * diffuse;
 
 		base.rgb = color;
+	}
+#endif
+
+#if defined(USE_LIGHT) && defined(VK_DLIGHT_GPU)
+	{
+        vec3 diffuse = (light_flags & LIGHTDEF_USE_LIGHTMAP_IDENT) != 0u ? vec3(1.0) : diffuse0;
+
+        #if defined(USE_TX1) || defined(USE_TX2)
+		// ~sunny, what about single-texture-env? 
+		// or skip env all together.. we added LIGHTDEF_USE_LIGHTMAP_IDENT
+        //    if ( (light_flags & LIGHTDEF_USE_ENV) != 0u )
+        //        diffuse = diffuse1; // diffuse0 = env texture
+        #endif
+
+		base.rgb += CalcDynamicLightContribution(
+			var_Normal.xyz, 
+			u_camera.viewOrigin.xyz, 
+			var_ViewDir.xyz, 
+			diffuse,
+			light_flags
+		);
 	}
 #endif
 

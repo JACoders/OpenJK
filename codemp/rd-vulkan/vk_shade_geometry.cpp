@@ -456,6 +456,7 @@ void vk_update_uniform_descriptor( VkDescriptorSet descriptor, VkBuffer buffer )
 
 	vk_write_uniform_descriptor( desc, info, buffer, descriptor, VK_DESC_UNIFORM_MAIN_BINDING, sizeof(vkUniform_t) );
 	vk_write_uniform_descriptor( desc, info, buffer, descriptor, VK_DESC_UNIFORM_CAMERA_BINDING, sizeof(vkUniformCamera_t) );
+	vk_write_uniform_descriptor( desc, info, buffer, descriptor, VK_DESC_UNIFORM_LIGHT_BINDING, sizeof(vkUniformLight_t) );
 	vk_write_uniform_descriptor( desc, info, buffer, descriptor, VK_DESC_UNIFORM_ENTITY_BINDING, sizeof(vkUniformEntity_t) );
 	vk_write_uniform_descriptor( desc, info, buffer, descriptor, VK_DESC_UNIFORM_BONES_BINDING, sizeof(vkUniformBones_t) );
 	vk_write_uniform_descriptor( desc, info, buffer, descriptor, VK_DESC_UNIFORM_FOGS_BINDING, sizeof(vkUniformFog_t) );
@@ -855,6 +856,7 @@ void vk_bind_descriptor_sets( void )
 	if ( /*start == VK_DESC_STORAGE ||*/ start == VK_DESC_UNIFORM ) { // uniform offset or storage offset
 		offsets[offset_count++] = vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_MAIN_BINDING];
 		offsets[offset_count++] = vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_CAMERA_BINDING];
+		offsets[offset_count++] = vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_LIGHT_BINDING];
 		offsets[offset_count++] = vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_ENTITY_BINDING];
 		offsets[offset_count++] = vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_BONES_BINDING];
 		offsets[offset_count++] = vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_FOGS_BINDING];
@@ -2343,13 +2345,15 @@ void RB_SurfaceSpritesVBO( srfSprites_t *surf )
 
 		vk_update_depth_range( DEPTH_RANGE_NORMAL );
 
-		uint32_t offsets[7] = {
-			vk_push_uniform( &uniform ), // main
-			vk.cmd->camera_ubo_offset,					// camera
-			0,											// entity
-			0,											// bones
-			vk.cmd->fogs_ubo_offset,					// fogs
-			0,											// global (drawcall)
+		uint32_t offsets[ (VK_DESC_UNIFORM_COUNT + 1) ] = {
+			vk_push_uniform( &uniform ),					// main
+			vk.cmd->camera_ubo_offset,						// camera
+			vk.cmd->light_ubo_offset,						// lights
+			0,												// entity
+			0,												// bones
+			vk.cmd->fogs_ubo_offset,						// fogs
+			0,												// global (drawcall)
+
 			SS_UNPACK_SSBO_OFFSET( group->def.ssbo_bits )	// surface sprite stage
 		};
 		if (offsets[0] == ~0U || vk.geometry_buffer_size_new) break;
@@ -2601,6 +2605,8 @@ void RB_StageIteratorGeneric( void )
 			pipeline = pStage->vk_pipeline[fog_stage];
 		}
 
+		Com_Memset( &def, 0, sizeof(Vk_Pipeline_Def) );
+
 		// for 2D flipped images
 		if ( backEnd.projection2D ) {
 			if ( !pStage->vk_2d_pipeline ) {
@@ -2608,6 +2614,7 @@ void RB_StageIteratorGeneric( void )
 
 				// use an excisting pipeline with the same def or create a new one.
 				def.face_culling = CT_TWO_SIDED;
+				def.vk_light_flags = 0;
 				tess.xstages[stage]->vk_2d_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
 			}
 
@@ -2659,6 +2666,14 @@ void RB_StageIteratorGeneric( void )
 			def.vbo_ghoul2 = is_ghoul2_vbo;
 			def.vbo_mdv = is_mdv_vbo;
 
+#ifdef VK_DLIGHT_GPU
+			// ~sunny forgot why this is here.. @!&!%!
+			// wait, this is to omit GPU lighting path to non-vbo-entities eg; fx, sparks, fire
+			// .. need vk_light_flags to light non-vbo-models, so add 'reType != RT_MODEL' condition
+			if ( !tess.vbo_model && backEnd.currentEntity != &tr.worldEntity && backEnd.currentEntity->e.reType != RT_MODEL )
+				def.vk_light_flags = 0;
+#endif
+
 #ifdef USE_PIPELINE_HASH
 			// Most draws do not change the stage def: keep the stage pipeline then.
 			if ( pipeline >= vk.pipelines_count || memcmp( &def, &vk.pipelines[pipeline].def, sizeof(def) ) != 0 )
@@ -2687,12 +2702,23 @@ void RB_StageIteratorGeneric( void )
 			push_uniform = qtrue;
 		}
 
-		if ( !tess.vbo_model && vk.hw_fog && fogCollapse
-			&& backEnd.currentEntity && !( backEnd.currentEntity == &backEnd.entity2D || backEnd.currentEntity == &tr.worldEntity ) )
+		if ( !tess.vbo_model && backEnd.currentEntity
+			&& backEnd.currentEntity != &backEnd.entity2D
+			&& backEnd.currentEntity != &tr.worldEntity
+			&& ( 
+				( vk.hw_fog && fogCollapse )
+		#ifdef VK_DLIGHT_GPU
+				|| def.vk_light_flags // need model matrix for non-vbo models
+		#endif
+			) )
 		{
 			set_model_matrix = qtrue;
-			uniform.fog.fogDistanceVector[3] = 1;	// is_entity
 		}
+
+#ifdef VK_DLIGHT_GPU
+		if ( def.vk_light_flags ) 
+			push_uniform = qtrue;
+#endif
 
 		// when model vbos are disabled, but the shader still requires
 		// the modelmatrix (fog or refraction) to get world space positions.
@@ -2704,14 +2730,20 @@ void RB_StageIteratorGeneric( void )
 
 			R_RotateForEntity( refEntity, &backEnd.viewParms, &ori );
 			Matrix16Copy( ori.modelMatrix, uniform.modelMatrix );
+
+			uniform.fog.fogDistanceVector[3] = 1;	// is_entity
 		}
 
 		if ( push_uniform ) {
 			push_uniform = qfalse;
 			vk_push_uniform( &uniform );
+
+			if ( set_model_matrix )
+				uniform.fog.fogDistanceVector[3] = 0;	// reset is_entity
 		}
 
 		vk_update_descriptor_offset( VK_DESC_UNIFORM_CAMERA_BINDING, vk.cmd->camera_ubo_offset );
+		vk_update_descriptor_offset( VK_DESC_UNIFORM_LIGHT_BINDING, vk.cmd->light_ubo_offset );
 
 		if ( vk.hw_fog )
 			vk_update_descriptor_offset( VK_DESC_UNIFORM_FOGS_BINDING, vk.cmd->fogs_ubo_offset );

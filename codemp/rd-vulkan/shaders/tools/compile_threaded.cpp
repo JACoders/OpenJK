@@ -206,6 +206,9 @@ static void compile_and_convert_template_shaders( void )
     const char* mode_flags[]       = { "-DUSE_CLX_IDENT", "-DUSE_FIXED_COLOR", };
     const char* mode_ids[]         = { "ident1", "fixed" };
 
+    const char* light_flags[]       = { "", "-DUSE_LIGHT"};
+    const char* light_ids[]         = { "", "light_"};
+
     const char* vbo_flags[]         = { "", "-DUSE_VBO_GHOUL2", "-DUSE_VBO_MDV" };
     const char* vbo_ids[]           = { "", "ghoul2_", "mdv_" };
 
@@ -267,15 +270,17 @@ static void compile_and_convert_template_shaders( void )
 
     // ident / fixed vertex shaders
     for ( i = 0; i < ARRAY_LEN(vbo_flags); ++i ) { // vbo
-        for ( j = 0; j < (ARRAY_LEN(tx_flags) - 1); ++j ) { // tx [0,1 only]
-            for ( m = 0; m < ARRAY_LEN(mode_flags); ++m ) { // mode (ident / fixed)
-                for ( k = 0; k < ARRAY_LEN(env_flags); ++k ) { // env
-                    for ( l = 0; l < ARRAY_LEN(fog_flags); ++l ) { // fog
-                        defines = join_flags({ vbo_flags[i], tx_flags[j], mode_flags[m], env_flags[k], fog_flags[l] });
-                        name    = "vert_" + std::string(vbo_ids[i]) + tx_ids[j] + "_" + mode_ids[m] + env_ids[k] + fog_ids[l];
-                        ids     = join_indexes("vk.shaders.vert." + std::string(mode_ids[m]), { i, j, k, l });
+        for ( o = 0; o < ARRAY_LEN(light_flags); ++o ) { // light
+            for ( j = 0; j < (ARRAY_LEN(tx_flags) - 1); ++j ) { // tx [0,1 only]
+                for ( m = 0; m < ARRAY_LEN(mode_flags); ++m ) { // mode (ident / fixed)
+                    for ( k = 0; k < ARRAY_LEN(env_flags); ++k ) { // env
+                        for ( l = 0; l < ARRAY_LEN(fog_flags); ++l ) { // fog
+                            defines = join_flags({ vbo_flags[i], light_flags[o], tx_flags[j], mode_flags[m], env_flags[k], fog_flags[l] });
+                            name    = "vert_" + std::string(vbo_ids[i]) + light_ids[o] + tx_ids[j] + "_" + mode_ids[m] + env_ids[k] + fog_ids[l];
+                            ids     = join_indexes("vk.shaders.vert." + std::string(mode_ids[m]), { i, o, j, k, l });
 
-                        create_shader_task("gen_vert.tmpl", "vert", name.c_str(), ids.c_str(), defines.c_str());
+                            create_shader_task("gen_vert.tmpl", "vert", name.c_str(), ids.c_str(), defines.c_str());
+                        }
                     }
                 }
             }
@@ -284,18 +289,20 @@ static void compile_and_convert_template_shaders( void )
 
     // ident / fixed fragment shaders
     for ( i = 0; i < ARRAY_LEN(vbo_flags); ++i ) { // vbo
-        for ( j = 0; j < (ARRAY_LEN(tx_flags) - 1); ++j) { // tx [0,1 only]
-            for ( m = 0; m < ARRAY_LEN(mode_flags); ++m ) { // mode (ident / fixed)
-                for ( k = 0; k < ARRAY_LEN(fog_flags); ++k ) { // fog
-                    defines = join_flags({ vbo_flags[i], tx_flags[j], mode_flags[m], fog_flags[k] });
+        for ( o = 0; o < ARRAY_LEN(light_flags); ++o ) { // light
+            for ( j = 0; j < (ARRAY_LEN(tx_flags) - 1); ++j) { // tx [0,1 only]
+                for ( m = 0; m < ARRAY_LEN(mode_flags); ++m ) { // mode (ident / fixed)
+                    for ( k = 0; k < ARRAY_LEN(fog_flags); ++k ) { // fog
+                        defines = join_flags({ vbo_flags[i], light_flags[o], tx_flags[j], mode_flags[m], fog_flags[k] });
 
-                    if ( j == 0 ) 
-                        defines += " -DUSE_ATEST";
+                        if ( j == 0 ) 
+                            defines += " -DUSE_ATEST";
 
-                    name    = "frag_" + std::string(vbo_ids[i]) + tx_ids[j] + "_" + mode_ids[m] + fog_ids[k];
-                    ids     = join_indexes("vk.shaders.frag." + std::string(mode_ids[m]), { i, j, k });
+                        name    = "frag_" + std::string(vbo_ids[i]) + light_ids[o] + tx_ids[j] + "_" + mode_ids[m] + fog_ids[k];
+                        ids     = join_indexes("vk.shaders.frag." + std::string(mode_ids[m]), { i, o, j, k });
 
-                    create_shader_task("gen_frag.tmpl", "frag", name.c_str(), ids.c_str(), defines.c_str());
+                        create_shader_task("gen_frag.tmpl", "frag", name.c_str(), ids.c_str(), defines.c_str());
+                    }
                 }
             }
         }
@@ -309,23 +316,24 @@ static void compile_and_convert_template_shaders( void )
         name    = "refraction_" + std::string(vbo_ids[i]);
         ids     = join_indexes("vk.shaders.refraction_vs", { i });
         create_shader_task("refraction.tmpl", "vert", name.c_str(), ids.c_str(), defines.c_str());
+        for ( o = 0; o < ARRAY_LEN(light_flags); ++o ) { // light
+            for ( j = 0; j < ARRAY_LEN(tx_flags); ++j ) { // tx
+                for ( k = 0; k < ARRAY_LEN(env_flags); ++k ) { // env
+                    for ( l = 0; l < ARRAY_LEN(fog_flags); ++l ) { // fog
+                        defines = join_flags({ vbo_flags[i], light_flags[o], tx_flags[j], env_flags[k], fog_flags[l] });
+                        name    = "vert_" + std::string(vbo_ids[i]) + light_ids[o] + tx_ids[j] + env_ids[k] + fog_ids[l];
+                        ids     = join_indexes("vk.shaders.vert.gen", { i, o, j, 0, k, l });
 
-        for ( j = 0; j < ARRAY_LEN(tx_flags); ++j ) { // tx
-            for ( k = 0; k < ARRAY_LEN(env_flags); ++k ) { // env
-                for ( l = 0; l < ARRAY_LEN(fog_flags); ++l ) { // fog
-                    defines = join_flags({ vbo_flags[i], tx_flags[j], env_flags[k], fog_flags[l] });
-                    name    = "vert_" + std::string(vbo_ids[i]) + tx_ids[j] + env_ids[k] + fog_ids[l];
-                    ids     = join_indexes("vk.shaders.vert.gen", { i, j, 0, k, l });
+                        create_shader_task("gen_vert.tmpl", "vert", name.c_str(), ids.c_str(), defines.c_str());
 
-                    create_shader_task("gen_vert.tmpl", "vert", name.c_str(), ids.c_str(), defines.c_str());
+                        if ( j != 0 ) // tx
+                        { 
+                            defines_cl = join_flags({ vbo_flags[i], light_flags[o], tx_flags[j], cl_flags[j], env_flags[k], fog_flags[l] });
+                            name_cl    = "vert_" + std::string(vbo_ids[i]) + light_ids[o] + tx_ids[j] + "_" + cl_ids[j] + env_ids[k] + fog_ids[l];
+                            ids_cl     = join_indexes("vk.shaders.vert.gen", { i, o, j, 1, k, l });
 
-                    if ( j != 0 ) // tx
-                    { 
-                        defines_cl = join_flags({ vbo_flags[i], tx_flags[j], cl_flags[j], env_flags[k], fog_flags[l] });
-                        name_cl    = "vert_" + std::string(vbo_ids[i]) + tx_ids[j] + "_" + cl_ids[j] + env_ids[k] + fog_ids[l];
-                        ids_cl     = join_indexes("vk.shaders.vert.gen", { i, j, 1, k, l });
-
-                        create_shader_task("gen_vert.tmpl", "vert", name_cl.c_str(), ids_cl.c_str(), defines_cl.c_str());
+                            create_shader_task("gen_vert.tmpl", "vert", name_cl.c_str(), ids_cl.c_str(), defines_cl.c_str());
+                        }
                     }
                 }
             }
@@ -334,25 +342,27 @@ static void compile_and_convert_template_shaders( void )
 
     // generic fragment shaders
     for ( i = 0; i < ARRAY_LEN(vbo_flags); ++i ) { // vbo
-        for ( j = 0; j < ARRAY_LEN(tx_flags); ++j) { // tx
-            for ( k = 0; k < ARRAY_LEN(fog_flags); ++k ) { // fog
-                defines = join_flags({ vbo_flags[i], tx_flags[j], fog_flags[k] });
+        for ( o = 0; o < ARRAY_LEN(light_flags); ++o ) { // light
+            for ( j = 0; j < ARRAY_LEN(tx_flags); ++j) { // tx
+                for ( k = 0; k < ARRAY_LEN(fog_flags); ++k ) { // fog
+                    defines = join_flags({ vbo_flags[i], light_flags[o], tx_flags[j], fog_flags[k] });
 
-                if ( j == 0 ) 
-                    defines += " -DUSE_ATEST";
+                    if ( j == 0 ) 
+                        defines += " -DUSE_ATEST";
 
-                name    = "frag_" + std::string(vbo_ids[i]) + tx_ids[j] + fog_ids[k];
-                ids     = join_indexes("vk.shaders.frag.gen", { i, j, 0, k });
+                    name    = "frag_" + std::string(vbo_ids[i]) + light_ids[o] + tx_ids[j] + fog_ids[k];
+                    ids     = join_indexes("vk.shaders.frag.gen", { i, o, j, 0, k });
 
-                create_shader_task("gen_frag.tmpl", "frag", name.c_str(), ids.c_str(), defines.c_str());
+                    create_shader_task("gen_frag.tmpl", "frag", name.c_str(), ids.c_str(), defines.c_str());
 
-                if ( j != 0 ) // tx
-                { 
-                    defines_cl  = join_flags({ vbo_flags[i], tx_flags[j], cl_flags[j], fog_flags[k] });
-                    name_cl     = "frag_" + std::string(vbo_ids[i])  + tx_ids[j] + "_" + cl_ids[j] + fog_ids[k];
-                    ids_cl      = join_indexes("vk.shaders.frag.gen", { i, j, 1, k });
+                    if ( j != 0 ) // tx
+                    { 
+                        defines_cl  = join_flags({ vbo_flags[i], light_flags[o], tx_flags[j], cl_flags[j], fog_flags[k] });
+                        name_cl     = "frag_" + std::string(vbo_ids[i]) + light_ids[o] + tx_ids[j] + "_" + cl_ids[j] + fog_ids[k];
+                        ids_cl      = join_indexes("vk.shaders.frag.gen", { i, o, j, 1, k });
 
-                    create_shader_task("gen_frag.tmpl", "frag", name_cl.c_str(), ids_cl.c_str(), defines_cl.c_str());
+                        create_shader_task("gen_frag.tmpl", "frag", name_cl.c_str(), ids_cl.c_str(), defines_cl.c_str());
+                    }
                 }
             }
         }

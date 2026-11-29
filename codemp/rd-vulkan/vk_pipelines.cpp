@@ -71,6 +71,7 @@ static void vk_create_layout_binding( int binding, VkDescriptorType type,
     if ( is_uniform ) {
         const VkShaderStageFlags uniform_flags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
         vk_push_layout_binding( bind, type, VK_DESC_UNIFORM_CAMERA_BINDING, uniform_flags );
+        vk_push_layout_binding( bind, type, VK_DESC_UNIFORM_LIGHT_BINDING, VK_SHADER_STAGE_FRAGMENT_BIT );
         vk_push_layout_binding( bind, type, VK_DESC_UNIFORM_ENTITY_BINDING, uniform_flags );
         vk_push_layout_binding( bind, type, VK_DESC_UNIFORM_BONES_BINDING, VK_SHADER_STAGE_VERTEX_BIT );
         vk_push_layout_binding( bind, type, VK_DESC_UNIFORM_FOGS_BINDING, VK_SHADER_STAGE_FRAGMENT_BIT );
@@ -534,48 +535,50 @@ static void vk_push_vertex_input_binding_attribute( const Vk_Pipeline_Def *def )
     }
 
 #if defined(USE_VBO)
-    if ( def->vbo_ghoul2 || def->vbo_mdv ) {
-        if ( ( def->shader_type == TYPE_FOG_ONLY || def->shader_type == TYPE_REFRACTION ) ||
-             ( def->shader_type >= TYPE_GENERIC_BEGIN && def->shader_type <= TYPE_GENERIC_END ) )
-        {
-            // bind attributes for fog and generic gpu shading shaders
-            switch ( def->shader_type ) {
-                case TYPE_REFRACTION:
-                case TYPE_FOG_ONLY:
-                case TYPE_SINGLE_TEXTURE_ENV:
-	            case TYPE_SINGLE_TEXTURE_IDENTITY_ENV:
-                case TYPE_SINGLE_TEXTURE_FIXED_COLOR_ENV:
-		        case TYPE_MULTI_TEXTURE_MUL2_IDENTITY_ENV:
-		        case TYPE_MULTI_TEXTURE_ADD2_IDENTITY_ENV:
-		        case TYPE_MULTI_TEXTURE_MUL2_FIXED_COLOR_ENV:
-		        case TYPE_MULTI_TEXTURE_ADD2_FIXED_COLOR_ENV:
-                case TYPE_MULTI_TEXTURE_MUL2_ENV:
-                case TYPE_MULTI_TEXTURE_ADD2_1_1_ENV:
-                case TYPE_MULTI_TEXTURE_ADD2_ENV:
-                case TYPE_MULTI_TEXTURE_MUL3_ENV:
-                case TYPE_MULTI_TEXTURE_ADD3_1_1_ENV:
-                case TYPE_MULTI_TEXTURE_ADD3_ENV:
-                case TYPE_BLEND2_ADD_ENV:
-                case TYPE_BLEND2_MUL_ENV:
-                case TYPE_BLEND2_ALPHA_ENV:
-                case TYPE_BLEND2_ONE_MINUS_ALPHA_ENV:
-                case TYPE_BLEND2_MIX_ALPHA_ENV:
-                case TYPE_BLEND2_MIX_ONE_MINUS_ALPHA_ENV:
-                case TYPE_BLEND2_DST_COLOR_SRC_ALPHA_ENV:
-                case TYPE_BLEND3_ADD_ENV:
-                case TYPE_BLEND3_MUL_ENV:
-                case TYPE_BLEND3_ALPHA_ENV:
-                case TYPE_BLEND3_ONE_MINUS_ALPHA_ENV:
-                case TYPE_BLEND3_MIX_ALPHA_ENV:
-                case TYPE_BLEND3_MIX_ONE_MINUS_ALPHA_ENV:
-                case TYPE_BLEND3_DST_COLOR_SRC_ALPHA_ENV:
-                    break;
-                default:
+    if ( ( def->shader_type == TYPE_FOG_ONLY || def->shader_type == TYPE_REFRACTION ) ||
+            ( def->shader_type >= TYPE_GENERIC_BEGIN && def->shader_type <= TYPE_GENERIC_END ) )
+    {
+        // bind attributes for fog and generic gpu shading shaders
+        switch ( def->shader_type ) {
+            case TYPE_REFRACTION:
+            case TYPE_FOG_ONLY:
+            case TYPE_SINGLE_TEXTURE_ENV:
+	        case TYPE_SINGLE_TEXTURE_IDENTITY_ENV:
+            case TYPE_SINGLE_TEXTURE_FIXED_COLOR_ENV:
+		    case TYPE_MULTI_TEXTURE_MUL2_IDENTITY_ENV:
+		    case TYPE_MULTI_TEXTURE_ADD2_IDENTITY_ENV:
+		    case TYPE_MULTI_TEXTURE_MUL2_FIXED_COLOR_ENV:
+		    case TYPE_MULTI_TEXTURE_ADD2_FIXED_COLOR_ENV:
+            case TYPE_MULTI_TEXTURE_MUL2_ENV:
+            case TYPE_MULTI_TEXTURE_ADD2_1_1_ENV:
+            case TYPE_MULTI_TEXTURE_ADD2_ENV:
+            case TYPE_MULTI_TEXTURE_MUL3_ENV:
+            case TYPE_MULTI_TEXTURE_ADD3_1_1_ENV:
+            case TYPE_MULTI_TEXTURE_ADD3_ENV:
+            case TYPE_BLEND2_ADD_ENV:
+            case TYPE_BLEND2_MUL_ENV:
+            case TYPE_BLEND2_ALPHA_ENV:
+            case TYPE_BLEND2_ONE_MINUS_ALPHA_ENV:
+            case TYPE_BLEND2_MIX_ALPHA_ENV:
+            case TYPE_BLEND2_MIX_ONE_MINUS_ALPHA_ENV:
+            case TYPE_BLEND2_DST_COLOR_SRC_ALPHA_ENV:
+            case TYPE_BLEND3_ADD_ENV:
+            case TYPE_BLEND3_MUL_ENV:
+            case TYPE_BLEND3_ALPHA_ENV:
+            case TYPE_BLEND3_ONE_MINUS_ALPHA_ENV:
+            case TYPE_BLEND3_MIX_ALPHA_ENV:
+            case TYPE_BLEND3_MIX_ONE_MINUS_ALPHA_ENV:
+            case TYPE_BLEND3_DST_COLOR_SRC_ALPHA_ENV:
+                break;
+            default:
+                if ( def->vk_light_flags || def->vbo_ghoul2 || def->vbo_mdv ) {
                     vk_push_bind( 5, sizeof( vec4_t ) );    // normals
                     vk_push_attr( 5, 5, VK_FORMAT_R32G32B32A32_SFLOAT );
-                    break;
-            }
+                }
+                break;
+        }
 
+        if ( def->vbo_ghoul2 || def->vbo_mdv ) {
             // Environment mapping replaces the sampled ST0 coordinates, but
             // model deformation still needs the original mesh coordinates.
             if (def->shader_type != TYPE_FOG_ONLY) {
@@ -587,15 +590,15 @@ static void vk_push_vertex_input_binding_attribute( const Vk_Pipeline_Def *def )
                     vk_push_attr(2, 2, VK_FORMAT_R32G32_SFLOAT);
                 }
             }
+        }
 
-            if ( def->vbo_ghoul2 )
-            {
-                vk_push_bind( 8, sizeof( vec4_t ) );		// bone indexes
-                vk_push_attr( 8, 8, VK_FORMAT_R8G8B8A8_UINT );
+        if ( def->vbo_ghoul2 )
+        {
+            vk_push_bind( 8, sizeof( vec4_t ) );		// bone indexes
+            vk_push_attr( 8, 8, VK_FORMAT_R8G8B8A8_UINT );
 
-                vk_push_bind( 9, sizeof( vec4_t ) );		// bone weights
-                vk_push_attr( 9, 9, VK_FORMAT_R8G8B8A8_UNORM );
-            }
+            vk_push_bind( 9, sizeof( vec4_t ) );		// bone weights
+            vk_push_attr( 9, 9, VK_FORMAT_R8G8B8A8_UNORM );
         }
     }
 #endif
@@ -733,16 +736,21 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
         float   identity_color;
         float   identity_alpha;
         int32_t acff;
+#ifdef VK_DLIGHT_GPU
+        uint32_t light_flags;
+#endif
 #ifdef USE_VBO_SS
         SurfaceSpritesData ss;
 #endif
     } frag_spec_data;
-    VkSpecializationMapEntry frag_spec_entries[18];
+    VkSpecializationMapEntry frag_spec_entries[19];
     VkSpecializationInfo frag_spec_info;
 
     VkBool32 alphaToCoverage = VK_FALSE;
     unsigned int atest_bits;
     unsigned int state_bits = def->state_bits;
+
+    const int light = def->vk_light_flags ? 1 : 0;
 
     int vbo = 0;
 #ifdef USE_VBO
@@ -767,90 +775,90 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
 
         case TYPE_SINGLE_TEXTURE_DF:
             state_bits |= GLS_DEPTHMASK_TRUE;
-            vs_module = &vk.shaders.vert.ident1[vbo][0][0][0];    // need compatible fragment shader too?
+            vs_module = &vk.shaders.vert.ident1[vbo][light][0][0][0];    // need compatible fragment shader too?
             fs_module = &vk.shaders.frag.gen0_df;
             break;
 
 		case TYPE_SINGLE_TEXTURE_FIXED_COLOR:
-			vs_module = &vk.shaders.vert.fixed[vbo][0][0][0];
-			fs_module = &vk.shaders.frag.fixed[vbo][0][0];
+			vs_module = &vk.shaders.vert.fixed[vbo][light][0][0][0];
+			fs_module = &vk.shaders.frag.fixed[vbo][light][0][0];
 			break;
 
 		case TYPE_SINGLE_TEXTURE_FIXED_COLOR_ENV:
-			vs_module = &vk.shaders.vert.fixed[vbo][0][1][0];
-			fs_module = &vk.shaders.frag.fixed[vbo][0][0];
+			vs_module = &vk.shaders.vert.fixed[vbo][light][0][1][0];
+			fs_module = &vk.shaders.frag.fixed[vbo][light][0][0];
 			break;
 
         case TYPE_SINGLE_TEXTURE:
-            vs_module = &vk.shaders.vert.gen[vbo][0][0][0][0];
-            fs_module = &vk.shaders.frag.gen[vbo][0][0][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][0][0][0][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][0][0][0];
             break;
 
         case TYPE_SINGLE_TEXTURE_ENV:
-            vs_module = &vk.shaders.vert.gen[vbo][0][0][1][0];
-            fs_module = &vk.shaders.frag.gen[vbo][0][0][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][0][0][1][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][0][0][0];
             break;
 
 		case TYPE_SINGLE_TEXTURE_IDENTITY:
-			vs_module = &vk.shaders.vert.ident1[vbo][0][0][0];
-			fs_module = &vk.shaders.frag.ident1[vbo][0][0];
+			vs_module = &vk.shaders.vert.ident1[vbo][light][0][0][0];
+			fs_module = &vk.shaders.frag.ident1[vbo][light][0][0];
 			break;
 
 		case TYPE_SINGLE_TEXTURE_IDENTITY_ENV:
-			vs_module = &vk.shaders.vert.ident1[vbo][0][1][0];
-			fs_module = &vk.shaders.frag.ident1[vbo][0][0];
+			vs_module = &vk.shaders.vert.ident1[vbo][light][0][1][0];
+			fs_module = &vk.shaders.frag.ident1[vbo][light][0][0];
 			break;
 
 		case TYPE_MULTI_TEXTURE_ADD2_IDENTITY:
 		case TYPE_MULTI_TEXTURE_MUL2_IDENTITY:
-			vs_module = &vk.shaders.vert.ident1[vbo][1][0][0];
-			fs_module = &vk.shaders.frag.ident1[vbo][1][0];
+			vs_module = &vk.shaders.vert.ident1[vbo][light][1][0][0];
+			fs_module = &vk.shaders.frag.ident1[vbo][light][1][0];
 			break;
 
 		case TYPE_MULTI_TEXTURE_ADD2_IDENTITY_ENV:
 		case TYPE_MULTI_TEXTURE_MUL2_IDENTITY_ENV:
-			vs_module = &vk.shaders.vert.ident1[vbo][1][1][0];
-			fs_module = &vk.shaders.frag.ident1[vbo][1][0];
+			vs_module = &vk.shaders.vert.ident1[vbo][light][1][1][0];
+			fs_module = &vk.shaders.frag.ident1[vbo][light][1][0];
 			break;
 
 		case TYPE_MULTI_TEXTURE_ADD2_FIXED_COLOR:
 		case TYPE_MULTI_TEXTURE_MUL2_FIXED_COLOR:
-			vs_module = &vk.shaders.vert.fixed[vbo][1][0][0];
-			fs_module = &vk.shaders.frag.fixed[vbo][1][0];
+			vs_module = &vk.shaders.vert.fixed[vbo][light][1][0][0];
+			fs_module = &vk.shaders.frag.fixed[vbo][light][1][0];
 			break;
 
 		case TYPE_MULTI_TEXTURE_ADD2_FIXED_COLOR_ENV:
 		case TYPE_MULTI_TEXTURE_MUL2_FIXED_COLOR_ENV:
-			vs_module = &vk.shaders.vert.fixed[vbo][1][1][0];
-			fs_module = &vk.shaders.frag.fixed[vbo][1][0];
+			vs_module = &vk.shaders.vert.fixed[vbo][light][1][1][0];
+			fs_module = &vk.shaders.frag.fixed[vbo][light][1][0];
 			break;
 
         case TYPE_MULTI_TEXTURE_MUL2:
         case TYPE_MULTI_TEXTURE_ADD2_1_1:
         case TYPE_MULTI_TEXTURE_ADD2:
-            vs_module = &vk.shaders.vert.gen[vbo][1][0][0][0];
-            fs_module = &vk.shaders.frag.gen[vbo][1][0][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][1][0][0][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][1][0][0];
             break;
 
         case TYPE_MULTI_TEXTURE_MUL2_ENV:
         case TYPE_MULTI_TEXTURE_ADD2_1_1_ENV:
         case TYPE_MULTI_TEXTURE_ADD2_ENV:
-            vs_module = &vk.shaders.vert.gen[vbo][1][0][1][0];
-            fs_module = &vk.shaders.frag.gen[vbo][1][0][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][1][0][1][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][1][0][0];
             break;
 
         case TYPE_MULTI_TEXTURE_MUL3:
         case TYPE_MULTI_TEXTURE_ADD3_1_1:
         case TYPE_MULTI_TEXTURE_ADD3:
-            vs_module = &vk.shaders.vert.gen[vbo][2][0][0][0];
-            fs_module = &vk.shaders.frag.gen[vbo][2][0][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][2][0][0][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][2][0][0];
             break;
 
         case TYPE_MULTI_TEXTURE_MUL3_ENV:
         case TYPE_MULTI_TEXTURE_ADD3_1_1_ENV:
         case TYPE_MULTI_TEXTURE_ADD3_ENV:
-            vs_module = &vk.shaders.vert.gen[vbo][2][0][1][0];
-            fs_module = &vk.shaders.frag.gen[vbo][2][0][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][2][0][1][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][2][0][0];
             break;
 
         case TYPE_BLEND2_ADD:
@@ -860,8 +868,8 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
         case TYPE_BLEND2_MIX_ALPHA:
         case TYPE_BLEND2_MIX_ONE_MINUS_ALPHA:
         case TYPE_BLEND2_DST_COLOR_SRC_ALPHA:
-            vs_module = &vk.shaders.vert.gen[vbo][1][1][0][0];
-            fs_module = &vk.shaders.frag.gen[vbo][1][1][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][1][1][0][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][1][1][0];
             break;
 
         case TYPE_BLEND2_ADD_ENV:
@@ -871,8 +879,8 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
         case TYPE_BLEND2_MIX_ALPHA_ENV:
         case TYPE_BLEND2_MIX_ONE_MINUS_ALPHA_ENV:
         case TYPE_BLEND2_DST_COLOR_SRC_ALPHA_ENV:
-            vs_module = &vk.shaders.vert.gen[vbo][1][1][1][0];
-            fs_module = &vk.shaders.frag.gen[vbo][1][1][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][1][1][1][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][1][1][0];
             break;
 
         case TYPE_BLEND3_ADD:
@@ -882,8 +890,8 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
         case TYPE_BLEND3_MIX_ALPHA:
         case TYPE_BLEND3_MIX_ONE_MINUS_ALPHA:
         case TYPE_BLEND3_DST_COLOR_SRC_ALPHA:
-            vs_module = &vk.shaders.vert.gen[vbo][2][1][0][0];
-            fs_module = &vk.shaders.frag.gen[vbo][2][1][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][2][1][0][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][2][1][0];
             break;
 
         case TYPE_BLEND3_ADD_ENV:
@@ -893,8 +901,8 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
         case TYPE_BLEND3_MIX_ALPHA_ENV:
         case TYPE_BLEND3_MIX_ONE_MINUS_ALPHA_ENV:
         case TYPE_BLEND3_DST_COLOR_SRC_ALPHA_ENV:
-            vs_module = &vk.shaders.vert.gen[vbo][2][1][1][0];
-            fs_module = &vk.shaders.frag.gen[vbo][2][1][0];
+            vs_module = &vk.shaders.vert.gen[vbo][light][2][1][1][0];
+            fs_module = &vk.shaders.frag.gen[vbo][light][2][1][0];
             break;
 
         case TYPE_COLOR_BLACK:
@@ -1095,6 +1103,10 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
 		frag_spec_data.acff = 0;
 	}
 
+#ifdef VK_DLIGHT_GPU
+    frag_spec_data.light_flags = def->vk_light_flags;
+#endif
+
 	frag_spec_data.hw_fog = vert_spec_data.hw_fog = vk.hw_fog;
 
 	//
@@ -1123,7 +1135,9 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
     INIT_SPEC_ENTRY_FRAG( 9,    identity_color )
     INIT_SPEC_ENTRY_FRAG( 10,   identity_alpha )
     INIT_SPEC_ENTRY_FRAG( 11,   acff )
-
+#ifdef VK_DLIGHT_GPU
+    INIT_SPEC_ENTRY_FRAG( 12,   light_flags )
+#endif
     frag_spec_info.mapEntryCount = ARRAY_LEN( frag_spec_entries );
     frag_spec_info.pMapEntries = frag_spec_entries;
     frag_spec_info.dataSize = sizeof( frag_spec_data );
@@ -1148,12 +1162,12 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
         INIT_SPEC_ENTRY_VERT( 5,   ss.kAdditive )
         INIT_SPEC_ENTRY_VERT( 6,   ss.kUseFog )
 
-        INIT_SPEC_ENTRY_FRAG( 12,   ss.kFaceCamera )
-        INIT_SPEC_ENTRY_FRAG( 13,   ss.kFaceUp )
-        INIT_SPEC_ENTRY_FRAG( 14,   ss.kFaceFlattened )
-        INIT_SPEC_ENTRY_FRAG( 15,   ss.kFxSprite )
-        INIT_SPEC_ENTRY_FRAG( 16,   ss.kAdditive )
-        INIT_SPEC_ENTRY_FRAG( 17,   ss.kUseFog )
+        INIT_SPEC_ENTRY_FRAG( 13,   ss.kFaceCamera )
+        INIT_SPEC_ENTRY_FRAG( 14,   ss.kFaceUp )
+        INIT_SPEC_ENTRY_FRAG( 15,   ss.kFaceFlattened )
+        INIT_SPEC_ENTRY_FRAG( 16,   ss.kFxSprite )
+        INIT_SPEC_ENTRY_FRAG( 17,   ss.kAdditive )
+        INIT_SPEC_ENTRY_FRAG( 18,   ss.kUseFog )
     }
     else
     {

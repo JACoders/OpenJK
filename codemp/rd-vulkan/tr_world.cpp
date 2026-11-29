@@ -629,6 +629,11 @@ void R_AddBrushModelSurfaces ( trRefEntity_t *ent ) {
 		R_AddWorldSurface( bmodel->firstSurface + s, 0, qtrue );
 	}
 
+#ifdef VK_DLIGHT_GPU
+	if ( vk.useGPUDLight ) 
+		return;
+#endif
+
 	R_SetupEntityLighting( &tr.refdef, ent );
 
 	R_TransformDlights( tr.viewParms.num_dlights, tr.viewParms.dlights, &tr.ori );
@@ -1537,6 +1542,10 @@ void R_AddWorldSurfaces ( void ) {
 	// "transform" all the dlights so that dl->transformed is actually populated
 	// (even though HERE it's == dl->origin) so we can always use R_LightCullBounds
 	// instead of having copypasted versions for both world and local cases
+#ifdef VK_DLIGHT_GPU
+	if ( vk.useGPUDLight )
+		return;
+#endif
 
 	R_TransformDlights(tr.viewParms.num_dlights, tr.viewParms.dlights, &tr.viewParms.world);
 	for (i = 0; i < tr.viewParms.num_dlights; i++)

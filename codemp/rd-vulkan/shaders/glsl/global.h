@@ -5,6 +5,13 @@
 	#define GLSL
 #endif
 
+#ifdef GLSL
+    #define VK_DLIGHT_GPU
+
+    #define M_PI 3.1415926535897932384626433832795
+    #define M_HALF_PI 1.57079632679
+#endif
+
 #if defined(USE_VBO_GHOUL2) || defined(USE_VBO_MDV)
 	#define USE_VBO_MODEL
 #endif
@@ -25,11 +32,21 @@
 // uniform binding idx
 #define VK_DESC_UNIFORM_MAIN_BINDING	0
 #define VK_DESC_UNIFORM_CAMERA_BINDING	1
-#define VK_DESC_UNIFORM_ENTITY_BINDING	2
-#define VK_DESC_UNIFORM_BONES_BINDING	3
-#define VK_DESC_UNIFORM_FOGS_BINDING	4
-#define VK_DESC_UNIFORM_GLOBAL_BINDING	5
-#define VK_DESC_UNIFORM_COUNT			6
+#define VK_DESC_UNIFORM_LIGHT_BINDING	2
+#define VK_DESC_UNIFORM_ENTITY_BINDING	3
+#define VK_DESC_UNIFORM_BONES_BINDING	4
+#define VK_DESC_UNIFORM_FOGS_BINDING	5
+#define VK_DESC_UNIFORM_GLOBAL_BINDING	6
+#define VK_DESC_UNIFORM_COUNT			7
+
+// light flags
+#define LIGHTDEF_USE_LIGHTMAP			0x0001
+#define LIGHTDEF_USE_LIGHT_VECTOR		0x0002
+#define LIGHTDEF_USE_LIGHT_VERTEX		0x0004
+#define LIGHTDEF_USE_GPU_DLIGHT			0x0008
+#define LIGHTDEF_USE_LIGHTMAP_IDENT		0x0010
+#define LIGHTDEF_USE_SPECULAR			0x0020
+#define LIGHTDEF_USE_ENV			    0x0040
 
 #ifdef GLSL
     #ifdef USE_TX2
@@ -198,6 +215,29 @@ STRUCT (
     #undef BUMDLE_T
     #undef DISINTEGRATION_T
     #undef DEFORM_T
+#endif
+
+// light
+#ifdef VK_DLIGHT_GPU
+    #define LIGHT_ENTRY_T(n) vkUniformLightEntry_t n;
+
+    STRUCT (  
+	    VEC4				( origin )
+	    VEC3				( color )
+	    FLOAT				( radius )
+    , vkUniformLightEntry_t )
+
+    STRUCT (  
+	    UINT				( num_lights )
+        PAD3                ( pad0 )
+	    LIGHT_ENTRY_T		( light[64] )
+    , vkUniformLight_t )
+
+    #undef LIGHT_ENTRY_T
+#else
+    STRUCT (  
+	    VEC4				( item )
+    , vkUniformLight_t )
 #endif
 
 #endif

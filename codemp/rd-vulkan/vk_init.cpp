@@ -419,6 +419,7 @@ void vk_initialize( void )
 	vk.uniform_alignment		= props.limits.minUniformBufferOffsetAlignment;
 	vk.uniform_item_size		= PAD( sizeof(vkUniform_t),			(size_t)vk.uniform_alignment );
 	vk.uniform_camera_item_size	= PAD( sizeof(vkUniformCamera_t),	(size_t)vk.uniform_alignment );
+	vk.uniform_light_item_size	= PAD( sizeof(vkUniformLight_t),	(size_t)vk.uniform_alignment );
 	vk.uniform_entity_item_size = PAD( sizeof(vkUniformEntity_t),	(size_t)vk.uniform_alignment );
 	vk.uniform_global_item_size	= PAD( sizeof(vkUniformGlobal_t),	(size_t)vk.uniform_alignment );
 	vk.uniform_fogs_item_size	= PAD( sizeof(vkUniformFog_t),		(size_t)vk.uniform_alignment );
@@ -522,6 +523,11 @@ void vk_initialize( void )
 		vk.vboGhoul2Active = qtrue;
 		vk.vboMdvActive = qtrue;
 	}
+#endif
+
+#ifdef VK_DLIGHT_GPU
+	if ( r_dlightMethod->integer )
+		vk.useGPUDLight = qtrue;
 #endif
 
 	//if (r_ext_multisample->integer && !r_ext_supersample->integer)
