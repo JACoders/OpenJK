@@ -35,7 +35,8 @@ typedef struct {
 } holoMapView_t;
 
 // the picture of a map (as "mp/ffa3") cut at about that height: qfalse when the map can't be read
-qboolean	CL_HoloMap_Want( const char *map, float sliceZ, holoMapView_t *out );
+// frame: a part of it a table's owner framed (its top left x and y, its side), charted at full sharpness; NULL the whole
+qboolean	CL_HoloMap_Want( const char *map, float sliceZ, const float *frame, holoMapView_t *out );
 void		CL_HoloMap_Frame( void );		// some of the charting
 void		CL_HoloMap_Init( void );
 void		CL_HoloMap_Shutdown( void );

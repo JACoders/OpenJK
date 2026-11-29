@@ -141,6 +141,11 @@ typedef struct {
 	char		name[64], map[MAX_QPATH], owner[64];
 	qboolean	mine, everyone;
 	int			display;
+	qboolean	framing;		// C1B3R knows framing (its table line has the frame)
+	qboolean	framed;			// the owner framed a part of the map, charted for everyone
+	float		frame[3];		// its top left x, y and its side
+	qboolean	sliced;			// the owner's cut height, for the display
+	float		slice;
 	htPerson_t	people[HT_MAX_PEOPLE];
 	int			numPeople;
 	htObj_t		objs[HT_MAX_OBJECTS];
@@ -203,6 +208,10 @@ static qboolean HT_Parse( const char *answer, htTable_t *t ) {
 			t->everyone = (qboolean)( atoi( f[5] ) != 0 );
 			t->display = atoi( f[6] );
 			Q_strncpyz( t->owner, CL_Presence_Unfield( f[7] ).c_str(), sizeof( t->owner ) );
+			t->framing = (qboolean)( n >= 9 );
+			t->sliced = (qboolean)( n >= 10 && strcmp( f[9], "-" ) );
+			t->slice = t->sliced ? (float)atof( f[9] ) : 1.0e6f;
+			t->framed = (qboolean)( n >= 9 && sscanf( f[8], "%f %f %f", &t->frame[0], &t->frame[1], &t->frame[2] ) == 3 && t->frame[2] > 0.0f );
 		} else if ( n >= 5 && !strcmp( f[0], "person" ) && t->numPeople < HT_MAX_PEOPLE ) {
 			htPerson_t *p = &t->people[t->numPeople++];
 
@@ -312,6 +321,8 @@ static struct {
 	// the view
 	float		viewX, viewY;		// the map point at the board's middle
 	float		upp;				// map units a screen pixel
+	int			sliceSent;			// the owner's cut height as C1B3R has it (for the display), INT_MIN none
+	int			sliceWant, sliceSince;	// as it is now, and since when (sent once it's settled)
 	float		slice;
 	qboolean	viewSet;
 	char		viewMap[MAX_QPATH];
@@ -489,6 +500,7 @@ static void HT_AskSaved( void ) {
 // the view for a table just sat at: where we stand on our map, else the whole map
 static void HT_SetView( void ) {
 	ht.viewSet = qtrue;
+	ht.sliceSent = ht.sliceWant = INT_MIN;		// a new table or map: the owner's height sent again
 	Q_strncpyz( ht.viewMap, ht.t.map, sizeof( ht.viewMap ) );
 	if ( HT_OnMyMap() && cl.snap.valid ) {
 		ht.viewX = cl.snap.ps.origin[0];
@@ -512,11 +524,15 @@ static void HT_Net( void ) {
 
 			if ( HT_Parse( answer, &t ) ) {
 				const qboolean newTable = (qboolean)( !ht.t.in || t.id != ht.t.id );
+				const qboolean reframed = (qboolean)( t.framed != ht.t.framed
+					|| ( t.framed && memcmp( t.frame, ht.t.frame, sizeof( t.frame ) ) ) );
 
 				ht.t = t;
 				ht.joined = qtrue;
 				if ( newTable || Q_stricmp( ht.viewMap, ht.t.map ) )
 					HT_SetView();
+				else if ( reframed )
+					ht.upp = 0.0f;		// the new framing fitted on the board once it's charted
 				if ( ht.page != HT_PAGE_TABLE && ht.open && newTable )
 					ht.page = HT_PAGE_TABLE;
 			} else if ( !strncmp( answer, "ok", 2 ) ) {
@@ -948,13 +964,25 @@ static void HT_DrawBoard( void ) {
 	const qboolean edit = HT_MayEdit();
 	int hover = -1;
 
-	CL_HoloMap_Want( ht.t.map, ht.slice, &ht.map );
+	CL_HoloMap_Want( ht.t.map, ht.slice, ht.t.framed ? ht.t.frame : NULL, &ht.map );
 	if ( ht.upp <= 0.0f && ht.map.span > 0.0f )
 		HT_Fit();
 	if ( ht.upp <= 0.0f )
 		ht.upp = 8.0f;
 	if ( ht.slice > 1.0e5f && ht.map.span > 0.0f )
 		ht.slice = ht.map.maxZ;
+	// the owner's cut height goes to C1B3R once it's settled, for the table's display
+	if ( ht.t.mine && ht.t.framing && ht.map.span > 0.0f ) {
+		const int z = (int)ceilf( ht.slice / HT_SLICE_STEP ) * (int)HT_SLICE_STEP;
+
+		if ( z != ht.sliceWant ) {
+			ht.sliceWant = z;
+			ht.sliceSince = cls.realtime;
+		} else if ( z != ht.sliceSent && cls.realtime - ht.sliceSince > 500 ) {
+			ht.sliceSent = z;
+			HT_Act( "set", va( ",\"slice\":%i", z ) );
+		}
+	}
 
 	HT_Fill( htBx, htBy, htBw, htBh, htBack );
 	// the map's picture, cut to the board
@@ -1029,7 +1057,7 @@ static void HT_DrawBoard( void ) {
 
 		HT_Text( htBx + ( htBw - HT_TextW( text, 0.6f ) ) * 0.5f, htBy + htBh * 0.5f - 6, text, htText, 0.6f );
 	} else if ( !ht.map.picture && ht.map.span <= 0.0f ) {
-		const char *text = va( "%s isn't installed here: nothing to chart", ht.t.map );
+		const char *text = va( "%s isn't installed here, and no one with it has shared its chart yet", ht.t.map );
 
 		HT_Text( htBx + ( htBw - HT_TextW( text, 0.55f ) ) * 0.5f, htBy + htBh * 0.5f - 6, text, htDim, 0.55f );
 	}
@@ -1157,6 +1185,22 @@ static void HT_DrawBoard( void ) {
 	}
 }
 
+// the owner's: the part of the map on the board now, framed for everyone (a square round the board's middle)
+static void HT_FrameHere( void ) {
+	const float side = Q_min( htBw * HT_Xs(), htBh * HT_Ys() ) * ht.upp;
+
+	if ( !ht.t.framing ) {
+		HT_Status( "This C1B3R can't frame the map yet: it needs updating" );
+		return;
+	}
+	if ( side < 64.0f ) {
+		HT_Status( "That's too close in to frame: zoom out a little" );
+		return;
+	}
+	HT_Act( "set", va( ",\"frame\":[%.0f,%.0f,%.0f]", ht.viewX - side * 0.5f, ht.viewY + side * 0.5f, side ) );
+	HT_Status( "Framed: charting it for everyone..." );
+}
+
 // the tools, down the left
 static void HT_DrawTools( float x, float y, float w ) {
 	const float h = 15;
@@ -1199,6 +1243,21 @@ static void HT_DrawTools( float x, float y, float w ) {
 		HT_Act( "remove", va( ",\"id\":%i", ht.myAdds.back() ) );
 		ht.myAdds.pop_back();
 	}
+	// the owner's framing: what's on the board now charted sharp for everyone, or the whole map again
+	y = htBy + htBh - ( h + 2 ) * 5;
+	if ( HT_Button( x, y, w, h, "Frame", ht.t.framed, ht.t.mine ) )
+		HT_FrameHere();
+	if ( HT_Hover( x, y, w, h ) && !ht.dialog ) {
+		const char *tip = "FRAME  what's on the board now, charted sharp for everyone at the table and on its display";
+		const float tw = HT_TextW( tip, 0.45f ) + HT_Wide( 8 );
+
+		HT_Fill( x + w + HT_Wide( 4 ), y, tw, h, htPanel );
+		HT_Frame( x + w + HT_Wide( 4 ), y, tw, h, htLine );
+		HT_Text( x + w + HT_Wide( 8 ), y + 3, tip, htText, 0.45f );
+	}
+	y += h + 2;
+	if ( ht.t.framed && HT_Button( x, y, w, h, "Whole", qfalse, ht.t.mine ) )
+		HT_Act( "set", ",\"frame\":null" );
 	// the view
 	y = htBy + htBh - ( h + 2 ) * 3;
 	if ( HT_Button( x, y, w, h, "Map", qfalse, ht.t.mine ) ) {
@@ -1998,7 +2057,7 @@ void CL_HoloTable_AddDisplay( const refdef_t *fd, int id, const vec3_t pos, cons
 
 		HT_DisplayMap( d, &u0, &v0, &size );
 		HT_DLine( d, 0.03f, 0.13f, 0.97f, 0.13f, lineT * 0.7f, out, frame );
-		if ( CL_HoloMap_Want( d->t.map, 1.0e6f, &m ) && m.picture && m.span > 0 ) {
+		if ( CL_HoloMap_Want( d->t.map, d->t.slice, d->t.framed ? d->t.frame : NULL, &m ) && m.picture && m.span > 0 ) {
 			const float white[4] = { 1, 1, 1, 1 };
 
 			HT_Rect( d, u0, v0, u0 + size / w, v0 + size / h, out * 0.6f, white, m.picture );
@@ -2124,7 +2183,7 @@ void CL_HoloTable_DrawWorldText( void ) {
 			{
 				holoMapView_t m;
 
-				if ( CL_HoloMap_Want( d->t.map, 1.0e6f, &m ) && m.span > 0 ) {
+				if ( CL_HoloMap_Want( d->t.map, d->t.slice, d->t.framed ? d->t.frame : NULL, &m ) && m.span > 0 ) {
 					for ( int k = 0; k < d->t.numObjs; k++ ) {
 						const htObj_t *o = &d->t.objs[k];
 						float u, v;
@@ -2265,6 +2324,14 @@ static void HT_HoloTable_f( void ) {
 		ht.share = (qboolean)( Cmd_Argc() < 3 || atoi( Cmd_Argv( 2 ) ) );
 		if ( !ht.share )
 			HT_Act( "position", ",\"share\":false" );
+	} else if ( !Q_stricmp( arg, "frame" ) ) {
+		// what's on the board now, or the whole map again
+		if ( Cmd_Argc() > 2 && !Q_stricmp( Cmd_Argv( 2 ), "whole" ) )
+			HT_Act( "set", ",\"frame\":null" );
+		else if ( Cmd_Argc() > 4 )
+			HT_Act( "set", va( ",\"frame\":[%.0f,%.0f,%.0f]", atof( Cmd_Argv( 2 ) ), atof( Cmd_Argv( 3 ) ), atof( Cmd_Argv( 4 ) ) ) );
+		else
+			HT_FrameHere();
 	} else if ( !Q_stricmp( arg, "everyone" ) && Cmd_Argc() > 2 ) {
 		HT_Act( "set", va( ",\"everyone\":%s", atoi( Cmd_Argv( 2 ) ) ? "true" : "false" ) );
 	} else if ( !Q_stricmp( arg, "display" ) ) {
@@ -2283,6 +2350,7 @@ static void HT_HoloTable_f( void ) {
 		Com_Printf( "usage: holotable [open|close]          the Holo Table's window (the datapad's Holo Table)\n" );
 		Com_Printf( "       holotable create [map] [name]  a new table, on that map (where you stand)\n" );
 		Com_Printf( "       holotable join <table> | leave | map <map> | slice <z> | color <0-4> | share [0|1] | everyone <0|1>\n" );
+		Com_Printf( "       holotable frame [whole | <x> <y> <side>]  the owner's: the board's part of the map charted sharp for all\n" );
 		Com_Printf( "       holotable marker|ping <x> <y> | label <x> <y> <text> | draw|arrow <x> <y> <x> <y>... \n" );
 		Com_Printf( "       holotable display [id] | save <1-4> | load <1-4> | view <x> <y> <units a pixel>\n" );
 		Com_Printf( "%s\n", ht.t.in ? va( "At '%s' (%s), %i at it", ht.t.name, ht.t.map, ht.t.numPeople ) : "Not at a table" );

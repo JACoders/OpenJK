@@ -86,4 +86,7 @@ void		HTML_PictureFrame( void );
 // kept in the datapad's cache by name (from there if it's been made before; data NULL: only from there)
 bool		HTML_ToJpeg( const unsigned char *data, int len, int maxSide, int quality, std::vector<unsigned char> &jpeg );
 qhandle_t	HTML_PictureFromBytes( const char *name, const unsigned char *data, int len, int *width, int *height );
-qhandle_t	HTML_PictureFromRgba( const char *path, const unsigned char *rgba, int w, int h );	// pixels made here, as <path>.tga (cached)
+qhandle_t	HTML_PictureFromRgba( const char *path, const unsigned char *rgba, int w, int h );
+// a picture with see-through parts as one JPEG, colours over alpha (twice as tall), and back to RGBA
+bool		HTML_ToStackedJpeg( const unsigned char *data, int len, int quality, std::vector<unsigned char> &jpeg );
+unsigned char	*HTML_FromStackedJpeg( const unsigned char *data, int len, int *w, int *h );	// freed with free()	// pixels made here, as <path>.tga (cached)

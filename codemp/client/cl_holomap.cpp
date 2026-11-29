@@ -31,6 +31,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "client.h"
 #include "cl_holomap.h"
+#include "cl_presence.h"
+#include <string>
 #include "cl_html.h"
 #include "qcommon/qfiles.h"
 #include "qcommon/q_shared.h"
@@ -38,6 +40,40 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 
 #define HM_SIZE				1024		// the picture's side, in pixels
+#define HM_KEY				128			// a chart's key: the map, and the frame after @ when there's one
+
+// a part of the map a table's owner framed (its top left and its side, whole units), or none: the whole
+typedef struct {
+	qboolean	on;
+	int			x, y, span;
+} hmFrame_t;
+
+static hmFrame_t HM_FrameOf( const float *frame ) {
+	hmFrame_t f = { qfalse, 0, 0, 0 };
+
+	if ( frame && frame[2] >= 64.0f ) {
+		f.on = qtrue;
+		f.x = (int)floorf( frame[0] + 0.5f );
+		f.y = (int)floorf( frame[1] + 0.5f );
+		f.span = (int)floorf( frame[2] + 0.5f );
+	}
+	return f;
+}
+
+// what a chart's kept by: the map, and its frame
+static const char *HM_Key( const char *map, const hmFrame_t *f ) {
+	return f->on ? va( "%s@%i,%i,%i", map, f->x, f->y, f->span ) : map;
+}
+
+// the frame as C1B3R takes it: "" none
+static const char *HM_FrameField( const hmFrame_t *f ) {
+	return f->on ? va( ",\"frame\":[%i,%i,%i]", f->x, f->y, f->span ) : "";
+}
+
+// the frame in a file name: "" none
+static const char *HM_FrameTail( const hmFrame_t *f ) {
+	return f->on ? va( "_f%i_%i_%i", f->x, f->y, f->span ) : "";
+}
 #define HM_MARGIN			96.0f		// round the map's bounds
 #define HM_SLICE_STEP		64			// slices charted in steps this tall
 #define HM_ABOVE			16.0f		// a floor this far over the slice still counts as at it
@@ -65,7 +101,7 @@ typedef struct {
 } hmMap_t;
 
 typedef struct {
-	char		map[MAX_QPATH];
+	char		map[HM_KEY];		// the chart's key (HM_Key)
 	int			slice;
 	qhandle_t	picture;
 	int			used;
@@ -80,11 +116,274 @@ static struct {
 	std::vector<hmTri_t>	tris;				// floors only
 	const hmMap_t			*info;
 	int						slice;
+	char					key[HM_KEY];		// the chart's (HM_Key)
+	hmFrame_t				frame;
+	float					ox, oy, span;		// its top left and side: the map's, or the frame's
 	int						next;				// the next triangle to draw, -1 none being charted
 	std::vector<float>		heights;			// per pixel: the highest floor at or under the slice
 	std::vector<unsigned char> water;
 	int						idleSince;
 } hm;
+
+/*
+Charts shared through C1B3R (its /v2/holotable/chart/*): a game that has the map sends each slice it has
+a picture of, once a session, as a JPEG with the map's size and place; a game without the map asks for
+those and draws the picture C1B3R keeps (the slice nearest the one asked), in the datapad's picture
+cache after. While no one has sent one, it asks again now and then
+*/
+#define HM_REMOTE			8
+#define HM_REMOTE_AGAIN		60000		// ms before asking again for a map no one's sent
+#define HM_CHART_MAX		( 600 * 1024 )
+#define HM_CHART_QUALITY	80
+
+typedef struct {
+	char				map[HM_KEY];	// the chart's key (HM_Key)
+	char				name[MAX_QPATH];	// the map's
+	hmFrame_t			frame;
+	int					state;			// 0 to ask, 1 asked, 2 known, 3 none sent
+	int					askedAt;
+	float				originX, originY, span, minZ, maxZ;
+	std::vector<int>	slices;
+	int					used;
+} hmRemote_t;
+
+typedef struct {
+	char	map[MAX_QPATH];
+	int		slice;
+	hmFrame_t	frame;
+	char	path[MAX_QPATH];		// its picture, as made here (path.tga)
+	float	originX, originY, span, minZ, maxZ;
+} hmOffer_t;
+
+static int HM_SliceOf( float z );
+
+static hmRemote_t					hmRemote[HM_REMOTE];
+static std::vector<hmOffer_t>		hmOffers;			// to send
+static std::vector<std::string>		hmOffered;			// sent (or tried) this session: "map|slice"
+static httpRequest_t				hmInfoHttp, hmGetHttp, hmPutHttp;
+static hmRemote_t					*hmInfoFor;
+static char							hmGetMap[MAX_QPATH];
+static int							hmGetSlice;
+static hmFrame_t					hmGetFrame;
+
+static qboolean HM_PostChart( httpRequest_t *req, const char *verb, const std::string &fields ) {
+	const char *session = CL_Presence_Session();
+	std::string body = "{\"session\":";
+
+	if ( !session || req->state == HTTP_BUSY )
+		return qfalse;
+	CL_Presence_Json( body, session );
+	body += fields + "}";
+	return CL_Presence_Post( req, va( "/v2/holotable/chart/%s", verb ), body );
+}
+
+static std::string HM_MapField( const char *map ) {
+	std::string s = ",\"map\":";
+
+	CL_Presence_Json( s, map );
+	return s;
+}
+
+// a chart from C1B3R, as kept here (holotable/shared/<map>_<slice>[_f<frame>].tga)
+static const char *HM_SharedPath( const char *map, int slice, const hmFrame_t *f ) {
+	char name[MAX_QPATH];
+
+	Q_strncpyz( name, map, sizeof( name ) );
+	for ( char *c = name; *c; c++ ) {
+		if ( *c == '/' || *c == '\\' )
+			*c = '_';
+	}
+	return va( "holotable/shared/%s_%i%s", name, slice, HM_FrameTail( f ) );
+}
+
+static std::string HM_Base64( const std::vector<unsigned char> &in ) {
+	static const char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	std::string out;
+
+	out.reserve( ( in.size() + 2 ) / 3 * 4 );
+	for ( size_t i = 0; i < in.size(); i += 3 ) {
+		const unsigned n = ( in[i] << 16 ) | ( i + 1 < in.size() ? in[i + 1] << 8 : 0 ) | ( i + 2 < in.size() ? in[i + 2] : 0 );
+
+		out += abc[( n >> 18 ) & 63];
+		out += abc[( n >> 12 ) & 63];
+		out += i + 1 < in.size() ? abc[( n >> 6 ) & 63] : '=';
+		out += i + 2 < in.size() ? abc[n & 63] : '=';
+	}
+	return out;
+}
+
+// a slice this game has a picture of: sent to C1B3R, once a session
+static void HM_Offer( const hmMap_t *info, int slice, const hmFrame_t *f, const char *path ) {
+	const std::string key = va( "%s|%i", HM_Key( info->map, f ), slice );
+	hmOffer_t o;
+
+	for ( const std::string &k : hmOffered ) {
+		if ( k == key )
+			return;
+	}
+	hmOffered.push_back( key );
+	Q_strncpyz( o.map, info->map, sizeof( o.map ) );
+	o.slice = slice;
+	o.frame = *f;
+	Q_strncpyz( o.path, path, sizeof( o.path ) );
+	o.originX = f->on ? f->x : info->originX;
+	o.originY = f->on ? f->y : info->originY;
+	o.span = f->on ? f->span : info->span;
+	o.minZ = info->minZ;
+	o.maxZ = info->maxZ;
+	hmOffers.push_back( o );
+}
+
+static hmRemote_t *HM_RemoteOf( const char *name, const hmFrame_t *f ) {
+	hmRemote_t *oldest = &hmRemote[0];
+	const char *map = HM_Key( name, f );
+
+	for ( int i = 0; i < HM_REMOTE; i++ ) {
+		if ( !Q_stricmp( hmRemote[i].map, map ) ) {
+			hmRemote[i].used = cls.realtime;
+			return &hmRemote[i];
+		}
+		if ( hmRemote[i].used < oldest->used )
+			oldest = &hmRemote[i];
+	}
+	if ( oldest == hmInfoFor )
+		return NULL;
+	oldest->slices.clear();
+	Q_strncpyz( oldest->map, map, sizeof( oldest->map ) );
+	Q_strncpyz( oldest->name, name, sizeof( oldest->name ) );
+	oldest->frame = *f;
+	oldest->state = 0;
+	oldest->used = cls.realtime;
+	return oldest;
+}
+
+// C1B3R's side of it, each frame: what it said, and the next thing to ask or send
+static void HM_ChartFrame( void ) {
+	if ( HTTP_Poll( &hmInfoHttp ) ) {
+		hmRemote_t *r = hmInfoFor;
+		const char *a = HTTP_Answer( &hmInfoHttp );
+
+		hmInfoFor = NULL;
+		if ( r ) {
+			r->state = 3;
+			r->askedAt = cls.realtime;
+			if ( hmInfoHttp.status == 200 && a ) {
+				float g[5];
+
+				if ( sscanf( a, "ok\t1\t%f\t%f\t%f\t%f\t%f", &g[0], &g[1], &g[2], &g[3], &g[4] ) == 5 && g[2] > 0.0f ) {
+					r->originX = g[0];
+					r->originY = g[1];
+					r->span = g[2];
+					r->minZ = g[3];
+					r->maxZ = g[4];
+					r->slices.clear();
+					for ( const char *line = strchr( a, '\n' ); line; line = strchr( line + 1, '\n' ) ) {
+						if ( !strncmp( line + 1, "slice\t", 6 ) )
+							r->slices.push_back( atoi( line + 7 ) );
+					}
+					r->state = r->slices.empty() ? 3 : 2;
+				}
+			}
+		}
+		HTTP_Release( &hmInfoHttp );
+	}
+	if ( HTTP_Poll( &hmGetHttp ) ) {
+		const unsigned char *data = (const unsigned char *)HTTP_Answer( &hmGetHttp );
+		const int len = hmGetHttp.answerLen;
+		int w, h;
+
+		unsigned char *rgba;
+
+		if ( hmGetHttp.status == 200 && len > 4 && data[0] == 0xFF && data[1] == 0xD8
+			&& ( rgba = HTML_FromStackedJpeg( data, len, &w, &h ) ) != NULL ) {
+			// kept as this game's own charts are, see-through where the map has nothing
+			HTML_PictureFromRgba( HM_SharedPath( hmGetMap, hmGetSlice, &hmGetFrame ), rgba, w, h );
+			free( rgba );
+		} else
+			Com_DPrintf( "Holo Table: C1B3R gave no chart of %s at %i (%i)\n", hmGetMap, hmGetSlice, hmGetHttp.status );
+		HTTP_Release( &hmGetHttp );
+		hmGetMap[0] = '\0';
+	}
+	if ( HTTP_Poll( &hmPutHttp ) ) {
+		if ( hmPutHttp.status != 200 )
+			Com_DPrintf( "Holo Table: C1B3R kept no chart (%i): %s\n", hmPutHttp.status, HTTP_Answer( &hmPutHttp ) );
+		HTTP_Release( &hmPutHttp );
+	}
+	// the next to send: its picture made a JPEG
+	while ( !hmOffers.empty() && hmPutHttp.state != HTTP_BUSY && CL_Presence_Session() ) {
+		const hmOffer_t o = hmOffers.front();
+		std::vector<unsigned char> jpeg;
+		void *buf = NULL;
+		const int len = FS_ReadFile( va( "%s.tga", o.path ), &buf );
+		bool made = false;
+
+		hmOffers.erase( hmOffers.begin() );
+		// its see-through parts kept: colours over alpha, one JPEG twice as tall
+		if ( len > 0 && buf )
+			made = HTML_ToStackedJpeg( (const unsigned char *)buf, len, HM_CHART_QUALITY, jpeg );
+		if ( buf )
+			FS_FreeFile( buf );
+		if ( !made || jpeg.size() > HM_CHART_MAX * 3 / 4 )
+			continue;
+		HM_PostChart( &hmPutHttp, "put", HM_MapField( o.map ) + HM_FrameField( &o.frame ) + va( ",\"slice\":%i,\"originX\":%g,\"originY\":%g,\"span\":%g,\"minZ\":%g,\"maxZ\":%g",
+			o.slice, o.originX, o.originY, o.span, o.minZ, o.maxZ ) + ",\"data\":\"" + HM_Base64( jpeg ) + "\"" );
+		break;
+	}
+}
+
+// a map this game hasn't: its chart from C1B3R, if a game with it sent one
+static qboolean HM_RemoteWant( const char *map, float sliceZ, const hmFrame_t *f, holoMapView_t *out ) {
+	hmRemote_t *r = HM_RemoteOf( map, f );
+	int want, slice, w, h;
+	qhandle_t shader;
+
+	if ( !r ) {
+		out->charting = qtrue;
+		return qtrue;
+	}
+	// asked: at first, and again now and then while none's there (or not the slice wanted)
+	if ( ( r->state == 0 || ( r->state != 1 && cls.realtime - r->askedAt > HM_REMOTE_AGAIN ) ) && !hmInfoFor
+		&& HM_PostChart( &hmInfoHttp, "info", HM_MapField( map ) + HM_FrameField( f ) ) ) {
+		r->state = r->state == 2 ? 2 : 1;
+		r->askedAt = cls.realtime;
+		hmInfoFor = r;
+	}
+	if ( r->state == 0 || r->state == 1 ) {
+		out->charting = qtrue;
+		return qtrue;
+	}
+	if ( r->state == 3 || r->slices.empty() )
+		return qfalse;
+	out->originX = r->originX;
+	out->originY = r->originY;
+	out->span = r->span;
+	out->minZ = r->minZ;
+	out->maxZ = r->maxZ;
+	want = HM_SliceOf( Com_Clamp( r->minZ, r->maxZ + HM_SLICE_STEP, sliceZ ) );
+	slice = r->slices[0];
+	for ( int s : r->slices ) {
+		if ( abs( s - want ) < abs( slice - want ) )
+			slice = s;
+	}
+	out->slice = slice;
+	( void )w;
+	( void )h;
+	shader = HTML_PictureFromRgba( HM_SharedPath( map, slice, f ), NULL, 0, 0 );
+	if ( shader ) {
+		out->picture = shader;
+		return qtrue;
+	}
+	if ( !hmGetMap[0] ) {
+		hmGetHttp.maxAnswer = HM_CHART_MAX;
+		if ( HM_PostChart( &hmGetHttp, "get", HM_MapField( map ) + HM_FrameField( f ) + va( ",\"slice\":%i", slice ) ) ) {
+			Q_strncpyz( hmGetMap, map, sizeof( hmGetMap ) );
+			hmGetSlice = slice;
+			hmGetFrame = *f;
+		}
+	}
+	out->charting = qtrue;
+	return qtrue;
+}
 
 static void HM_Forget( void ) {
 	hm.map[0] = '\0';
@@ -272,7 +571,7 @@ static int HM_SliceOf( float z ) {
 	return (int)ceilf( z / HM_SLICE_STEP ) * HM_SLICE_STEP;
 }
 
-static const char *HM_Path( const hmMap_t *info, int slice ) {
+static const char *HM_Path( const hmMap_t *info, int slice, const hmFrame_t *f ) {
 	char name[MAX_QPATH];
 
 	Q_strncpyz( name, info->map, sizeof( name ) );
@@ -280,20 +579,20 @@ static const char *HM_Path( const hmMap_t *info, int slice ) {
 		if ( *c == '/' || *c == '\\' )
 			*c = '_';
 	}
-	return va( "holotable/maps/%s_%i_%i", name, info->fileLen, slice );
+	return va( "holotable/maps/%s_%i_%i%s", name, info->fileLen, slice, HM_FrameTail( f ) );
 }
 
 // a triangle's floor drawn in: its height where it's the highest at or under the slice
 static void HM_Raster( const hmTri_t *t ) {
-	const float scale = HM_SIZE / hm.info->span, top = hm.slice + HM_ABOVE;
+	const float scale = HM_SIZE / hm.span, top = hm.slice + HM_ABOVE;
 	float px[3], py[3], minX, maxX, minY, maxY, area;
 	int x0, x1, y0, y1;
 
 	if ( t->v[0][2] > top && t->v[1][2] > top && t->v[2][2] > top )
 		return;		// all of it over the slice: cut away
 	for ( int i = 0; i < 3; i++ ) {
-		px[i] = ( t->v[i][0] - hm.info->originX ) * scale;
-		py[i] = ( hm.info->originY - t->v[i][1] ) * scale;
+		px[i] = ( t->v[i][0] - hm.ox ) * scale;
+		py[i] = ( hm.oy - t->v[i][1] ) * scale;
 	}
 	area = ( px[1] - px[0] ) * ( py[2] - py[0] ) - ( px[2] - px[0] ) * ( py[1] - py[0] );
 	if ( fabsf( area ) < 1e-6f )
@@ -380,7 +679,7 @@ static void HM_Finish( void ) {
 			}
 		}
 	}
-	HM_Keep( hm.info->map, hm.slice, HTML_PictureFromRgba( HM_Path( hm.info, hm.slice ), rgba.data(), HM_SIZE, HM_SIZE ) );
+	HM_Keep( hm.key, hm.slice, HTML_PictureFromRgba( HM_Path( hm.info, hm.slice, &hm.frame ), rgba.data(), HM_SIZE, HM_SIZE ) );
 	hm.next = -1;
 	std::vector<float>().swap( hm.heights );
 	std::vector<unsigned char>().swap( hm.water );
@@ -437,9 +736,11 @@ static void HM_Keep( const char *map, int slice, qhandle_t picture ) {
 	oldest->used = cls.realtime;
 }
 
-qboolean CL_HoloMap_Want( const char *map, float sliceZ, holoMapView_t *out ) {
+qboolean CL_HoloMap_Want( const char *map, float sliceZ, const float *frame, holoMapView_t *out ) {
 	const hmMap_t *info;
 	const hmPicture_t *kept;
+	const hmFrame_t f = HM_FrameOf( frame );
+	char key[HM_KEY];
 	int slice;
 
 	memset( out, 0, sizeof( *out ) );
@@ -451,26 +752,29 @@ qboolean CL_HoloMap_Want( const char *map, float sliceZ, holoMapView_t *out ) {
 		return qtrue;
 	}
 	if ( info->failed )
-		return qfalse;
-	out->originX = info->originX;
-	out->originY = info->originY;
-	out->span = info->span;
+		return HM_RemoteWant( map, sliceZ, &f, out );
+	Q_strncpyz( key, HM_Key( map, &f ), sizeof( key ) );
+	out->originX = f.on ? f.x : info->originX;
+	out->originY = f.on ? f.y : info->originY;
+	out->span = f.on ? f.span : info->span;
 	out->minZ = info->minZ;
 	out->maxZ = info->maxZ;
 	slice = HM_SliceOf( Com_Clamp( info->minZ, info->maxZ + HM_SLICE_STEP, sliceZ ) );
 
 	// made this session, or before (on disk)
-	if ( ( kept = HM_Kept( map, slice, qfalse ) ) != NULL ) {
+	if ( ( kept = HM_Kept( key, slice, qfalse ) ) != NULL ) {
 		hm.pictures[kept - hm.pictures].used = cls.realtime;
 		out->picture = kept->picture;
 		out->slice = slice;
+		HM_Offer( info, slice, &f, HM_Path( info, slice, &f ) );
 		return qtrue;
 	}
 	{
-		const qhandle_t cached = HTML_PictureFromRgba( HM_Path( info, slice ), NULL, 0, 0 );
+		const qhandle_t cached = HTML_PictureFromRgba( HM_Path( info, slice, &f ), NULL, 0, 0 );
 
 		if ( cached ) {
-			HM_Keep( map, slice, cached );
+			HM_Offer( info, slice, &f, HM_Path( info, slice, &f ) );
+			HM_Keep( key, slice, cached );
 			out->picture = cached;
 			out->slice = slice;
 			return qtrue;
@@ -482,17 +786,22 @@ qboolean CL_HoloMap_Want( const char *map, float sliceZ, holoMapView_t *out ) {
 			return qfalse;
 		hm.info = info;
 		hm.slice = slice;
+		Q_strncpyz( hm.key, key, sizeof( hm.key ) );
+		hm.frame = f;
+		hm.ox = out->originX;
+		hm.oy = out->originY;
+		hm.span = out->span;
 		hm.next = 0;
 		hm.heights.assign( HM_SIZE * HM_SIZE, -2.0e9f );
 		hm.water.assign( HM_SIZE * HM_SIZE, 0 );
 	}
 	// meanwhile another slice of it, if there's one
-	if ( ( kept = HM_Kept( map, slice, qtrue ) ) != NULL ) {
+	if ( ( kept = HM_Kept( key, slice, qtrue ) ) != NULL ) {
 		out->picture = kept->picture;
 		out->slice = kept->slice;
 	}
 	out->charting = qtrue;
-	out->progress = hm.info == info && !hm.tris.empty() && hm.next >= 0 ? hm.next / (float)hm.tris.size() : 0.0f;
+	out->progress = hm.info == info && !Q_stricmp( hm.key, key ) && !hm.tris.empty() && hm.next >= 0 ? hm.next / (float)hm.tris.size() : 0.0f;
 	return qtrue;
 }
 
@@ -500,6 +809,7 @@ qboolean CL_HoloMap_Want( const char *map, float sliceZ, holoMapView_t *out ) {
 void CL_HoloMap_Frame( void ) {
 	int end;
 
+	HM_ChartFrame();
 	if ( hm.next < 0 || !hm.info ) {
 		hm.next = -1;
 		if ( hm.map[0] && cls.realtime - hm.idleSince > 30000 )
