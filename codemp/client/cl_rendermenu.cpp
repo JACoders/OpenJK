@@ -453,6 +453,18 @@ static const rmItem_t *RM_Item( const std::vector<rmItem_t> &items, const char *
 }
 
 // the item's rect's y, or -1
+// an item's rect: x, y, width, height (false if it has none)
+static qboolean RM_Rect( const std::string &item, float r[4] ) {
+	size_t at = RM_FindWord( item, "rect", 0 );
+
+	if ( at == RM_NONE )
+		return qfalse;
+	at += 4;
+	for ( int i = 0; i < 4; i++ )
+		r[i] = (float)atof( RM_Token( item, at, &at ).c_str() );
+	return qtrue;
+}
+
 static float RM_RectY( const std::string &item ) {
 	const size_t rect = RM_FindWord( item, "rect", 0 );
 	size_t at;
@@ -702,22 +714,32 @@ static const char *RM_Patch( const char *filename, const char *text, int *length
 		add += item + "\n";
 	}
 
-	// the Sound page's volumes: the percentage beside each slider, typed in for a precise one; the
-	// slider made a little shorter for it
+	// the Sound page's volumes: the percentage just after each slider's end, typed in for a precise one
 	for ( int i = 0; i < (int)ARRAY_LEN( rmVolumes ); i++ ) {
 		const rmItem_t *slider = RM_Item( items, rmVolumes[i].item );
+		float r[4];
 
 		if ( !slider )
 			continue;
 		std::string item = s.substr( slider->start, slider->end - slider->start );
 		const float y = RM_RectY( item );
+		// a little after the slider's bar: the UI draws it 8 after its label's end (the item's x and
+		// textalignx), SLIDER_WIDTH (96) long, not across the item's whole rect
+		float x = 528.0f;
+
+		if ( RM_Rect( item, r ) ) {
+			const size_t align = RM_FindWord( item, "textalignx", 0 );
+			const float textX = align == RM_NONE ? 0.0f : (float)atof( RM_Token( item, align + 10, NULL ).c_str() );
+
+			x = Q_min( r[0] + textX + 8.0f + 96.0f + 12.0f, 600.0f );
+		}
 		std::string field = "itemDef {\nname vol_field" + std::string( va( "%i", i ) ) + "\ngroup sound\ntype ITEM_TYPE_NUMERICFIELD\n"
 			"text \"\"\ncvar " + RM_Quote( rmVolumes[i].ui ) + "\nmaxchars 3\nmaxPaintChars 3\n"
-			"rect 528 " + va( "%g", y ) + " 34 20\ntextalign ITEM_ALIGN_LEFT\ntextalignx 2\ntextaligny 0\nfont 4\ntextscale 1\n"
+			"rect " + va( "%g", x ) + " " + va( "%g", y ) + " 34 20\ntextalign ITEM_ALIGN_LEFT\ntextalignx 2\ntextaligny 0\nfont 4\ntextscale 1\n"
 			"forecolor 1 1 1 1\nbackcolor 0 0 .25 .6\nstyle WINDOW_STYLE_FILLED\nborder 1\nbordersize 1\nbordercolor .4 .4 .9 1\nvisible 0\n"
 			"descText \"Type the volume, 0 to 100, and press Enter\"\n}\n";
 		std::string percent = "itemDef {\nname vol_percent" + std::string( va( "%i", i ) ) + "\ngroup sound\ntype ITEM_TYPE_TEXT\n"
-			"text \"%\"\nrect 564 " + va( "%g", y ) + " 20 20\ntextalign ITEM_ALIGN_LEFT\ntextalignx 0\ntextaligny 0\nfont 4\ntextscale 1\n"
+			"text \"%\"\nrect " + va( "%g", x + 36.0f ) + " " + va( "%g", y ) + " 20 20\ntextalign ITEM_ALIGN_LEFT\ntextalignx 0\ntextaligny 0\nfont 4\ntextscale 1\n"
 			"forecolor .615 .615 .956 1\nvisible 0\ndecoration\n}\n";
 		add += "\n" + field + percent;
 	}
