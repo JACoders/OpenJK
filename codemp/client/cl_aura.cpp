@@ -41,6 +41,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // drawn from behind; renderers without it (rend2) tint the old shell instead. cl_senseAura 0 keeps
 // the game's shell. /aura self shows your own on you (third person), as others sense it.
 
+#include <map>
 #include <string>
 #include <vector>
 #include "client.h"
@@ -97,6 +98,7 @@ static struct {
 	int			selfAlign;				// -1 your own
 
 	qhandle_t	shell, outline, flow, cloud, halo;
+	qhandle_t	outlineFlat, flowFlat, outlineDarkFlat, flowDarkFlat;	// without the push along the normals
 	qhandle_t	outlineDark, flowDark, cloudDark, haloDark;
 	qboolean	shadersAsked;
 	int			senseUntil;
@@ -322,6 +324,21 @@ static const char *auFlowText =
 	"\t}\n"
 	"}\n";
 
+// a shader's text again, named name+"Flat" and without its deformVertexes: for models with no normals,
+// where Vulkan's model buffers (r_vbo_models) push along them on the card and lose the model
+static qhandle_t AU_MakeFlat( const char *text ) {
+	std::string s = text;
+	const size_t nameEnd = s.find( '\n' ), deform = s.find( "\tdeformVertexes" );
+
+	if ( nameEnd == std::string::npos )
+		return 0;
+	if ( deform != std::string::npos )
+		s.erase( deform, s.find( '\n', deform ) - deform + 1 );
+	s.insert( nameEnd, "Flat" );
+	re->ext.MakeShader( s.c_str() );
+	return re->RegisterShader( s.substr( 0, nameEnd + 4 ).c_str() );
+}
+
 static void AU_Shaders( void ) {
 	if ( au.shadersAsked )
 		return;
@@ -340,6 +357,10 @@ static void AU_Shaders( void ) {
 		au.flowDark = re->RegisterShader( "rpmod/auraFlowDark" );
 		au.cloudDark = re->RegisterShader( "rpmod/auraCloudDark" );
 		au.haloDark = re->RegisterShader( "rpmod/auraHaloDark" );
+		au.outlineFlat = AU_MakeFlat( auOutlineText );
+		au.flowFlat = AU_MakeFlat( auFlowText );
+		au.outlineDarkFlat = AU_MakeFlat( auDarkTexts[0] );
+		au.flowDarkFlat = AU_MakeFlat( auDarkTexts[1] );
 	}
 }
 
@@ -348,6 +369,7 @@ void CL_Aura_RendererRestart( void ) {
 	au.shadersAsked = qfalse;
 	au.shell = au.outline = au.flow = au.cloud = au.halo = 0;
 	au.outlineDark = au.flowDark = au.cloudDark = au.haloDark = 0;
+	au.outlineFlat = au.flowFlat = au.outlineDarkFlat = au.flowDarkFlat = 0;
 }
 
 // the colour an aura's part is given: its own, scaled; a dark one's (dark shaders take it away) 1 less it
@@ -434,6 +456,69 @@ static auBeing_t AU_BeingOf( int who ) {
 // the body is but a little behind it all over: wherever the body is there it hides it (the eyes, a
 // mouth, a hood's or beard's layers pushed out through the face), and only its rim, past the body's
 // edges, is seen
+// a model whose vertices have no normals (all zero: some Blender exports): the outline's push along them
+// does nothing there, so its rim is made of copies nudged round the body instead. Looked at once a model, in its first LOD
+static qboolean AU_FlatNormals( const refEntity_t *body ) {
+	static std::map<std::string, qboolean> known;
+	CGhoul2Info_v &g2 = *(CGhoul2Info_v *)body->ghoul2;
+	const char *name;
+	qboolean flat = qfalse;
+	byte *buf = NULL;
+	int len;
+
+	if ( !re->G2API_HaveWeGhoul2Models( g2 ) || !( name = re->G2API_GetModelName( g2, 0 ) ) || !name[0] )
+		return qfalse;
+	std::map<std::string, qboolean>::const_iterator it = known.find( name );
+	if ( it != known.end() )
+		return it->second;
+	// the model as the renderer has it (a pure server may not let the file be read again)
+	if ( re->ext.ModelFlatNormals ) {
+		flat = re->ext.ModelFlatNormals( name );
+		Com_DPrintf( "Aura: %s %s\n", name, flat ? "has no normals: its outline is made of nudged copies instead" : "has its normals" );
+		known[name] = flat;
+		return flat;
+	}
+	len = FS_ReadFile( name, (void **)&buf );
+	if ( len > 168 && buf ) {
+		int numLODs, ofsLODs, numSurfaces, seen = 0, zero = 0;
+
+		memcpy( &numLODs, buf + 144, 4 );
+		memcpy( &ofsLODs, buf + 148, 4 );
+		memcpy( &numSurfaces, buf + 152, 4 );
+		if ( numLODs > 0 && ofsLODs > 0 && ofsLODs + 4 + numSurfaces * 4 <= len ) {
+			const int table = ofsLODs + 4;
+
+			for ( int s = 0; s < numSurfaces && seen < 4096; s++ ) {
+				int ofs, numVerts, ofsVerts;
+
+				memcpy( &ofs, buf + table + s * 4, 4 );
+				if ( table + ofs + 40 > len )
+					break;
+				memcpy( &numVerts, buf + table + ofs + 12, 4 );
+				memcpy( &ofsVerts, buf + table + ofs + 16, 4 );
+				for ( int v = 0; v < numVerts && seen < 4096; v++ ) {
+					const int at = table + ofs + ofsVerts + v * 32;
+					float n[3];
+
+					if ( at + 12 > len )
+						break;
+					memcpy( n, buf + at, 12 );
+					seen++;
+					if ( fabsf( n[0] ) + fabsf( n[1] ) + fabsf( n[2] ) < 0.01f )
+						zero++;
+				}
+			}
+		}
+		flat = (qboolean)( seen > 0 && zero * 10 >= seen * 9 );
+	}
+	if ( buf )
+		FS_FreeFile( buf );
+	if ( flat )
+		Com_DPrintf( "Aura: %s has no normals: its outline is made of nudged copies instead\n", name );
+	known[name] = flat;
+	return flat;
+}
+
 static void AU_BehindBody( refEntity_t *e ) {
 	vec3_t away;
 	float dist, k;
@@ -490,7 +575,9 @@ static void AU_Draw( const refEntity_t *body, const vec3_t center, int who, cons
 
 	if ( sense >= 3 && body ) {
 		// the outline: the body as it stands, pushed out and drawn from behind
-		const qhandle_t shader = auShadow ? au.outlineDark : au.outline ? au.outline : au.shell;
+		const qboolean flat = AU_FlatNormals( body );
+		const qhandle_t shader = flat && ( auShadow ? au.outlineDarkFlat : au.outlineFlat ) ? ( auShadow ? au.outlineDarkFlat : au.outlineFlat )
+			: auShadow ? au.outlineDark : au.outline ? au.outline : au.shell;
 
 		if ( !shader )
 			return;
@@ -499,17 +586,40 @@ static void AU_Draw( const refEntity_t *body, const vec3_t center, int who, cons
 		e.renderfx &= ~( RF_RGB_TINT | RF_FORCE_ENT_ALPHA | RF_MINLIGHT );
 		if ( throughWalls )
 			e.renderfx |= RF_NODEPTH;
-		else
-			AU_BehindBody( &e );
 		AU_Color( e.shaderRGBA, c, auShadow ? ( throughWalls ? 0.75f : 1.0f ) : throughWalls ? 0.45f : 0.9f );
-		re->AddRefEntityToScene( &e );
+		if ( flat && au.cameraKnown ) {
+			// no normals to push it out along: copies nudged round it, across the view (left, right,
+			// up, down), make its rim instead. Only moved, never scaled: every renderer path draws that alike
+			vec3_t away, right, up, worldUp = { 0, 0, 1 };
+			const float nudge = auShadow ? 2.2f : 1.5f;
+
+			VectorSubtract( body->origin, au.camera, away );
+			VectorNormalize( away );
+			CrossProduct( away, worldUp, right );
+			if ( VectorNormalize( right ) < 0.01f )
+				VectorSet( right, 1, 0, 0 );
+			CrossProduct( right, away, up );
+			for ( int n = 0; n < 4; n++ ) {
+				refEntity_t copy = e;
+				const float *dir = n < 2 ? right : up;
+
+				VectorMA( copy.origin, ( n & 1 ) ? -nudge : nudge, dir, copy.origin );
+				if ( !throughWalls )
+					AU_BehindBody( &copy );
+				re->AddRefEntityToScene( &copy );
+			}
+		} else {
+			if ( !throughWalls )
+				AU_BehindBody( &e );
+			re->AddRefEntityToScene( &e );
+		}
 		// Sense 4-5: the energy flowing through them, on the body as it is
 		if ( sense >= 4 && ( auShadow ? au.flowDark : au.flow ) ) {
 			e = *body;
 			e.renderfx &= ~( RF_RGB_TINT | RF_FORCE_ENT_ALPHA | RF_MINLIGHT );
 			if ( throughWalls )
 				e.renderfx |= RF_NODEPTH;
-			e.customShader = auShadow ? au.flowDark : au.flow;
+			e.customShader = auShadow ? ( flat && au.flowDarkFlat ? au.flowDarkFlat : au.flowDark ) : ( flat && au.flowFlat ? au.flowFlat : au.flow );
 			AU_Color( e.shaderRGBA, c, ( sense >= 5 ? 0.6f : 0.35f ) * ( throughWalls ? 0.6f : 1.0f ) * ( auShadow ? 1.6f : 1.0f ) );
 			re->AddRefEntityToScene( &e );
 		}

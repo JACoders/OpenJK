@@ -1352,3 +1352,38 @@ void R_ModelBounds( qhandle_t handle, vec3_t mins, vec3_t maxs ) {
 	VectorClear( mins );
 	VectorClear( maxs );
 }
+
+/*
+OpenJK-rpmod: a Ghoul2 mesh whose vertices have no normals (all zero: some Blender exports), in its
+first LOD; Force Sense's aura outline can't be pushed out along them. For the client (re.ext)
+*/
+static qboolean R_MdxmFlatNormals( const mdxmHeader_t *h ) {
+	const mdxmLOD_t *lod = (const mdxmLOD_t *)( (const byte *)h + h->ofsLODs );
+	const mdxmLODSurfOffset_t *table = (const mdxmLODSurfOffset_t *)( (const byte *)lod + sizeof( mdxmLOD_t ) );
+	int seen = 0, zero = 0;
+
+	if ( h->numLODs < 1 )
+		return qfalse;
+	for ( int s = 0; s < h->numSurfaces && seen < 4096; s++ ) {
+		const mdxmSurface_t *surf = (const mdxmSurface_t *)( (const byte *)table + table->offsets[s] );
+		const mdxmVertex_t *v = (const mdxmVertex_t *)( (const byte *)surf + surf->ofsVerts );
+
+		for ( int i = 0; i < surf->numVerts && seen < 4096; i++, v++ ) {
+			seen++;
+			if ( fabsf( v->normal[0] ) + fabsf( v->normal[1] ) + fabsf( v->normal[2] ) < 0.01f )
+				zero++;
+		}
+	}
+	return (qboolean)( seen > 0 && zero * 10 >= seen * 9 );
+}
+
+qboolean RE_ModelFlatNormals( const char *name ) {
+	const model_t *mod;
+
+	if ( !name || !name[0] )
+		return qfalse;
+	mod = R_GetModelByHandle( RE_RegisterModel( name ) );
+	if ( !mod || mod->type != MOD_MDXM || !mod->data.glm || !mod->data.glm->header )
+		return qfalse;
+	return R_MdxmFlatNormals( mod->data.glm->header );
+}

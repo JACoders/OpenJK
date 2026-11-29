@@ -327,7 +327,7 @@ static void CL_R_AddRefEntityToScene( const refEntity_t *ent ) {
 	refEntity_t copy;
 
 	if ( CL_ModelManager_FilterEntity( ent ) || CL_ShaderManager_FilterEntity( ent ) || CL_EffectManager_FilterEntity( ent )
-		|| CL_NpcManager_FilterEntity( ent ) || CL_MapEditor_FilterEntity( ent ) )
+		|| CL_NpcManager_FilterEntity( ent ) || CL_MapEditor_FilterEntity( ent ) || CL_Holster_FilterEntity( ent ) )
 		return;
 	ent = CL_RpCinematic_Entity( ent, &copy );
 	if ( !ent )

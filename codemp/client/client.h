@@ -1368,7 +1368,8 @@ void CL_Holster_DrawOn( void *ctx, void *ghoul2, const refEntity_t *body );
 const char *CL_Holster_Missing( int client );
 qboolean CL_Holster_RenderScene( const refdef_t *fd );	// live: the view kept for the gizmo, or the free camera's
 const char *CL_Holster_DatapadModel( void );		// a datapad model this game has, "" none
-qboolean CL_Holster_ModelEntity( const char *path, refEntity_t *ent );	// its model set on ent, loaded once
+qboolean CL_Holster_ModelEntity( const char *path, refEntity_t *ent );
+qboolean CL_Holster_FilterEntity( const refEntity_t *ent );	// RPMod's holstered hilt of one whose holster places it	// its model set on ent, loaded once
 void CL_DatapadWeb_Frame( void );	// cl_holonet.cpp: the HoloNet, the Comport and their pictures
 void CL_Datapad_Escape( void );
 void CL_Datapad_Draw( void );

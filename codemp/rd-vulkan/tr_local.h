@@ -2360,6 +2360,7 @@ void RE_HideWorldTriangles( const int *surfaces, const int *triangles, int count
 qhandle_t RE_WorldPieceModel( const int *surfaces, const int *triangles, int count, const vec3_t origin );
 qhandle_t	RE_BrushModel( qhandle_t reuse, const brushFace_t *faces, int numFaces, const vec3_t origin, const vec3_t axis[3] );	// OpenJK-rpmod
 void		RE_FreeBrushModel( qhandle_t h );
+qboolean	RE_ModelFlatNormals( const char *name );	// OpenJK-rpmod
 void RE_SetWorldShaders( const int *surfaces, const char * const *shaders, int count );
 void RE_MakeSpriteShader( const char *name, const char *ground, const char *sprite, int width, int height, int spacing );
 void RE_MakeShader( const char *text );
