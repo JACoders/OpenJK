@@ -4,7 +4,7 @@ What changed in OpenJK-rpmod from version to version, newest first. What each fe
 
 OpenJK-rpmod is built on [OpenJK](https://github.com/JACoders/OpenJK); for the changes OpenJK itself made, see [its changelog](https://github.com/JACoders/OpenJK/blob/master/CHANGELOG.md).
 
-## 0.10.4 - in progress
+## 0.10.4 - Nov 29th 2026
 
 - [Added] `Mouse leaving the window`. For a mouse that gets out of a windowed game: `/mousedebug` reports who holds the mouse (the game, the cursor fence, the programs at the front and under the cursor), `/mousedebug watch` catches the moment it leaves; `/mousefence` puts the fence back, and `in_mousefence 1` does it whenever the cursor gets out.
 - [Added] `NPC Manager: see where it goes`. While you aim where to spawn or put down NPCs, a see-through copy stands at the crosshair, facing the way it will spawn (the wheel turns it), in its model, skin, colour, size and weapons; a construct in hand shows all of its NPCs, and the ones put down stay drawn till they're spawned.
