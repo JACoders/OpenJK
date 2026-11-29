@@ -4395,3 +4395,34 @@ void RE_MakeSpriteShader( const char *name, const char *ground, const char *spri
 	}
 	s_madeShaderText[s_numMadeShaderText++] = text;
 }
+
+/*
+====================
+RE_MakeShader
+
+OpenJK-rpmod: a shader the client writes itself: text is its name, then its braced body, as a
+.shader file has it. Looked for before the shader files; made once a name (the first stays), until
+the shaders are loaded again. A name already loaded stays as it was loaded
+====================
+*/
+void RE_MakeShader( const char *text ) {
+	const char *p = text;
+	char name[MAX_QPATH];
+	char *copy;
+	int len;
+
+	if ( !text || s_numMadeShaderText >= MAX_MADE_SHADER_TEXTS )
+		return;
+	Q_strncpyz( name, COM_ParseExt( &p, qtrue ), sizeof( name ) );
+	if ( !name[0] )
+		return;
+	for ( int i = 0; i < s_numMadeShaderText; i++ ) {
+		p = s_madeShaderText[i];
+		if ( !Q_stricmp( COM_ParseExt( &p, qtrue ), name ) )
+			return;
+	}
+	len = strlen( text ) + 1;
+	copy = (char *)ri.Hunk_Alloc( len, h_low );
+	memcpy( copy, text, len );
+	s_madeShaderText[s_numMadeShaderText++] = copy;
+}

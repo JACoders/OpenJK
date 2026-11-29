@@ -1720,6 +1720,8 @@ static void RB_ScreenFilter( void ) {
 	qglProgramLocalParameter4fARB( GL_FRAGMENT_PROGRAM_ARB, 5, x + w * 0.5f, y + h * 0.5f, 2.0f / w, 2.0f / h );
 	qglProgramLocalParameter4fARB( GL_FRAGMENT_PROGRAM_ARB, 6, ( rand() & 1023 ) / 1024.0f, ( rand() & 1023 ) / 1024.0f,
 		1.0f / ( 64.0f * grainPx ), 1.0f / ( 64.0f * grainPx ) );
+	// OpenJK-rpmod: how much the view turns to its edges, and how far apart they're looked for
+	qglProgramLocalParameter4fARB( GL_FRAGMENT_PROGRAM_ARB, 7, f->edges, px > 1.0f ? px * 0.6f : 1.0f, 0.0f, 0.0f );
 	qglEnable( GL_VERTEX_PROGRAM_ARB );
 	qglEnable( GL_FRAGMENT_PROGRAM_ARB );
 

@@ -198,7 +198,8 @@ END";
 // coloured along the ramp (texture 1) by local[3].x, times local[4].w first, grain from the noise (texture 2, at
 // local[6]) by local[3].y, scanlines local[4].x deep at local[4].y across a pixel, the corners
 // darkened by local[3].z round the view's middle and size local[5], and all of it mixed with the
-// view by local[3].w.
+// view by local[3].w. OpenJK-rpmod: before the grain, local[7].x of it turned to the view's edges (its
+// brightness against its neighbours local[7].y pixels away), pale blue-white, with what's bright kept.
 static const char *filterPxShader =
 "!!ARBfp1.0\
 OPTION ARB_precision_hint_fastest;\
@@ -209,7 +210,8 @@ PARAM p = program.local[3];\
 PARAM q = program.local[4];\
 PARAM view = program.local[5];\
 PARAM nz = program.local[6];\
-TEMP o, c, t, tc, l, n;\
+PARAM ed = program.local[7];\
+TEMP o, c, t, tc, l, n, e, s;\
 TEX o, fragment.texcoord[0], texture[0], RECT;\
 MOV c, o;\
 MAD tc, q.z, { 1.0, 0.0, 0.0, 0.0 }, fragment.texcoord[0];\
@@ -227,6 +229,31 @@ MUL l.x, l.x, q.w;\
 MOV l.y, 0.5;\
 TEX n, l, texture[1], 2D;\
 LRP t.xyz, p.x, n, t;\
+MAD tc, ed.y, { 1.0, 0.0, 0.0, 0.0 }, fragment.texcoord[0];\
+TEX s, tc, texture[0], RECT;\
+DP3 e.x, s, { 0.299, 0.587, 0.114, 0.0 };\
+MAD tc, ed.y, { -1.0, 0.0, 0.0, 0.0 }, fragment.texcoord[0];\
+TEX s, tc, texture[0], RECT;\
+DP3 e.y, s, { 0.299, 0.587, 0.114, 0.0 };\
+MAD tc, ed.y, { 0.0, 1.0, 0.0, 0.0 }, fragment.texcoord[0];\
+TEX s, tc, texture[0], RECT;\
+DP3 e.z, s, { 0.299, 0.587, 0.114, 0.0 };\
+MAD tc, ed.y, { 0.0, -1.0, 0.0, 0.0 }, fragment.texcoord[0];\
+TEX s, tc, texture[0], RECT;\
+DP3 e.w, s, { 0.299, 0.587, 0.114, 0.0 };\
+SUB e.x, e.x, e.y;\
+SUB e.z, e.z, e.w;\
+ABS e.x, e.x;\
+ABS e.z, e.z;\
+ADD e.x, e.x, e.z;\
+ADD e.x, e.x, -0.03;\
+MUL_SAT e.x, e.x, 6.0;\
+DP3 e.y, o, { 0.299, 0.587, 0.114, 0.0 };\
+ADD e.y, e.y, -0.55;\
+MUL_SAT e.y, e.y, 3.0;\
+MUL s.xyz, o, e.y;\
+MAD s.xyz, { 0.62, 0.74, 0.95, 0.0 }, e.x, s;\
+LRP t.xyz, ed.x, s, t;\
 MAD tc, fragment.texcoord[0], nz.zwzw, nz.xyxy;\
 TEX n, tc, texture[2], 2D;\
 MAD n.x, n.x, 2.0, -1.0;\

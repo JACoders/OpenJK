@@ -24,14 +24,18 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // the UI reads them. The button and the rows are copies of the menu's own DEFAULTS button and VIDEO
 // QUALITY row, so they look as the rest of it does whoever made it; a menu without those is left be.
 //
-// Three pages: JKA's Setup menu has room for 15 rows, and buttons at the end of each go to the others.
+// Four pages: JKA's Setup menu has room for 15 rows (fewer, so the last ones aren't crowded against
+// the bottom), and buttons at the end of each go to the others.
 // With Vulkan, the effects that need Post Effects (r_fbo) show only once it's on, under it, and the
 // second page with them: a row shows for one cvar only, so ui_rd_postfx says both are so.
 //
 // The camera panel's settings can be saved by name and loaded again (campreset, camerapresets.txt):
 // a name box, < and > going through the saved ones and loading each, Save and Delete.
 //
-// Setup's Game Options get a Camera Settings row (ui_cameraSettings), and the in-game menu, the bar
+// An OPENJK-RPMOD button under RENDERER opens this client's own settings (rmRpRows): the camera
+// settings in the in-game menu (ui_cameraSettings), Discord's status, the Esc menu's look. The Sound
+// page's volumes each get the percentage beside the slider, typed in for a precise one (ui_vol_*,
+// kept as the volumes are by CL_RenderMenu_Frame). The in-game menu, the bar
 // Esc opens: no Vote, Call Vote or Add Bot, a CHARACTERS button between Profile and Controls (see
 // cl_characters.cpp), and with Camera Settings on a panel of the third person camera's settings, the
 // game's own cg_thirdPerson* and cg_fov. QUICK CONNECT and TOOLS open panels under the bar: the
@@ -55,8 +59,12 @@ extern const char *( *LoadScriptFile_Patch )( const char *filename, const char *
 #define RM_GROUP		"renderer"		// the first page
 #define RM_GROUP2		"renderer2"		// the second
 #define RM_GROUP3		"renderer3"		// the third
-#define RM_HIDE_ALL		"hide " RM_GROUP " hide " RM_GROUP2 " hide " RM_GROUP3
-static const char *rmGroups[3] = { RM_GROUP, RM_GROUP2, RM_GROUP3 };
+#define RM_GROUP4		"renderer4"		// the fourth
+#define RM_GROUP_RP		"rpmodsettings"	// the OPENJK-RPMOD page: this client's own settings
+#define RM_HIDE_ALL		"hide " RM_GROUP " hide " RM_GROUP2 " hide " RM_GROUP3 " hide " RM_GROUP4 " hide " RM_GROUP_RP
+static const char *rmGroups[4] = { RM_GROUP, RM_GROUP2, RM_GROUP3, RM_GROUP4 };
+#define RM_RP_BUTTON	"rpmodmenubutton"
+#define RM_RP_GLOW		"rpmodbutton_glow"
 #define RM_BUTTON		"renderermenubutton"
 #define RM_GLOW			"rendererbutton_glow"
 #define RM_VULKAN		"rd-vulkan"
@@ -95,7 +103,7 @@ typedef struct {
 	const char	*desc;
 	const char	*list;			// cvarStrList (commas between) or cvarFloatList (none), braces and all
 	rmShow_t	show;
-	int			page;			// 0, 1 or 2
+	int			page;			// 0 to 3
 	int			to;				// a button's: the page it goes to
 } rmRow_t;
 
@@ -138,7 +146,7 @@ static const rmRow_t rmRows[] = {
 		"How dark ambient occlusion makes corners and creases; lower it if the picture looks too dark",
 		"cvarFloatList { \"Low\" 0.3 \"Medium\" 0.6 \"Strong\" 1 }", RM_SHOW_POSTFX, 0 },
 	{ NULL, NULL, NULL, "More Settings >",
-		"Supersampling, soft particles, FXAA, sharpening, sun shafts, volumetric light, reflections, real shadows, tone mapping",
+		"Supersampling, soft particles, FXAA, sharpening, sun shafts, volumetric light, reflections",
 		NULL, RM_SHOW_POSTFX, 0, 1 },
 	// the second page: Vulkan's own additions (rd-vulkan's vk_rpmod_post.cpp)
 	{ "ui_rd_ssaa", "r_ext_supersample", "0", "Supersampling:",
@@ -173,15 +181,15 @@ static const rmRow_t rmRows[] = {
 		"cvarFloatList { \"Low\" 0.4 \"Medium\" 0.8 \"High\" 1.5 }", RM_SHOW_POSTFX, 1 },
 	{ "ui_rd_shadows", "r_shadowMaps", "0", "Real Shadows:",
 		"Players, NPCs and models cast soft shadows on the map and each other, in place of the blob",
-		"cvarFloatList { \"Off\" 0 \"On\" 1 }", RM_SHOW_POSTFX, 1 },
+		"cvarFloatList { \"Off\" 0 \"On\" 1 }", RM_SHOW_POSTFX, 2 },
 	{ "ui_rd_shadowsun", "r_shadowSun", "0", "Shadow Direction:",
 		"Nearly straight down suits indoors; From the Sun follows the map's sun (a sky composer's sun is followed either way)",
-		"cvarFloatList { \"Down\" 0 \"From the Sun\" 1 }", RM_SHOW_POSTFX, 1 },
+		"cvarFloatList { \"Down\" 0 \"From the Sun\" 1 }", RM_SHOW_POSTFX, 2 },
 	{ "ui_rd_tonemap", "r_tonemap", "0", "Tone Mapping:",
 		"Bright light rolls off instead of clipping to white; Film (ACES) darkens the shadows too",
-		"cvarFloatList { \"Off\" 0 \"Soft\" 1 \"Film\" 2 }", RM_SHOW_POSTFX, 1 },
+		"cvarFloatList { \"Off\" 0 \"Soft\" 1 \"Film\" 2 }", RM_SHOW_POSTFX, 2 },
 	{ NULL, NULL, NULL, "More Settings >",
-		"Motion blur, SMAA, FSR upscaling, water, wet surfaces, heat haze, clouds, cloud shadows, aerial haze, sky sharpening",
+		"Real shadows, tone mapping, motion blur, SMAA, FSR upscaling, water, wet surfaces",
 		NULL, RM_SHOW_POSTFX, 1, 2 },
 	{ NULL, NULL, NULL, "< Back",
 		"The renderer, anti-aliasing, glow, post effects and the rest",
@@ -207,24 +215,69 @@ static const rmRow_t rmRows[] = {
 		"cvarFloatList { \"Off\" 0 \"On\" 1 }", RM_SHOW_POSTFX, 2 },
 	{ "ui_rd_haze", "r_heatHaze", "0", "Heat Haze:",
 		"The air shimmers over fire, explosions, thrusters and lava",
-		"cvarFloatList { \"Off\" 0 \"On\" 1 }", RM_SHOW_POSTFX, 2 },
+		"cvarFloatList { \"Off\" 0 \"On\" 1 }", RM_SHOW_POSTFX, 3 },
 	{ "ui_rd_clouds", "r_clouds", "1", "Clouds:",
 		"The clouds an admin composed in the sky (the sky composer), drifting with the wind and lit by the sun",
-		"cvarFloatList { \"Off\" 0 \"On\" 1 }", RM_SHOW_POSTFX, 2 },
+		"cvarFloatList { \"Off\" 0 \"On\" 1 }", RM_SHOW_POSTFX, 3 },
 	{ "ui_rd_cloudshadows", "r_cloudShadows", "0.5", "Cloud Shadows:",
 		"The clouds' shadows drift over the ground, where the sun reaches",
-		"cvarFloatList { \"Off\" 0 \"Light\" 0.3 \"Medium\" 0.5 \"Dark\" 0.8 }", RM_SHOW_POSTFX, 2 },
+		"cvarFloatList { \"Off\" 0 \"Light\" 0.3 \"Medium\" 0.5 \"Dark\" 0.8 }", RM_SHOW_POSTFX, 3 },
 	{ "ui_rd_aerial", "r_aerialHaze", "0", "Aerial Haze:",
 		"Far things fade into the sky's colour, for a sense of distance on big maps",
-		"cvarFloatList { \"Off\" 0 \"Light\" 0.5 \"Medium\" 1 \"Thick\" 2 }", RM_SHOW_POSTFX, 2 },
+		"cvarFloatList { \"Off\" 0 \"Light\" 0.5 \"Medium\" 1 \"Thick\" 2 }", RM_SHOW_POSTFX, 3 },
 	{ "ui_rd_skysharpen", "r_skySharpen", "0", "Sky Sharpening:",
 		"The map's skybox crisper, often a small picture blown up",
-		"cvarFloatList { \"Off\" 0 \"Low\" 0.3 \"High\" 0.7 }", RM_SHOW_POSTFX, 2 },
+		"cvarFloatList { \"Off\" 0 \"Low\" 0.3 \"High\" 0.7 }", RM_SHOW_POSTFX, 3 },
+	{ NULL, NULL, NULL, "More Settings >",
+		"Bloom's look, heat haze, clouds, cloud shadows, aerial haze, sky sharpening",
+		NULL, RM_SHOW_POSTFX, 2, 3 },
 	{ NULL, NULL, NULL, "< Back",
-		"Supersampling, soft particles, FXAA, sharpening, sun shafts, volumetric light, reflections, real shadows, tone mapping",
+		"Supersampling, soft particles, FXAA, sharpening, sun shafts, volumetric light, reflections",
 		NULL, RM_SHOW_POSTFX, 2, 1 },
+	// the fourth page: bloom's look (when Bloom is on, first page), and the sky and air
+	{ "ui_rd_bloomstrength", "r_bloom_intensity", "0.15", "Bloom Strength:",
+		"How much the bright light bleeds; needs Bloom on (first page)",
+		"cvarFloatList { \"Faint\" 0.08 \"Default\" 0.15 \"Strong\" 0.3 \"Very Strong\" 0.5 }", RM_SHOW_POSTFX, 3 },
+	{ "ui_rd_bloomthreshold", "r_bloom_threshold", "0.05", "Bloom Threshold:",
+		"How bright a thing must be to bloom: lower blooms more of the picture, higher only the brightest lights",
+		"cvarFloatList { \"Most\" 0.02 \"Default\" 0.05 \"Bright\" 0.2 \"Brightest\" 0.4 }", RM_SHOW_POSTFX, 3 },
+	{ "ui_rd_bloommode", "r_bloom_threshold_mode", "0", "Bloom Measures:",
+		"What counts as bright: any one colour, the colours' average, or the brightness as the eye sees it",
+		"cvarFloatList { \"Any Colour\" 0 \"Average\" 1 \"Brightness\" 2 }", RM_SHOW_POSTFX, 3 },
+	{ "ui_rd_bloomcolour", "r_bloom_modulate", "0", "Bloom Colour:",
+		"As it is, or deepened: the bloom's colour times itself, or times its brightness",
+		"cvarFloatList { \"As It Is\" 0 \"Deeper\" 1 \"By Brightness\" 2 }", RM_SHOW_POSTFX, 3 },
+	{ NULL, NULL, NULL, "< Back",
+		"Real shadows, tone mapping, motion blur, SMAA, FSR upscaling, water, wet surfaces",
+		NULL, RM_SHOW_POSTFX, 3, 2 },
 };
 static const int rmNumRows = (int)ARRAY_LEN( rmRows );
+
+// the OPENJK-RPMOD page: this client's own settings, each its setting itself (none needs a restart)
+static const struct {
+	const char	*cvar;
+	const char	*label;
+	const char	*desc;
+	const char	*list;
+} rmRpRows[] = {
+	{ "ui_cameraSettings", "Camera Settings:", "In the in-game menu (Esc), the third person camera's settings beside it",
+		"cvarFloatList { \"Off\" 0 \"On\" 1 }" },
+	{ "cl_discord", "Discord Status:", "Your Discord profile shows the server, your character, the map and the players",
+		"cvarFloatList { \"Off\" 0 \"On\" 1 }" },
+	{ "cl_escMenu", "Esc Menu:", "The menu Esc opens in game: Modern, KOTOR's look, or the game's own",
+		"cvarFloatList { \"Classic\" 0 \"Modern\" 1 \"KOTOR\" 2 }" },
+};
+
+// the Sound page's volumes, a typed percentage beside each slider: its menu item, the volume, the copy
+static const struct {
+	const char	*item;
+	const char	*cvar;
+	const char	*ui;
+} rmVolumes[] = {
+	{ "effects_volume",	"s_volume",			"ui_vol_effects" },
+	{ "music_volume",	"s_musicvolume",	"ui_vol_music" },
+	{ "voice_volume",	"s_volumeVoice",	"ui_vol_voice" },
+};
 
 /*
 ================================================================================
@@ -400,6 +453,18 @@ static const rmItem_t *RM_Item( const std::vector<rmItem_t> &items, const char *
 }
 
 // the item's rect's y, or -1
+// an item's rect: x, y, width, height (false if it has none)
+static qboolean RM_Rect( const std::string &item, float r[4] ) {
+	size_t at = RM_FindWord( item, "rect", 0 );
+
+	if ( at == RM_NONE )
+		return qfalse;
+	at += 4;
+	for ( int i = 0; i < 4; i++ )
+		r[i] = (float)atof( RM_Token( item, at, &at ).c_str() );
+	return qtrue;
+}
+
 static float RM_RectY( const std::string &item ) {
 	const size_t rect = RM_FindWord( item, "rect", 0 );
 	size_t at;
@@ -571,7 +636,7 @@ static const char *RM_Patch( const char *filename, const char *text, int *length
 		RM_SetValue( button, "descText", RM_Quote( "OpenGL or Vulkan, and their graphics settings" ) );
 		RM_SetRectY( button, y );
 		// its first page instead of DEFAULTS', with the settings as they are
-		RM_ReplaceCommand( button, "show", "defaults", "hide defaults hide " RM_GROUP2 " hide " RM_GROUP3 " show " RM_GROUP " exec \"renderersettings sync\"" );
+		RM_ReplaceCommand( button, "show", "defaults", "hide defaults " RM_HIDE_ALL " show " RM_GROUP " exec \"renderersettings sync\"" );
 
 		RM_ReplaceWord( shine, "gamedefaultsbutton_glow", RM_GLOW );
 		RM_SetRectY( shine, y );
@@ -579,9 +644,45 @@ static const char *RM_Patch( const char *filename, const char *text, int *length
 		add += "\n" + shine + "\n" + button + "\n";
 	}
 
+	// OPENJK-RPMOD, a step under RENDERER: this client's own settings
+	{
+		std::string button = s.substr( defaults->start, defaults->end - defaults->start );
+		std::string shine = s.substr( glow->start, glow->end - glow->start );
+		const float y = RM_RectY( button ) + buttonStep * 2.0f;
+
+		RM_ReplaceWord( button, "gamedefaultsmenubutton", RM_RP_BUTTON );
+		RM_ReplaceWord( button, "gamedefaultsbutton_glow", RM_RP_GLOW );
+		RM_SetValue( button, "text", RM_Quote( "OPENJK-RPMOD" ) );
+		RM_SetValue( button, "descText", RM_Quote( "This client's own settings: the camera panel, Discord, the Esc menu" ) );
+		RM_SetRectY( button, y );
+		RM_ReplaceCommand( button, "show", "defaults", "hide defaults " RM_HIDE_ALL " show " RM_GROUP_RP );
+
+		RM_ReplaceWord( shine, "gamedefaultsbutton_glow", RM_RP_GLOW );
+		RM_SetRectY( shine, y );
+
+		add += "\n" + shine + "\n" + button + "\n";
+	}
+	for ( int i = 0; i < (int)ARRAY_LEN( rmRpRows ); i++ ) {
+		std::string item = s.substr( row->start, row->end - row->start );
+
+		RM_SetValue( item, "name", va( "rp_row%i", i ) );
+		RM_SetValue( item, "group", RM_GROUP_RP );
+		RM_SetValue( item, "text", RM_Quote( rmRpRows[i].label ) );
+		RM_SetValue( item, "descText", RM_Quote( rmRpRows[i].desc ) );
+		RM_SetValue( item, "visible", "0" );
+		RM_SetValue( item, "cvar", RM_Quote( rmRpRows[i].cvar ) );
+		RM_SetRectY( item, rowY + rowStep * i );
+		RM_ReplaceBlock( item, "cvarFloatList", "" );
+		RM_ReplaceBlock( item, "cvarStrList", "" );
+		RM_ReplaceWord( item, "highlight1", va( "highlight%i", i + 1 ) );
+		RM_ReplaceBlock( item, "action", "action { play \"sound/interface/button1\" }" );
+		item.insert( item.rfind( '}' ), std::string( rmRpRows[i].list ) + "\n" );
+		add += item + "\n";
+	}
+
 	// the rows, as VIDEO QUALITY is, each page from the top; the buttons to the other page as they are
 	// but for the setting
-	for ( int i = 0, onPage[3] = { 0, 0, 0 }; i < rmNumRows; i++ ) {
+	for ( int i = 0, onPage[4] = { 0, 0, 0, 0 }; i < rmNumRows; i++ ) {
 		const rmRow_t *rr = &rmRows[i];
 		std::string item = s.substr( row->start, row->end - row->start );
 		const int at = onPage[rr->page]++;
@@ -613,48 +714,34 @@ static const char *RM_Patch( const char *filename, const char *text, int *length
 		add += item + "\n";
 	}
 
-	// Game Options: Camera Settings under the language button, as its Draw Crosshair row is
-	{
-		const rmItem_t *cross = RM_Item( items, "draw_crosshair" );
-		const rmItem_t *lang = RM_Item( items, "langapply" );
+	// the Sound page's volumes: the percentage just after each slider's end, typed in for a precise one
+	for ( int i = 0; i < (int)ARRAY_LEN( rmVolumes ); i++ ) {
+		const rmItem_t *slider = RM_Item( items, rmVolumes[i].item );
+		float r[4];
 
-		if ( cross ) {
-			std::string item = s.substr( cross->start, cross->end - cross->start );
-			const float crossY = RM_RectY( item );
-			// the row after the language button, or the 14th
-			const int at = lang ? (int)( ( RM_RectY( s.substr( lang->start, lang->end - lang->start ) ) + 32.0f - crossY ) / rowStep + 0.999f ) : 13;
+		if ( !slider )
+			continue;
+		std::string item = s.substr( slider->start, slider->end - slider->start );
+		const float y = RM_RectY( item );
+		// a little after the slider's bar: the UI draws it 8 after its label's end (the item's x and
+		// textalignx), SLIDER_WIDTH (96) long, not across the item's whole rect
+		float x = 528.0f;
 
-			RM_SetValue( item, "name", "camerasettings" );
-			RM_SetValue( item, "text", RM_Quote( "Camera Settings:" ) );
-			RM_SetValue( item, "cvar", RM_Quote( "ui_cameraSettings" ) );
-			RM_SetValue( item, "descText", RM_Quote( "In the in-game menu (Esc), the third person camera's settings beside it" ) );
-			RM_ReplaceBlock( item, "cvarFloatList", "cvarFloatList { \"Off\" 0 \"On\" 1 }" );
-			RM_SetRectY( item, crossY + rowStep * at );
-			RM_ReplaceWord( item, "highlight1", va( "highlight%i", at + 1 ) );
-			add += "\n" + item + "\n";
+		if ( RM_Rect( item, r ) ) {
+			const size_t align = RM_FindWord( item, "textalignx", 0 );
+			const float textX = align == RM_NONE ? 0.0f : (float)atof( RM_Token( item, align + 10, NULL ).c_str() );
 
-			// Discord Status, the row under it
-			item = s.substr( cross->start, cross->end - cross->start );
-			RM_SetValue( item, "name", "discordstatus" );
-			RM_SetValue( item, "text", RM_Quote( "Discord Status:" ) );
-			RM_SetValue( item, "cvar", RM_Quote( "cl_discord" ) );
-			RM_SetValue( item, "descText", RM_Quote( "Your Discord profile shows the server, your character, the map and the players" ) );
-			RM_ReplaceBlock( item, "cvarFloatList", "cvarFloatList { \"Off\" 0 \"On\" 1 }" );
-			RM_SetRectY( item, crossY + rowStep * ( at + 1 ) );
-			RM_ReplaceWord( item, "highlight1", va( "highlight%i", at + 2 ) );
-			add += "\n" + item + "\n";
-
-			// Esc Menu, under that: the menu Esc opens in game (cl_escmenu.cpp)
-			item = s.substr( cross->start, cross->end - cross->start );
-			RM_SetValue( item, "name", "escmenustyle" );
-			RM_SetValue( item, "text", RM_Quote( "Esc Menu:" ) );
-			RM_SetValue( item, "cvar", RM_Quote( "cl_escMenu" ) );
-			RM_SetValue( item, "descText", RM_Quote( "The menu Esc opens in game: Modern, KOTOR's look, or the game's own" ) );
-			RM_ReplaceBlock( item, "cvarFloatList", "cvarFloatList { \"Classic\" 0 \"Modern\" 1 \"KOTOR\" 2 }" );
-			RM_SetRectY( item, crossY + rowStep * ( at + 2 ) );
-			RM_ReplaceWord( item, "highlight1", va( "highlight%i", at + 3 ) );
-			add += "\n" + item + "\n";
+			x = Q_min( r[0] + textX + 8.0f + 96.0f + 12.0f, 600.0f );
 		}
+		std::string field = "itemDef {\nname vol_field" + std::string( va( "%i", i ) ) + "\ngroup sound\ntype ITEM_TYPE_NUMERICFIELD\n"
+			"text \"\"\ncvar " + RM_Quote( rmVolumes[i].ui ) + "\nmaxchars 3\nmaxPaintChars 3\n"
+			"rect " + va( "%g", x ) + " " + va( "%g", y ) + " 34 20\ntextalign ITEM_ALIGN_LEFT\ntextalignx 2\ntextaligny 0\nfont 4\ntextscale 1\n"
+			"forecolor 1 1 1 1\nbackcolor 0 0 .25 .6\nstyle WINDOW_STYLE_FILLED\nborder 1\nbordersize 1\nbordercolor .4 .4 .9 1\nvisible 0\n"
+			"descText \"Type the volume, 0 to 100, and press Enter\"\n}\n";
+		std::string percent = "itemDef {\nname vol_percent" + std::string( va( "%i", i ) ) + "\ngroup sound\ntype ITEM_TYPE_TEXT\n"
+			"text \"%\"\nrect " + va( "%g", x + 36.0f ) + " " + va( "%g", y ) + " 20 20\ntextalign ITEM_ALIGN_LEFT\ntextalignx 0\ntextaligny 0\nfont 4\ntextscale 1\n"
+			"forecolor .615 .615 .956 1\nvisible 0\ndecoration\n}\n";
+		add += "\n" + field + percent;
 	}
 
 	// Sound: Background Audio, the row under EAX, a copy of it; hidden while EAX is on, where the
@@ -1392,12 +1479,43 @@ init
 
 static cvar_t *rmRenderer, *rmFbo, *rmPostfx;
 
+// the Sound page's typed percentages and the volumes kept as one: a slider moved, its number follows;
+// a number typed (0-100), its volume
+static struct {
+	qboolean	known;
+	float		volume;		// the volume as last seen
+	int			typed;		// the number as last put in the copy
+} rmVol[ARRAY_LEN( rmVolumes )];
+
+static void RM_VolumeFrame( void ) {
+	for ( int i = 0; i < (int)ARRAY_LEN( rmVolumes ); i++ ) {
+		const float v = Cvar_VariableValue( rmVolumes[i].cvar );
+		const char *copy = Cvar_VariableString( rmVolumes[i].ui );
+
+		if ( !rmVol[i].known || v != rmVol[i].volume ) {
+			rmVol[i].known = qtrue;
+			rmVol[i].volume = v;
+			rmVol[i].typed = Com_Clampi( 0, 100, (int)( v * 100.0f + 0.5f ) );
+			Cvar_Set( rmVolumes[i].ui, va( "%i", rmVol[i].typed ) );
+		} else if ( copy[0] && atoi( copy ) != rmVol[i].typed ) {
+			const int n = Com_Clampi( 0, 100, atoi( copy ) );
+
+			rmVol[i].typed = n;
+			rmVol[i].volume = n / 100.0f;
+			Cvar_SetValue( rmVolumes[i].cvar, rmVol[i].volume );
+			if ( n != atoi( copy ) )
+				Cvar_Set( rmVolumes[i].ui, va( "%i", n ) );
+		}
+	}
+}
+
 // the page's Vulkan and Post Effects rows, as they are picked on it
 void CL_RenderMenu_Frame( void ) {
 	qboolean on;
 
 	if ( !rmPostfx )
 		return;
+	RM_VolumeFrame();
 	// the camera panel: its setting on, and nothing over it: Exit's menu (gone with the menus), or the
 	// quick connect or tools panel
 	if ( !( Key_GetCatcher() & KEYCATCH_UI ) && Cvar_VariableIntegerValue( IM_LEAVE_CVAR ) )

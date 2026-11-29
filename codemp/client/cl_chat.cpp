@@ -60,6 +60,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 typedef enum { CH_LIST, CH_TALK, CH_SETTINGS, CH_GROUPNEW, CH_MEMBERS } chView_t;
 
+// who's who, as C1B3R says them ("account" below): a main character by its RPMod account, another
+// character by its @handle (it never says whose); you chat as the character you play
 typedef struct {
 	std::string	account, name;
 	qboolean	online;
@@ -153,6 +155,10 @@ static struct {
 	int				arrivalAt;		// on a map with C1B3R since
 	qboolean		arrivalAsked, arrivalTell;	// waiting messages asked for, once
 
+	char			addHandle[24];	// the list's Add field: a character's handle (field 2)
+	char			blocked[160];	// why the character you play can't chat (no handle): said in the list
+	int				playing;		// the character you play: another, and Chat is that one's
+
 	int				picking;		// a sound being picked in the sound manager: 1 the message sound, 2 the ringtone
 	qboolean		picked;
 
@@ -160,7 +166,12 @@ static struct {
 	int				messageTime;
 } ch;
 
-static httpRequest_t chContactsHttp, chHistoryHttp, chSendHttp, chTypingHttp, chGroupHttp, chPicHttp, chPicSendHttp;
+static httpRequest_t chContactsHttp, chHistoryHttp, chSendHttp, chTypingHttp, chGroupHttp, chPicHttp, chPicSendHttp, chAddHttp;
+
+// a who's @handle (another character than a main), "" for a main: what's shown of who they are, never an account
+static const char *CH_Handle( const std::string &who ) {
+	return who[0] == '@' ? who.c_str() : "";
+}
 static cvar_t *cl_chatNotify, *cl_chatRingtone, *cl_chatSound;
 
 static void CH_Message( const char *text ) {
@@ -249,6 +260,22 @@ static void CH_Open( const chContact_t &c ) {
 }
 
 // datapad chat <account>: straight to that conversation
+// the Add field's handle: that character in your contacts, then its conversation opened
+static void CH_Add( void ) {
+	std::string f = ",\"handle\":";
+	const char *h = ch.addHandle;
+
+	while ( *h == ' ' || *h == '@' )
+		h++;
+	if ( !*h ) {
+		CH_Message( "Type a character's handle first" );
+		return;
+	}
+	CL_Presence_Json( f, h );
+	if ( !CH_Post( &chAddHttp, "/v2/chat/add", f ) )
+		CH_Message( CL_Presence_Session() ? "Wait a moment" : "Not connected to C1B3R" );
+}
+
 void CL_Chat_OpenWith( const char *account ) {
 	chContact_t c;
 
@@ -904,6 +931,7 @@ Each frame, and the datapad's
 void CL_Chat_Frame( void ) {
 	CH_PicFrame();
 	if ( HTTP_Poll( &chContactsHttp ) ) {
+		ch.blocked[0] = '\0';
 		if ( chContactsHttp.status == 200 && !strncmp( chContactsHttp.answer, "ok", 2 ) ) {
 			ch.contacts.clear();
 			CH_Lines( chContactsHttp.answer, CH_ReadContact );
@@ -915,9 +943,50 @@ void CL_Chat_Frame( void ) {
 					CH_Notice( ch.totalUnread == 1 ? "You have a new message on your datapad"
 						: va( "You have %i new messages on your datapad", ch.totalUnread ) );
 			}
+		} else if ( chContactsHttp.status == 409 && chContactsHttp.answer[0] ) {
+			// the character you play can't chat (no handle): said in place of the list
+			ch.contacts.clear();
+			ch.known = qtrue;
+			Q_strncpyz( ch.blocked, chContactsHttp.answer, sizeof( ch.blocked ) );
 		} else if ( chContactsHttp.status != 200 && chContactsHttp.answer[0] ) {
 			CH_Message( chContactsHttp.answer );
 		}
+	}
+	// a character added by its handle: its conversation opened
+	if ( HTTP_Poll( &chAddHttp ) ) {
+		if ( chAddHttp.status == 200 && !strncmp( chAddHttp.answer, "ok\t", 3 ) ) {
+			char who[64];
+			const char *end = strpbrk( chAddHttp.answer + 3, "\t\r\n" );
+
+			Q_strncpyz( who, chAddHttp.answer + 3, Q_min( (int)sizeof( who ), end ? (int)( end - chAddHttp.answer - 3 ) + 1 : (int)sizeof( who ) ) );
+			ch.addHandle[0] = '\0';
+			ch.field = 0;
+			CL_Chat_OpenWith( who );
+		} else if ( chAddHttp.status == 200 ) {
+			CH_AskContacts();		// one forgotten
+		} else {
+			CH_Message( chAddHttp.answer[0] ? chAddHttp.answer : "C1B3R didn't answer" );
+		}
+	}
+	// another character played: Chat is that one's
+	if ( CL_Characters_ActiveId() != ch.playing ) {
+		ch.playing = CL_Characters_ActiveId();
+		if ( ch.view == CH_TALK || ch.view == CH_MEMBERS || ch.view == CH_GROUPNEW )
+			ch.view = CH_LIST;
+		ch.with.clear();
+		ch.group = 0;
+		ch.messages.clear();
+		ch.contacts.clear();
+		ch.totalUnread = 0;
+		ch.typing = qfalse;
+		ch.field = 0;
+		ch.known = qfalse;
+		ch.blocked[0] = '\0';
+		// what waited for this one, told once a moment on
+		ch.arrivalAsked = qfalse;
+		ch.arrivalAt = 0;
+		if ( ch.shown && CL_Presence_Session() )
+			CH_AskContacts();
 	}
 	if ( HTTP_Poll( &chHistoryHttp ) ) {
 		ch.loading = qfalse;
@@ -1035,14 +1104,48 @@ static void CH_Style( wgStyle_t *style ) {
 	style->dim = dpDim;
 }
 
+// the list's first row: a character's handle typed, and Add
+static void CH_DrawAdd( float x, float y, float w ) {
+	wgStyle_t style;
+	float cx, cy;
+	qboolean *click;
+	const float bw = DP_Wide( 44 ), fw = w - bw - 4;
+
+	CH_Style( &style );
+	DP_Fill( x, y, fw, DP_CTRL_H, dpScreen );
+	DP_Frame( x, y, fw, DP_CTRL_H, ch.field == 2 ? dpWhite : dpGlow );
+	WG_Field( &style, x, y, fw, DP_CTRL_H, ch.addHandle, (qboolean)( ch.field == 2 ), "Add a character by its @handle",
+		DP_CursorX(), DP_CursorY() );
+	click = DP_Click( &cx, &cy );
+	if ( *click && cx >= x && cx < x + fw && cy >= y && cy < y + DP_CTRL_H ) {
+		*click = qfalse;
+		if ( ch.field != 2 )
+			WG_EditReset();
+		ch.field = 2;
+		WG_FieldClick( ch.addHandle, cx, cy );
+	}
+	if ( DP_Button( x + fw + 4, y, bw, chAddHttp.state == HTTP_BUSY ? "..." : "Add", qfalse ) )
+		CH_Add();
+}
+
 static void CH_DrawList( float x, float y, float w, float bottom ) {
 	float cx, cy;
 	qboolean *click;
-	const int visible = Q_max( 1, (int)( ( bottom - y ) / CH_ROW_H ) );
+	int visible;
 	const int num = (int)ch.contacts.size();
 	qboolean bar;
 	float rw;
 
+	if ( ch.blocked[0] ) {
+		DP_Text( x, y + 30, w, ch.blocked, dpText, DP_Font(), 0.62f, qtrue );
+		DP_Text( x, y + 48, w, "Characters: pick it, set its handle; then others add you by it", dpDim, DP_Font(), 0.54f, qtrue );
+		return;
+	}
+	if ( CL_Presence_Session() ) {
+		CH_DrawAdd( x, y, w );
+		y += DP_CTRL_H + 6;
+	}
+	visible = Q_max( 1, (int)( ( bottom - y ) / CH_ROW_H ) );
 	if ( !num ) {
 		DP_Text( x, y + 30, w, !CL_Presence_Session() ? "Not connected to C1B3R" : chContactsHttp.state == HTTP_BUSY || !ch.known
 			? "Asking C1B3R..." : "No one to talk with yet", dpDim, DP_Font(), 0.62f, qtrue );
@@ -1066,7 +1169,19 @@ static void CH_DrawList( float x, float y, float w, float bottom ) {
 			DP_Fill( x + 4, ry + 6, 5, 5, c.online ? dpWhite : dpDim );
 		DP_Text( x + 13, ry + 2, rw * 0.7f, c.name.c_str(), hover ? dpWhite : dpText, DP_Font(), 0.62f, qfalse );
 		DP_Text( x + 13, ry + 12, rw * 0.7f, c.group ? va( "%i members%s%s", c.members, c.last > 0 ? "  -  " : "", c.last > 0 ? DP_JediStamp( c.last ) : "" )
-			: c.last > 0 ? DP_JediStamp( c.last ) : c.account.c_str(), dpDim, DP_Font(), 0.5f, qfalse );
+			: c.last > 0 ? va( "%s%s%s", CH_Handle( c.account ), CH_Handle( c.account )[0] ? "  -  " : "", DP_JediStamp( c.last ) )
+			: CH_Handle( c.account ), dpDim, DP_Font(), 0.5f, qfalse );
+		// one added by its handle, nothing said yet: forgotten again
+		if ( !c.group && c.last <= 0 && c.account[0] == '@' && DP_Button( x + rw - DP_Wide( 20 ), ry + 4, DP_Wide( 16 ), "x", qfalse ) ) {
+			if ( chAddHttp.state != HTTP_BUSY ) {
+				std::string f = ",\"who\":";
+
+				CL_Presence_Json( f, c.account.c_str() );
+				CH_Post( &chAddHttp, "/v2/chat/forget", f );
+				ch.contacts.erase( ch.contacts.begin() + i );
+			}
+			return;
+		}
 		if ( c.unread > 0 )
 			DP_Text( x + rw * 0.72f, ry + 6, rw * 0.28f - 6, va( "^2%i new", c.unread ), dpWhite, DP_Font(), 0.58f, qfalse );
 		if ( DP_Clicked( x, ry, rw, CH_ROW_H - 2 ) ) {
@@ -1369,7 +1484,7 @@ static std::string CH_PeopleRows( float x, float y, float w, float bottom, qbool
 			DP_Text( x + 4, ry + 5, 14, on ? "[x]" : "[ ]", on ? dpWhite : dpDim, DP_Font(), 0.56f, qfalse );
 		DP_Fill( x + ( ticked ? 22 : 4 ), ry + 6, 5, 5, c.online ? dpWhite : dpDim );
 		DP_Text( x + ( ticked ? 31 : 13 ), ry + 2, rw * 0.8f, c.name.c_str(), dpText, DP_Font(), 0.6f, qfalse );
-		DP_Text( x + ( ticked ? 31 : 13 ), ry + 12, rw * 0.8f, c.account.c_str(), dpDim, DP_Font(), 0.5f, qfalse );
+		DP_Text( x + ( ticked ? 31 : 13 ), ry + 12, rw * 0.8f, CH_Handle( c.account ), dpDim, DP_Font(), 0.5f, qfalse );
 		if ( DP_Clicked( x, ry, rw, CH_ROW_H - 2 ) )
 			return c.account;
 	}
@@ -1450,7 +1565,8 @@ static void CH_DrawMembers( float x, float y, float w, float bottom ) {
 		DP_Frame( x, y, w, CH_ROW_H - 2, dpGlow );
 		DP_Fill( x + 4, y + 6, 5, 5, mb.online ? dpWhite : dpDim );
 		DP_Text( x + 13, y + 2, w * 0.6f, va( "%s%s", mb.name.c_str(), mb.account == ch.me ? " (you)" : "" ), dpText, DP_Font(), 0.6f, qfalse );
-		DP_Text( x + 13, y + 12, w * 0.6f, mb.account == ch.owner ? va( "%s  -  owner", mb.account.c_str() ) : mb.account.c_str(), dpDim, DP_Font(), 0.5f, qfalse );
+		DP_Text( x + 13, y + 12, w * 0.6f, mb.account == ch.owner ? va( "%s%sowner", CH_Handle( mb.account ), CH_Handle( mb.account )[0] ? "  -  " : "" )
+			: CH_Handle( mb.account ), dpDim, DP_Font(), 0.5f, qfalse );
 		if ( owner && mb.account != ch.me && DP_Button( x + w - DP_Wide( 60 ), y + 3, DP_Wide( 56 ), "Remove", qfalse ) ) {
 			std::string r = f + ",\"account\":";
 
@@ -1515,12 +1631,19 @@ void CL_Chat_Draw( const dpRect_t *s ) {
 			CH_AskContacts();
 			return;
 		}
-		const qboolean holo = (qboolean)( ch.view == CH_TALK && ch.group <= 0 && !ch.with.empty() );
+		// HoloCall: a main character's, while you play yours (calls go by account, as your main)
+		const qboolean holo = (qboolean)( ch.view == CH_TALK && ch.group <= 0 && !ch.with.empty() && ch.with[0] != '@'
+			&& CL_Characters_ActiveIsMain() );
 
 		DP_Text( x + w * 0.32f, y + 2, w * ( members || holo ? 0.4f : 0.68f ), ch.view == CH_TALK ? ch.withName.c_str()
 			: ch.view == CH_GROUPNEW ? "New group" : "Settings", dpText, DP_Font(), 0.64f, qfalse );
-		// a conversation with one: call them as a hologram
-		if ( holo && DP_Button( x + w * 0.74f, y, w * 0.26f, "HoloCall", qfalse ) ) {
+		// a conversation with one: call them as a hologram, or add them to the call going on
+		if ( holo && CL_HoloCall_Active() ) {
+			if ( !CL_HoloCall_Has( ch.with.c_str() ) && DP_Button( x + w * 0.74f, y, w * 0.26f, "Add to call", qfalse ) ) {
+				CL_HoloCall_Add( ch.with.c_str() );
+				return;
+			}
+		} else if ( holo && DP_Button( x + w * 0.74f, y, w * 0.26f, "HoloCall", qfalse ) ) {
 			CL_HoloCall_Start( ch.with.c_str() );
 			return;
 		}
@@ -1589,6 +1712,15 @@ qboolean CL_Chat_Key( int key ) {
 			ch.pickScroll = Q_max( 0, ch.pickScroll + dir );
 		return qtrue;
 	}
+	// the list's Add field
+	if ( ch.view == CH_LIST && ch.field == 2 ) {
+		if ( key == A_ENTER || key == A_KP_ENTER ) {
+			CH_Add();
+			return qtrue;
+		}
+		WG_EditKey( ch.addHandle, sizeof( ch.addHandle ), key, NULL );
+		return qtrue;
+	}
 	// the name field of New group or Members' rename
 	if ( ( ch.view == CH_GROUPNEW || ch.view == CH_MEMBERS ) && ch.field ) {
 		if ( key == A_ENTER || key == A_KP_ENTER ) {
@@ -1611,6 +1743,10 @@ qboolean CL_Chat_Key( int key ) {
 }
 
 void CL_Chat_Char( int ch_ ) {
+	if ( ch.view == CH_LIST && ch.field == 2 ) {
+		WG_EditChar( ch.addHandle, sizeof( ch.addHandle ), ch_, NULL );
+		return;
+	}
 	if ( ( ch.view == CH_GROUPNEW || ch.view == CH_MEMBERS ) && ch.field ) {
 		WG_EditChar( ch.groupName, sizeof( ch.groupName ), ch_, NULL );
 		return;

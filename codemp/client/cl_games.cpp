@@ -22,7 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // to sit at or watch, waiting for players, starting, leaving and dealing again; C1B3R deals and
 // checks every game (its /v2/games/<game>, see OpenJK-rpmod-c1b3r's tabletop.py), this shows it and
 // sends the moves on the C1B3R session (cl_presence.cpp). Each game draws its own table
-// (cl_wanga.cpp, cl_thepath.cpp).
+// (cl_wanga.cpp, cl_thepath.cpp, cl_battlecruiser.cpp, cl_dejarik.cpp).
 //
 // The sounds are Jedi Academy's own unless games/sounds/<click|deal|play|turn|win|lose>.wav is in
 // a pk3.
@@ -71,7 +71,7 @@ typedef struct {
 	int				rulesScroll;
 } gmState_t;
 
-static gmState_t gm[2];
+static gmState_t gm[GM_NUM];
 
 static const char *gmSoundNames[GM_NUM_SOUNDS] = { "click", "deal", "play", "turn", "win", "lose" };
 static const char *gmSoundDefaults[GM_NUM_SOUNDS] = {
@@ -82,11 +82,20 @@ static sfxHandle_t gmSounds[GM_NUM_SOUNDS];
 static qboolean gmSoundsKnown;
 
 static gmState_t *GM_Of( const gmGame_t *game ) {
-	return game == &gmPath ? &gm[GM_PATH] : &gm[GM_WANGA];
+	return game == &gmDejarik ? &gm[GM_DEJARIK] : game == &gmBattle ? &gm[GM_BATTLE] : game == &gmPath ? &gm[GM_PATH] : &gm[GM_WANGA];
+}
+
+// a datapad hook's game, kept in range
+static gmState_t *GM_Which( int which ) {
+	return &gm[which >= 0 && which < GM_NUM ? which : GM_WANGA];
 }
 
 const gmTable_t *GM_Table( const gmGame_t *game ) {
 	return &GM_Of( game )->t;
+}
+
+int GM_Version( const gmGame_t *game ) {
+	return GM_Of( game )->version;
 }
 
 qboolean GM_Playing( const gmGame_t *game ) {
@@ -300,12 +309,13 @@ static void GM_FrameOne( gmState_t *g ) {
 }
 
 void CL_Games_Frame( void ) {
-	GM_FrameOne( &gm[GM_WANGA] );
-	GM_FrameOne( &gm[GM_PATH] );
+	for ( int i = 0; i < GM_NUM; i++ )
+		GM_FrameOne( &gm[i] );
+	CL_Dejarik_Frame();
 }
 
 void CL_Games_Shown( int which, qboolean shown ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	if ( shown && !g->shown ) {
 		g->waitNext = 0;
@@ -315,6 +325,8 @@ void CL_Games_Shown( int which, qboolean shown ) {
 		if ( g->def->reload )
 			g->def->reload();
 	}
+	if ( g->def->shown && shown != g->shown )
+		g->def->shown( shown );
 	g->shown = shown;
 	g->focus = qfalse;
 }
@@ -423,8 +435,11 @@ static void GM_DrawLobbies( gmState_t *g, const dpRect_t *s ) {
 	const float x = s->x + DP_Wide( 8 ), w = s->w - DP_Wide( 16 ), bw = DP_Wide( 46 );
 	float y = s->y + DP_STATUS_H + 4;
 
+	const float options = g->def->options ? GM_OPTIONS_H : 0.0f;
+	const float start = s->y + s->h - ( DP_CTRL_H + 6 ) * 2 - 60 - options;
+
 	GM_Title( g, s, &y, "Tables on this server", qtrue );
-	for ( int i = 0; i < g->numLobbies && i < 10; i++ ) {
+	for ( int i = 0; i < g->numLobbies && i < 10 && y + 30 < start - 6; i++ ) {
 		const gmLobby_t *l = &g->lobbies[i];
 		const qboolean open = (qboolean)( !strcmp( l->status, "waiting" ) && l->players < l->seats );
 
@@ -442,15 +457,19 @@ static void GM_DrawLobbies( gmState_t *g, const dpRect_t *s ) {
 	if ( !g->numLobbies )
 		DP_Text( x, y + 4, w, "No one's playing here yet: start a table below.", dpDim, DP_Font(), 0.6f, qfalse );
 
-	y = s->y + s->h - ( DP_CTRL_H + 6 ) * 2 - 60;
+	y = start;
 	DP_Fill( x, y - 6, w, 1, dpGlow );
 	DP_Text( x, y, w, "Start a table", dpText, DP_Font(), 0.62f, qfalse );
 	y += 14;
+	if ( g->def->options ) {
+		g->def->options( x, y, w );
+		y += GM_OPTIONS_H;
+	}
 	GM_Field( g, x, y, w, g->newName, "its name (optional)" );
 	y += DP_CTRL_H + 6;
 	if ( DP_Button( x, y, w, "Start it and wait for players", qfalse ) ) {
 		GM_Sound( GM_SND_CLICK );
-		GM_Act( g, "create", GM_Field( "name", g->newName ) );
+		GM_Act( g, "create", GM_Field( "name", g->newName ) + ( g->def->createFields ? g->def->createFields() : "" ) );
 		g->focus = qfalse;
 	}
 }
@@ -514,7 +533,7 @@ static void GM_DrawGame( gmState_t *g, const dpRect_t *s ) {
 }
 
 void CL_Games_Draw( int which, const dpRect_t *s ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	switch ( g->page ) {
 	case GM_LOBBIES:	GM_DrawLobbies( g, s );	break;
@@ -528,10 +547,10 @@ void CL_Games_Draw( int which, const dpRect_t *s ) {
 }
 
 qboolean CL_Games_Key( int which, int key ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	if ( !g->focus )
-		return qfalse;
+		return g->page == GM_GAME && g->t.inLobby && g->def->key ? g->def->key( key ) : qfalse;
 	if ( key == A_ENTER || key == A_KP_ENTER || key == A_TAB ) {
 		g->focus = qfalse;
 		return qtrue;
@@ -541,7 +560,7 @@ qboolean CL_Games_Key( int which, int key ) {
 }
 
 void CL_Games_Char( int which, int ch ) {
-	gmState_t *g = &gm[which & 1];
+	gmState_t *g = GM_Which( which );
 
 	if ( g->focus )
 		WG_EditChar( g->newName, GM_NAME_LEN, ch, NULL );
@@ -553,7 +572,7 @@ static void GM_Command( gmState_t *g ) {
 	const char *arg = Cmd_Argv( 1 );
 
 	if ( !Q_stricmp( arg, "create" ) ) {
-		GM_Act( g, "create", GM_Field( "name", Cmd_ArgsFrom( 2 ) ) );
+		GM_Act( g, "create", GM_Field( "name", Cmd_ArgsFrom( 2 ) ) + ( g->def->createFields ? g->def->createFields() : "" ) );
 	} else if ( !Q_stricmp( arg, "join" ) || !Q_stricmp( arg, "watch" ) ) {
 		GM_Act( g, !Q_stricmp( arg, "join" ) ? "join" : "spectate", GM_Field( "lobby", Cmd_Argv( 2 ) ) );
 	} else if ( !Q_stricmp( arg, "start" ) || !Q_stricmp( arg, "again" ) || !Q_stricmp( arg, "leave" ) ) {
@@ -580,12 +599,24 @@ static void GM_Path_f( void ) {
 	GM_Command( &gm[GM_PATH] );
 }
 
+static void GM_Battle_f( void ) {
+	GM_Command( &gm[GM_BATTLE] );
+}
+
+static void GM_Dejarik_f( void ) {
+	GM_Command( &gm[GM_DEJARIK] );
+}
+
 void CL_Games_Init( void ) {
 	memset( gm, 0, sizeof( gm ) );
 	gm[GM_WANGA].def = &gmWanga;
 	gm[GM_PATH].def = &gmPath;
-	for ( int i = 0; i < 2; i++ )
+	gm[GM_BATTLE].def = &gmBattle;
+	gm[GM_DEJARIK].def = &gmDejarik;
+	for ( int i = 0; i < GM_NUM; i++ )
 		gm[i].t.you = -1;
 	Cmd_AddCommand( "wanga", GM_Wanga_f, "WANGA's tables and moves, as its buttons on the datapad (datapad wanga opens it)" );
 	Cmd_AddCommand( "thepath", GM_Path_f, "The Path's tables and moves, as its buttons on the datapad (datapad path opens it)" );
+	Cmd_AddCommand( "battlecruiser", GM_Battle_f, "Battlecruiser's tables and moves, as its buttons on the datapad (datapad battlecruiser opens it)" );
+	Cmd_AddCommand( "dejarik", GM_Dejarik_f, "Dejarik's tables and moves, as its buttons on the datapad (datapad dejarik opens it)" );
 }

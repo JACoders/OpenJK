@@ -78,7 +78,6 @@ static struct {
 	int				sharePlayers;
 	int				shareNext;
 	std::vector<std::string>	shareQueue;
-	qboolean		shareWarned;
 } es;
 
 static cvar_t *cl_effectShareMine;
@@ -628,14 +627,11 @@ void CL_EffectSwap_Frame( void ) {
 	// someone joining later gets them from C1B3R, which keeps the server's state (serverstate.py)
 	es.sharePlayers = players;
 
-	if ( es.shareAt && cls.realtime >= es.shareAt ) {
+	// a character's (Characters puts them on as it's played): a game playing none (not logged in, not
+	// linked) shares none, and waits until it plays one
+	if ( es.shareAt && cls.realtime >= es.shareAt && CL_Characters_ActiveId() ) {
 		es.shareAt = 0;
-		if ( CL_RpHooks_Experimental() ) {
-			ES_Share();
-		} else if ( !es.shareWarned && !es.mine.from.empty() && CL_EffectSwap_Shared() ) {
-			es.shareWarned = qtrue;
-			Com_Printf( S_COLOR_YELLOW "Effect manager: your effects aren't shared: TOGGLE EXPERIMENTAL in the npcmanager first\n" );
-		}
+		ES_Share();
 	}
 	if ( !es.shareQueue.empty() && cls.realtime >= es.shareNext ) {
 		Com_DPrintf( "Effect manager: sharing your effects: %s\n", es.shareQueue.front().c_str() );

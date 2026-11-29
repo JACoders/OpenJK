@@ -1917,6 +1917,7 @@ static struct {
 	int			total;
 	int			shot;				// the camera's on, -1 none yet
 	qboolean	driver;				// this client sent it: it teleports the NPCs on the server
+	qboolean	headless;			// sent to one other player: driven here (the server's side of it), not shown
 	qboolean	local;				// on this screen only: a preview, or /cinematicmanager play
 	qboolean	teleSent[CM_MAX_CLIPS][CM_MAX_GROUP];
 	qboolean	said[CM_MAX_CLIPS];
@@ -1931,6 +1932,11 @@ static struct {
 	double		tExact;
 	int			lastReal;
 } cmp;
+
+// playing on this screen: not a headless one, driven for another player
+static qboolean CM_Shown( void ) {
+	return (qboolean)( cmp.playing && !cmp.headless );
+}
 
 static sfxHandle_t CM_SndHandle( const char *path ) {
 	if ( !path[0] )
@@ -2176,7 +2182,7 @@ static void CM_DrawScreens( const cmCine_t *c, int t ) {
 
 // while it plays, preview too: what's over the picture, then the texts over the bars and the scene
 void CM_DrawPlayingTexts( void ) {
-	if ( !cmp.playing )
+	if ( !CM_Shown() )
 		return;
 	CM_DrawScreens( &cmp.cine, cmp.t );
 	CM_DrawTexts( &cmp.cine, cmp.t );
@@ -2413,8 +2419,9 @@ static const char *CM_ActCommand( const cmCine_t *c, const cmClip_t *clip ) {
 	// an extra is this client's alone: nothing goes to the server
 	if ( !who[0] || strchr( who, ',' ) || CM_IsExtra( who ) )
 		return NULL;
+	// gone at once, no body left (RPMod 0.5.2)
 	if ( clip->kind == CM_CLIP_REMOVE )
-		return va( "npc kill %s", who );
+		return va( "npc remove %s", who );
 	if ( clip->kind == CM_CLIP_SPAWN ) {
 		if ( !clip->npcType[0] || Q_isanumber( who ) )
 			return NULL;
@@ -2481,6 +2488,10 @@ static void CM_StopPlaying( void ) {
 	}
 	if ( cmp.driver )
 		CM_DriverTeles( cmp.t, qtrue );
+	if ( cmp.headless ) {
+		cmp.headless = qfalse;
+		return;
+	}
 	CM_Unapply();
 	if ( CL_RpCinematic_Active() )
 		CL_RpCinematic_Stop();
@@ -2510,8 +2521,17 @@ static void CM_PlayerFrame( void ) {
 	}
 	t = cmp.t;
 	// over, or left with /cincam stop
-	if ( cls.state != CA_ACTIVE || t >= cmp.total || ( cmp.shot >= 0 && !CL_RpCinematic_Active() ) ) {
+	if ( cls.state != CA_ACTIVE || t >= cmp.total || ( !cmp.headless && cmp.shot >= 0 && !CL_RpCinematic_Active() ) ) {
 		CM_StopPlaying();
+		return;
+	}
+	// driven for another player: only what goes to the server, at its times
+	if ( cmp.headless ) {
+		CM_DriverTeles( t, qfalse );
+		CM_RunSays( t );
+		CM_RunEmotes( t );
+		CM_RunActs( t );
+		CM_PlanSpawned();
 		return;
 	}
 	shot = CM_ShotAt( &cmp.cine, t, &local );
@@ -2534,6 +2554,38 @@ static void CM_PlayerFrame( void ) {
 	CM_PlanSpawned();
 }
 
+// sent to another player alone: its server side (NPC moves, words, emotes, commands) driven here at
+// its times, nothing of it on this screen
+static qboolean CM_PlayHeadless( const cmCine_t *c ) {
+	if ( !c->numShots || CM_Total( c ) <= 0 )
+		return qfalse;
+	CM_StopPlaying();
+	cmp.cine = *c;
+	cmp.total = CM_Total( c );
+	cmp.start = cls.realtime;
+	cmp.t = 0;
+	cmp.tExact = 0;
+	cmp.lastReal = cls.realtime;
+	cmp.shot = -1;
+	cmp.local = qfalse;
+	cmp.driver = qtrue;
+	cmp.headless = qtrue;
+	memset( cmp.teleSent, 0, sizeof( cmp.teleSent ) );
+	memset( cmp.said, 0, sizeof( cmp.said ) );
+	memset( cmp.emoted, 0, sizeof( cmp.emoted ) );
+	memset( cmp.acted, 0, sizeof( cmp.acted ) );
+	cmp.seenNext = 0;
+	for ( int e = 0; e < c->numEnts; e++ ) {
+		int nums[CM_MAX_GROUP];
+
+		cmp.entSeen[e] = (qboolean)( CM_Resolve( c->ents[e].who, nums, CM_MAX_GROUP ) > 0 );
+	}
+	CM_Plan( &cmp.cine, cmPlayPlans );
+	cmp.playing = qtrue;
+	CM_PlayerFrame();
+	return qtrue;
+}
+
 // from fromMs in, on this screen; local, it's on this screen alone
 static qboolean CM_Play( const cmCine_t *c, int fromMs, qboolean local ) {
 	if ( !c->numShots || CM_Total( c ) <= 0 )
@@ -2547,6 +2599,7 @@ static qboolean CM_Play( const cmCine_t *c, int fromMs, qboolean local ) {
 	cmp.lastReal = cls.realtime;
 	cmp.shot = -1;
 	cmp.driver = qfalse;
+	cmp.headless = qfalse;
 	cmp.local = local;
 	// its extras there before anything is worked out from where everyone is
 	cmp.playing = qtrue;
@@ -2593,7 +2646,11 @@ static struct {
 	int			count;
 	int			seq;
 	char		sentId[32];
+	char		to[8];				// who it's sent to: all, or a client's number
+	cmCine_t	*drive;				// sent to one other player: driven here once its last part's out
 } cms;
+
+static int CM_PartsLeft( void );
 
 // what arrives, a cinematic at a time
 static struct {
@@ -2618,11 +2675,17 @@ static void CM_OutFrame( void ) {
 	CL_AddReliableCommand( cms.cmds[0], qfalse );
 	cms.count--;
 	memmove( cms.cmds[0], cms.cmds[1], cms.count * sizeof( cms.cmds[0] ) );
+	// one sent to another player, its last part out: driven here as it plays for them
+	if ( cms.drive && !CM_PartsLeft() ) {
+		CM_PlayHeadless( cms.drive );
+		Z_Free( cms.drive );
+		cms.drive = NULL;
+	}
 }
 
 // what's left of a cinematic being sent; 0 when none
 static int CM_PartsLeft( void ) {
-	const char *prefix = va( "c1b3rhook all cmd:cine/%s/", cms.sentId );
+	const char *prefix = va( "c1b3rhook %s cmd:cine/%s/", cms.to[0] ? cms.to : "all", cms.sentId );
 	int left = 0;
 
 	for ( int i = 0; i < cms.count && cms.sentId[0]; i++ ) {
@@ -2684,18 +2747,14 @@ static int CM_EncodeAll( const cmCine_t *c, char *enc, int size, int *encLen ) {
 	return parts <= CM_MAX_PARTS ? parts : 0;
 }
 
-// played for everyone: sent, a part a second
-static qboolean CM_Send( const cmCine_t *c ) {
+// played for everyone (to -1), or one player: sent, a part a second
+static qboolean CM_Send( const cmCine_t *c, int to ) {
 	const int size = CM_TEXT_MAX * 3;
 	char *enc;
 	int len, parts;
 
 	if ( cls.state != CA_ACTIVE )
 		return qfalse;
-	if ( !CL_RpHooks_Experimental() ) {
-		Com_Printf( S_COLOR_YELLOW "Cinematic not sent: " RP_EXPERIMENTAL_OFF " in the storyteller or NPC manager\n" );
-		return qfalse;
-	}
 	if ( !c->numShots ) {
 		Com_Printf( S_COLOR_YELLOW "Cinematic not sent: it has no shots\n" );
 		return qfalse;
@@ -2708,6 +2767,16 @@ static qboolean CM_Send( const cmCine_t *c ) {
 		return qfalse;
 	}
 	Com_sprintf( cms.sentId, sizeof( cms.sentId ), "%i-%i", clc.clientNum, ++cms.seq );
+	Q_strncpyz( cms.to, to < 0 ? "all" : va( "%i", to ), sizeof( cms.to ) );
+	if ( cms.drive ) {
+		Z_Free( cms.drive );
+		cms.drive = NULL;
+	}
+	// to another player alone: this game doesn't get it back, it drives it unseen when it's all out
+	if ( to >= 0 && to != clc.clientNum ) {
+		cms.drive = (cmCine_t *)Z_Malloc( sizeof( cmCine_t ), TAG_GENERAL, qfalse );
+		*cms.drive = *c;
+	}
 	for ( int i = 0; i < parts; i++ ) {
 		char part[CM_PART_LEN + CM_PART_LEN / CM_WORD + 8];
 		const char *from = enc + i * CM_PART_LEN;
@@ -2720,16 +2789,18 @@ static qboolean CM_Send( const cmCine_t *c ) {
 			part[out++] = from[j];
 		}
 		part[out] = '\0';
-		CM_Queue( va( "c1b3rhook all cmd:cine/%s/%i/%i: %s", cms.sentId, i + 1, parts, part ) );
+		CM_Queue( va( "c1b3rhook %s cmd:cine/%s/%i/%i: %s", cms.to, cms.sentId, i + 1, parts, part ) );
 	}
 	Z_Free( enc );
-	Com_Printf( S_COLOR_GREEN "Cinematic: " S_COLOR_WHITE "sending it in %i part%s, it plays for everyone once they're in\n", parts, parts == 1 ? "" : "s" );
+	Com_Printf( S_COLOR_GREEN "Cinematic: " S_COLOR_WHITE "sending it in %i part%s, it plays for %s once they're in\n", parts, parts == 1 ? "" : "s",
+		to < 0 ? "everyone" : to == clc.clientNum ? "you alone"
+		: va( "%s alone (driven from here, not shown)", CM_PlayerName( to )[0] ? CM_PlayerName( to ) : va( "player %i", to ) ) );
 	return qtrue;
 }
 
 // ended for everyone, the rest of it unsent
 static void CM_SendStop( void ) {
-	const char *prefix = va( "c1b3rhook all cmd:cine/%s/", cms.sentId );
+	const char *prefix = va( "c1b3rhook %s cmd:cine/%s/", cms.to[0] ? cms.to : "all", cms.sentId );
 
 	for ( int i = 0; i < cms.count; ) {
 		if ( cms.sentId[0] && !Q_stricmpn( cms.cmds[i], prefix, strlen( prefix ) ) ) {
@@ -2739,7 +2810,13 @@ static void CM_SendStop( void ) {
 			i++;
 		}
 	}
-	CM_Queue( "c1b3rhook all cmd:cine/stop" );
+	CM_Queue( va( "c1b3rhook %s cmd:cine/stop", cms.to[0] ? cms.to : "all" ) );
+	if ( cms.drive ) {
+		Z_Free( cms.drive );
+		cms.drive = NULL;
+	}
+	if ( cmp.headless )
+		CM_StopPlaying();
 }
 
 static void CM_Received( void ) {
@@ -3059,6 +3136,7 @@ static struct {
 
 	// a preview on this screen
 	qboolean	preview;
+	qboolean	forEveryone;	// the preview is a cinematic played for everyone: shown as the others see it, no label
 
 	// the view drawn, for the numbers over the spots
 	qboolean	haveView;
@@ -3103,13 +3181,14 @@ static qboolean cm_EditorOpenForPlay( void ) {
 	if ( !cm.open )
 		return qfalse;
 	cm.preview = qtrue;
+	cm.forEveryone = qtrue;
 	cm.flying = qfalse;
 	cm.through = qfalse;
 	return qtrue;
 }
 
 static void cm_EditorPlayStopped( void ) {
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 }
 
 static vec4_t cmWhite		= { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -4063,8 +4142,10 @@ static void CM_RecordVideo( void ) {
 	cm.flying = qfalse;
 	cm.through = qfalse;
 	cm.typing = CM_TYPE_NONE;
-	if ( CM_VideoPlay( &cm.cine, cm.name ) )
+	if ( CM_VideoPlay( &cm.cine, cm.name ) ) {
 		cm.preview = qtrue;
+		cm.forEveryone = qfalse;
+	}
 }
 
 static void CM_VideoDone( void ) {
@@ -4080,7 +4161,7 @@ static void CM_VideoDone( void ) {
 static void CM_StopPreview( void ) {
 	if ( !cm.preview )
 		return;
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 	// the timeline's moment where it got to
 	if ( cm.tlPinned && cmp.playing )
 		cm.tlMs = Q_max( 0, cmp.t );
@@ -4109,8 +4190,10 @@ static void CM_Preview( void ) {
 	cm.applied = qfalse;
 	cm.flying = qfalse;
 	cm.through = qfalse;
-	if ( CM_Play( &cm.cine, from, qtrue ) )
+	if ( CM_Play( &cm.cine, from, qtrue ) ) {
 		cm.preview = qtrue;
+		cm.forEveryone = qfalse;
+	}
 }
 
 // a picture of the moment as the players see it, through the cinematic's camera, into
@@ -4136,7 +4219,7 @@ static void CM_Picture( void ) {
 static void CM_EditorApply( void ) {
 	cmClip_t *clip = CM_Clip();
 
-	if ( cmp.playing )
+	if ( CM_Shown() )
 		return;
 	if ( cm.open && cm.tlPinned ) {
 		CM_EditPlans( qfalse );
@@ -4244,7 +4327,7 @@ void CL_RpCinematic_Edit( const char *name, qboolean fromStoryteller ) {
 	}
 	CM_StopPlaying();
 	cm.open = qtrue;
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 	cm.listing = qfalse;
 	cm.typing = CM_TYPE_NONE;
 	cm.through = qfalse;
@@ -4688,11 +4771,11 @@ static void CM_EditorFrame( void ) {
 		// round again from the first mark, at the second or the end
 		if ( cm.loop && !cmVideo && ( !cmp.playing || cmp.t >= cm.loopTo ) ) {
 			if ( !CM_Play( &cm.cine, cm.loopFrom, qtrue ) )
-				cm.preview = qfalse;
+				cm.preview = cm.forEveryone = qfalse;
 			return;
 		}
 		if ( !cmp.playing )
-			cm.preview = qfalse;
+			cm.preview = cm.forEveryone = qfalse;
 		return;
 	}
 
@@ -7022,6 +7105,12 @@ qboolean CL_Cinematic_CaptureEffect( const char *cmd, float scale ) {
 	if ( argc < 3 || ( argc > 3 && !Q_stricmp( argv[3], "bolted" ) ) ) {
 		Com_Printf( S_COLOR_YELLOW "Cinematic manager: an effect bolted to someone can't go in a cinematic; put one down at a place\n" );
 		return qtrue;
+	}
+	// a looping one's name (its targetname, RPMod 0.5.2) means nothing to a cinematic
+	if ( argc > 3 && !Q_stricmp( argv[1], "add" ) && !( isdigit( (unsigned char)argv[3][0] ) || argv[3][0] == '-' ) ) {
+		for ( int i = 3; i < argc - 1; i++ )
+			argv[i] = argv[i + 1];
+		argc--;
 	}
 	memset( f, 0, sizeof( *f ) );
 	Q_strncpyz( f->path, argv[2], sizeof( f->path ) );
@@ -10032,8 +10121,8 @@ static void CM_DrawEditor( void ) {
 	float y = 8;
 
 	if ( cm.preview ) {
-		// nothing of the manager's in a video
-		if ( !cmVideo )
+		// nothing of the manager's in a video, nor in one played for everyone (seen as they see it)
+		if ( !cmVideo && !cm.forEveryone )
 			CM_Text( 8, SCREEN_HEIGHT - 16, S_COLOR_GREY "Preview: Esc, P or a click stops it", cmWhite );
 		return;
 	}
@@ -10285,8 +10374,8 @@ static void CM_DrawEditor( void ) {
 		// try it
 		y = CM_BOTTOM_Y;
 		CM_Fill( x, y - 4, w, 1, cmBorder );
-		CM_Text( x, y, CL_RpHooks_Experimental() ? va( S_COLOR_GREY "%.1f s, %i shot%s, %i in it", total / 1000.0f, cm.cine.numShots, cm.cine.numShots == 1 ? "" : "s", cm.cine.numEnts )
-			: S_COLOR_GREY "For everyone: " RP_EXPERIMENTAL_LABEL, cmWhite );
+		CM_Text( x, y, va( S_COLOR_GREY "%.1f s, %i shot%s, %i in it", total / 1000.0f, cm.cine.numShots, cm.cine.numShots == 1 ? "" : "s", cm.cine.numEnts ),
+			cmWhite );
 		y += CM_ROW_H;
 		if ( CM_Button( x, y, third, cm.loop ? "Preview, loop" : cm.tlPinned && cm.tlMs < total ? va( "Preview %.1f s", cm.tlMs / 1000.0f ) : "Preview (P)", qfalse,
 			(qboolean)( total > 0 ) ) )
@@ -10299,9 +10388,9 @@ static void CM_DrawEditor( void ) {
 		if ( CM_PartsLeft() ) {
 			CM_Text( x, y + 2, va( S_COLOR_GREEN "Sending it, %i part%s to go", CM_PartsLeft(), CM_PartsLeft() == 1 ? "" : "s" ), cmWhite );
 		} else {
-			if ( CM_Button( x, y, half, "Play for everyone", qfalse, (qboolean)( total > 0 && CL_RpHooks_Experimental() ) ) && CM_Send( &cm.cine ) )
+			if ( CM_Button( x, y, half, "Play for everyone", qfalse, (qboolean)( total > 0 ) ) && CM_Send( &cm.cine, -1 ) )
 				CM_Message( S_COLOR_GREEN "Sending it to everyone: it plays once it's all there" );
-			if ( CM_Button( x + half + 4, y, half, "End for everyone", qfalse, CL_RpHooks_Experimental() ) ) {
+			if ( CM_Button( x + half + 4, y, half, "End for everyone", qfalse, qtrue ) ) {
 				CM_SendStop();
 				CM_Message( S_COLOR_GREEN "Ending it for everyone" );
 			}
@@ -10370,7 +10459,7 @@ static struct {
 
 // a cinematic's player, or a recording, playing c on: its events heard, its force shown
 static qboolean CM_Playing( const cmCine_t *c ) {
-	return (qboolean)( ( cmp.playing && c == &cmp.cine ) || ( cmRecording.phase == 2 && c != &cmp.cine && c != &cm.cine ) );
+	return (qboolean)( ( CM_Shown() && c == &cmp.cine ) || ( cmRecording.phase == 2 && c != &cmp.cine && c != &cm.cine ) );
 }
 
 // what the server's had you heard doing since last time
@@ -10980,7 +11069,7 @@ static void CM_LooksFrame( void ) {
 	cmLooksFrame = cls.framecount;
 	cmNumLooks = cmNumBodies = cmNumCast = cmNumTalk = 0;
 	cmOnlyCast = qfalse;
-	if ( cmp.playing ) {
+	if ( CM_Shown() ) {
 		c = &cmp.cine;
 		t = cmp.t;
 	} else if ( cm.open && cm.tlPinned ) {
@@ -11713,7 +11802,7 @@ void CL_Cinematic_AddToScene( const refdef_t *fd ) {
 
 	if ( ( fd->rdflags & ( RDF_NOWORLDMODEL | RDF_SKYBOXPORTAL | RDF_AUTOMAP ) ) || cls.state != CA_ACTIVE )
 		return;
-	if ( cmp.playing ) {
+	if ( CM_Shown() ) {
 		c = &cmp.cine;
 		t = cmp.t;
 	} else if ( cm.open ) {
@@ -11798,7 +11887,7 @@ static void CM_MapNow( void ) {
 	VectorSet( cmMapNow.fogColor, 0.5f, 0.5f, 0.5f );
 	cmMapNow.fogDepth = CM_FOG_NONE;
 	cmMapNow.layout = NULL;
-	if ( cmp.playing ) {
+	if ( CM_Shown() ) {
 		c = &cmp.cine;
 		t = cmp.t;
 	} else if ( cm.open && cm.tlPinned ) {
@@ -11892,8 +11981,8 @@ static void CM_WorldVolume( const cmCine_t *c ) {
 // the extras of the cinematic playing, or being made: defined for cl_extras, shown from their
 // spawn, if they have one, until they're taken out
 static void CM_SyncExtras( void ) {
-	const cmCine_t *c = cmp.playing ? &cmp.cine : cm.open ? &cm.cine : NULL;
-	const int t = cmp.playing ? cmp.t : cm.tlPinned ? cm.tlMs : -1;
+	const cmCine_t *c = CM_Shown() ? &cmp.cine : cm.open ? &cm.cine : NULL;
+	const int t = CM_Shown() ? cmp.t : cm.tlPinned ? cm.tlMs : -1;
 	qboolean keep[CL_MAX_EXTRAS] = { qfalse };
 
 	if ( c && cls.state == CA_ACTIVE ) {
@@ -11974,10 +12063,11 @@ static void CM_Cinematic_f( void ) {
 	if ( !Q_stricmp( arg, "send" ) ) {
 		cmCine_t *c = (cmCine_t *)Z_Malloc( sizeof( cmCine_t ), TAG_GENERAL, qtrue );
 
+		// cinematicmanager send <name> [to <client>]: everyone, or that player alone
 		if ( !CM_Load( Cmd_Argv( 2 ), c ) )
 			Com_Printf( "No cinematic called \"%s\" in %s/\n", Cmd_Argv( 2 ), CM_DIR );
 		else
-			CM_Send( c );
+			CM_Send( c, Cmd_Argc() >= 5 && !Q_stricmp( Cmd_Argv( 3 ), "to" ) ? Com_Clampi( 0, MAX_CLIENTS - 1, atoi( Cmd_Argv( 4 ) ) ) : -1 );
 		Z_Free( c );
 		return;
 	}
@@ -12058,7 +12148,7 @@ void CM_Reset( void ) {
 	cms.count = 0;
 	cmr.id[0] = '\0';
 	cm.applied = qfalse;
-	cm.preview = qfalse;
+	cm.preview = cm.forEveryone = qfalse;
 	cm.planTime = 0;
 	CL_NpcWalk_ClearPoses();
 	CM_HoldSelf( qfalse );

@@ -1491,10 +1491,6 @@ void CL_NpcWalk_Command( void ) {
 	// rpnotify and npc tele are an admin's
 	if ( !local && !CL_RpAdmin_Allow( "NPC manager", "npcmanager" ) )
 		return;
-	if ( !local && !CL_RpHooks_Experimental() ) {
-		Com_Printf( S_COLOR_YELLOW "NPC walks are experimental: press TOGGLE EXPERIMENTAL in the npcmanager's Manage tab first, or add local to see it on your screen only\n" );
-		return;
-	}
 
 	count = NW_Resolve( target, nums, NW_MAX_GROUP, (qboolean)!Q_stricmp( route, "stop" ) );
 	if ( count == -2 )

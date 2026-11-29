@@ -73,6 +73,9 @@ typedef enum {
 	IF_NAME, IF_SPECIES, IF_AGE, IF_GENDER, IF_FACTION, IF_TITLE, IF_APPEARANCE, IF_BIOGRAPHY, IF_OOC,
 	IF_POSE,		// the emote the model plays: <emote>|<torso animation>|<legs animation>
 	IF_BLADE,		// the blades' colour: "<r> <g> <b>", 0-255; "" none lit
+	IF_SIGHT,		// a trait: how they see (cl_vision.cpp), one of insSights; "" as anyone
+	IF_ALIGN,		// a trait: the side of the Force they lean to (their aura to Sense, cl_aura.cpp), one of insAligns
+	IF_AURA,		// their aura's colour: "<r> <g> <b>" suiting the alignment (CL_Aura_Fits), "off" none; "" its own
 	IF_NUM
 } insField_t;
 
@@ -92,6 +95,40 @@ static const struct {
 	{ "ooc",		"OOC note",		200 },
 	{ "pose",		"Pose",			96 },
 	{ "blade",		"R G B",		16 },
+	{ "sight",		"Sight",		16 },
+	{ "alignment",	"Alignment",	8 },
+	{ "aura",		"Aura",			16 },
+};
+
+// the sight traits, one at a time (C1B3R's SIGHTS), and what each is
+static const struct {
+	const char	*key;
+	const char	*title;
+	const char	*about;
+} insSights[] = {
+	{ "",				"None",					"Sees as anyone does" },
+	{ "force",			"Blind: Force Sight",	"A Miraluka, a blind Jedi: the world as its edges, living beings glowing in the Force" },
+	{ "protanopia",		"Protanopia",			"Colour blind, no red: reds and greens mixed up, reds dark" },
+	{ "deuteranopia",	"Deuteranopia",			"Colour blind, no green: reds and greens mixed up" },
+	{ "tritanopia",		"Tritanopia",			"Colour blind, no blue: blues and yellows mixed up" },
+	{ "achromatopsia",	"Achromatopsia",		"No colour at all: the world in greys" },
+};
+
+// the alignments, one at a time (C1B3R's ALIGNMENTS); not set is neutral
+static const struct {
+	const char	*key;
+	const char	*title;
+} insAligns[] = {
+	{ "light",		"Light Side" },
+	{ "neutral",	"Neutral" },
+	{ "dark",		"Dark Side" },
+};
+
+// aura colours that suit each alignment, to pick from (insAligns' order)
+static const byte insAuraSwatches[3][6][3] = {
+	{ { 130, 190, 255 }, { 120, 255, 230 }, { 140, 255, 140 }, { 255, 215, 90 }, { 200, 150, 255 }, { 255, 255, 255 } },
+	{ { 255, 255, 255 }, { 225, 235, 255 }, { 255, 245, 225 }, { 230, 255, 235 }, { 240, 230, 255 }, { 235, 235, 235 } },
+	{ { 230, 25, 25 }, { 150, 0, 20 }, { 90, 0, 0 }, { 70, 0, 90 }, { 50, 50, 60 }, { 0, 0, 0 } },
 };
 #define INS_FIELD_LEN	2001
 
@@ -150,7 +187,8 @@ static struct {
 	float		content;
 
 	qboolean	editing;		// yours, its fields typed in
-	int			page;			// 0 the profile, 1 noticeable things and privacy
+	int			page;			// 0 the profile, 1 noticeable things and privacy, 2 traits
+	int			editWanted;		// /inspect edit: that page edited once your panel has come; -1 none
 	char		edit[IF_NUM][INS_FIELD_LEN];
 	char		editQuirks[INS_QUIRKS][INS_QUIRK_LEN];
 	int			editNumQuirks;
@@ -168,7 +206,15 @@ static struct {
 	int		asking;				// the client the request is for
 } insHint;
 
-static httpRequest_t insViewHttp, insSaveHttp, insHintHttp, insOwnHttp;
+static httpRequest_t insViewHttp, insSaveHttp, insHintHttp, insOwnHttp, insTraitHttp;
+// your character's traits, for the game to show (its sight: cl_vision.cpp): asked once linked, again
+// when your character changes (another played, its panel saved)
+static struct {
+	qboolean	known;
+	char		session[64];	// the C1B3R session they were asked on: another, asked again
+	int			speaks;			// and for whom it spoke (CL_Presence_Speaks): another, asked again
+	int			retryTime;
+} insTraits;
 static int insViewFor = -1;		// the client the view request is for
 static cvar_t *cl_inspectHint;
 static cvar_t *cl_inspectOthers;	// the character played: 0 kept from Inspect (Characters keeps it per character)
@@ -182,6 +228,7 @@ Talking to C1B3R
 */
 
 static qboolean INS_IsMe( void );
+static void INS_TraitsFrame( void );
 
 static void INS_Message( const char *text, qboolean bad ) {
 	Q_strncpyz( ins.message, text, sizeof( ins.message ) );
@@ -229,7 +276,7 @@ static int INS_HideBit( const char *name ) {
 	if ( !strcmp( name, "items" ) )
 		return IH_ITEMS;
 	for ( int i = 0; i < IF_NUM; i++ ) {
-		if ( i != IF_POSE && i != IF_BLADE && !strcmp( name, insFields[i].key ) )
+		if ( i != IF_POSE && i != IF_BLADE && i != IF_AURA && !strcmp( name, insFields[i].key ) )
 			return i;
 	}
 	return -1;
@@ -433,6 +480,8 @@ Each frame, and C1B3R's word that a character changed
 ===============================================================================
 */
 
+static void INS_StartEdit( void );
+
 void CL_Inspect_Frame( void ) {
 	if ( HTTP_Poll( &insViewHttp ) ) {
 		if ( insViewHttp.status == 200 && ins.open && insViewFor == ins.client ) {
@@ -447,17 +496,28 @@ void CL_Inspect_Frame( void ) {
 			// yours: all of it, what others don't see too
 			if ( INS_IsMe() && !ins.ch.none )
 				INS_AskOwn();
+			else
+				ins.editWanted = -1;
 		} else if ( insViewHttp.status != 200 && ins.open ) {
 			ins.ch.known = qtrue;
 			ins.ch.none = qtrue;
 			INS_Message( insViewHttp.answer[0] ? insViewHttp.answer : "C1B3R didn't answer", qtrue );
 		}
 	}
-	if ( HTTP_Poll( &insOwnHttp ) && insOwnHttp.status == 200 && ins.open && INS_IsMe() && ins.ch.known && !ins.ch.none )
+	if ( HTTP_Poll( &insOwnHttp ) && insOwnHttp.status == 200 && ins.open && INS_IsMe() && ins.ch.known && !ins.ch.none ) {
 		INS_ReadOwn( insOwnHttp.answer, &ins.ch );
+		CL_Vision_SetTrait( ins.ch.fields[IF_SIGHT] );
+		// /inspect edit: edited now it's all here
+		if ( ins.editWanted >= 0 && !ins.editing ) {
+			INS_StartEdit();
+			ins.page = ins.editWanted;
+		}
+		ins.editWanted = -1;
+	}
 	if ( HTTP_Poll( &insSaveHttp ) ) {
 		if ( insSaveHttp.status == 200 ) {
 			INS_Message( "Saved", qfalse );
+			CL_Vision_SetTrait( ins.edit[IF_SIGHT] );		// seen at once (C1B3R's cmd:char asks it again too)
 			ins.editing = qfalse;
 			ins.focus = -1;
 			INS_AskView();
@@ -480,8 +540,43 @@ void CL_Inspect_Frame( void ) {
 	}
 	if ( ins.open && !ins.ch.known && CL_Presence_Session() )
 		INS_AskView();
+	INS_TraitsFrame();
 	if ( cl_inspectHint )
 		INS_HintFrame();
+}
+
+// your character's sight, from its whole panel (profile/get)
+static void INS_ReadTraits( const char *answer ) {
+	static insChar_t ch;
+
+	INS_ReadOwn( answer, &ch );
+	CL_Vision_SetTrait( ch.fields[IF_SIGHT] );
+}
+
+static void INS_TraitsFrame( void ) {
+	const char *session = CL_Presence_Session();
+
+	if ( HTTP_Poll( &insTraitHttp ) ) {
+		if ( insTraitHttp.status == 200 ) {
+			INS_ReadTraits( insTraitHttp.answer );
+		} else {
+			insTraits.known = qfalse;		// asked again in a while
+			insTraits.retryTime = cls.realtime + 30000;
+		}
+	}
+	if ( !session ) {
+		insTraits.session[0] = '\0';
+		return;
+	}
+	if ( strcmp( session, insTraits.session ) || insTraits.speaks != CL_Presence_Speaks() ) {
+		Q_strncpyz( insTraits.session, session, sizeof( insTraits.session ) );
+		insTraits.speaks = CL_Presence_Speaks();
+		insTraits.known = qfalse;
+		insTraits.retryTime = 0;
+	}
+	if ( !insTraits.known && cls.realtime >= insTraits.retryTime && insTraitHttp.state != HTTP_BUSY
+		&& INS_Post( &insTraitHttp, "/v2/char/profile/get", "" ) )
+		insTraits.known = qtrue;
 }
 
 // cmd:char/<client>/<version>: a character on this server changed
@@ -494,6 +589,8 @@ void CL_Inspect_CharHook( char **argv, int argc ) {
 	if ( client < 0 || client >= MAX_CLIENTS )
 		return;
 	insHints[client].state = 0;
+	if ( client == clc.clientNum )
+		insTraits.known = qfalse;		// yours: its sight asked again
 	if ( ins.open && ins.client == client && !ins.editing && ( argc < 2 || atoi( argv[1] ) != ins.ch.version ) )
 		INS_AskView();
 }
@@ -712,6 +809,14 @@ static void INS_DrawPanel( void ) {
 	}
 	if ( line[0] )
 		INS_Line( x, &y, w, line, isWhite, ins.font, IS_TEXT, 16, top, bottom );
+	if ( CL_Vision_TraitTitle( ch->fields[IF_SIGHT] )[0] )
+		INS_Line( x, &y, w, va( S_COLOR_GREY "Sight: " S_COLOR_WHITE "%s%s", CL_Vision_TraitTitle( ch->fields[IF_SIGHT] ), INS_HidTag( IF_SIGHT ) ),
+			isWhite, ins.font, IS_TEXT, 16, top, bottom );
+	for ( int i = 0; i < (int)ARRAY_LEN( insAligns ); i++ ) {
+		if ( !Q_stricmp( ch->fields[IF_ALIGN], insAligns[i].key ) )
+			INS_Line( x, &y, w, va( S_COLOR_GREY "Alignment: " S_COLOR_WHITE "%s%s", insAligns[i].title, INS_HidTag( IF_ALIGN ) ),
+				isWhite, ins.font, IS_TEXT, 16, top, bottom );
+	}
 	y += 6;
 	for ( int i = IF_APPEARANCE; i <= IF_BIOGRAPHY; i++ ) {
 		if ( ch->fields[i][0] ) {
@@ -963,24 +1068,132 @@ static void INS_DrawEditNoticeable( float y ) {
 	INS_Text( x, y, w, "only you see them, marked (hidden), and you can show them again at any time.", isDim, ins.font, IS_SMALL, qfalse );
 }
 
-// yours, typed in: two pages
-static void INS_DrawEdit( void ) {
-	const float x = IS_RIGHT_X, w = IS_RIGHT_W, tab = ( w - 6 ) * 0.5f;
+// yours, ticked: traits, one sight at a time, one alignment
+static void INS_DrawEditTraits( float y ) {
+	const float x = IS_RIGHT_X, w = IS_RIGHT_W, box = 12;
 
-	if ( INS_Button( x, IS_TOP - 4, tab, "Profile", (qboolean)( ins.page == 0 ), qtrue ) && ins.page != 0 ) {
-		ins.page = 0;
-		ins.focus = -1;
-		WG_EditReset();
+	INS_Text( x, y, w - IS_EYE, "Sight", isOrange, ins.font, IS_SMALL, qfalse );
+	INS_Eye( x + w - IS_EYE, y - 3, IF_SIGHT );
+	y += 13;
+	INS_Text( x, y, w, "How your character sees: the game shows you the world that way", isDim, ins.font, IS_SMALL, qfalse );
+	y += 17;
+	for ( int i = 0; i < (int)ARRAY_LEN( insSights ); i++ ) {
+		const qboolean on = (qboolean)!Q_stricmp( ins.edit[IF_SIGHT], insSights[i].key );
+		const float h = 25;
+
+		if ( INS_InRect( x, y - 2, w, h - 2 ) )
+			INS_Fill( x, y - 2, w, h - 2, isItem );
+		INS_Box( x + 4, y + 2, box, box, on ? isItemOn : isField );
+		if ( on )
+			INS_Fill( x + 7, y + 5, box - 6, box - 6, isOrange );
+		INS_Text( x + box + 12, y, w - box - 12, insSights[i].title, on ? isOrange : isWhite, ins.font, IS_TEXT, qfalse );
+		INS_Text( x + box + 12, y + 13, w - box - 12, insSights[i].about, isDim, ins.font, IS_SMALL, qfalse );
+		if ( INS_Clicked( x, y - 2, w, h - 2 ) )
+			Q_strncpyz( ins.edit[IF_SIGHT], insSights[i].key, insFields[IF_SIGHT].max + 1 );
+		y += h;
 	}
-	if ( INS_Button( x + tab + 6, IS_TOP - 4, tab, "Noticeable & privacy", (qboolean)( ins.page == 1 ), qtrue ) && ins.page != 1 ) {
-		ins.page = 1;
-		ins.focus = -1;
-		WG_EditReset();
+	y += 2;
+	INS_Text( x, y, w, "A visor (gear in /inventory, Put on) shows its own while worn.", isDim, ins.font, IS_SMALL, qfalse );
+
+	// the alignment: three side by side, none ticked is neutral
+	y += 18;
+	INS_Text( x, y, w - IS_EYE, "Alignment", isOrange, ins.font, IS_SMALL, qfalse );
+	INS_Eye( x + w - IS_EYE, y - 3, IF_ALIGN );
+	y += 13;
+	INS_Text( x, y, w, "The side of the Force you lean to: your aura's colour to Force Sense", isDim, ins.font, IS_SMALL, qfalse );
+	y += 16;
+	for ( int i = 0; i < (int)ARRAY_LEN( insAligns ); i++ ) {
+		const float cw = w / ARRAY_LEN( insAligns ), cx = x + i * cw, h = 18;
+		const qboolean on = (qboolean)( !Q_stricmp( ins.edit[IF_ALIGN], insAligns[i].key )
+			|| ( !ins.edit[IF_ALIGN][0] && !strcmp( insAligns[i].key, "neutral" ) ) );
+
+		if ( INS_InRect( cx, y - 2, cw - 4, h ) )
+			INS_Fill( cx, y - 2, cw - 4, h, isItem );
+		INS_Box( cx + 4, y + 1, box, box, on ? isItemOn : isField );
+		if ( on )
+			INS_Fill( cx + 7, y + 4, box - 6, box - 6, isOrange );
+		INS_Text( cx + box + 10, y, cw - box - 14, insAligns[i].title, on ? isOrange : isWhite, ins.font, IS_TEXT, qfalse );
+		if ( INS_Clicked( cx, y - 2, cw - 4, h ) )
+			Q_strncpyz( ins.edit[IF_ALIGN], insAligns[i].key, insFields[IF_ALIGN].max + 1 );
+	}
+
+	// the aura's colour: typed, or picked from those suiting the alignment; its own; off for a droid
+	y += 24;
+	{
+		const char *align = ins.edit[IF_ALIGN][0] ? ins.edit[IF_ALIGN] : "neutral";
+		const int side = !Q_stricmp( align, "light" ) ? 0 : !Q_stricmp( align, "dark" ) ? 2 : 1;
+		const char *aura = ins.edit[IF_AURA];
+		const qboolean off = (qboolean)!Q_stricmp( aura, "off" );
+		const float label = 34, field = 84, sw = 16;
+		vec3_t rgb;
+		int r, g, b;
+
+		INS_Text( x, y + 2, label, "Aura", isOrange, ins.font, IS_SMALL, qfalse );
+		INS_Field( x + label, y, field, IS_CTRL_H, IF_AURA, qfalse );
+		if ( !off ) {
+			if ( !INS_BladeRGB( aura, rgb ) )
+				CL_Aura_OwnColor( align, rgb );
+			const float c[4] = { rgb[0], rgb[1], rgb[2], 1.0f };
+
+			INS_Box( x + label + field + 4, y, 22, IS_CTRL_H, c );
+		}
+		if ( INS_Button( x + label + field + 30, y, 76, "Own colour", (qboolean)!aura[0], qtrue ) ) {
+			ins.edit[IF_AURA][0] = '\0';
+			if ( ins.focus == IF_AURA )
+				ins.focus = -1;
+		}
+		if ( INS_Button( x + label + field + 110, y, w - label - field - 110, "Off (droid)", off, qtrue ) ) {
+			Q_strncpyz( ins.edit[IF_AURA], "off", insFields[IF_AURA].max + 1 );
+			if ( ins.focus == IF_AURA )
+				ins.focus = -1;
+		}
+		y += IS_CTRL_H + 5;
+		for ( int i = 0; i < 6; i++ ) {
+			const byte *s = insAuraSwatches[side][i];
+			const float sx = x + i * ( sw + 3 );
+			const float c[4] = { s[0] / 255.0f, s[1] / 255.0f, s[2] / 255.0f, 1.0f };
+
+			INS_Box( sx, y, sw, 12, c );
+			if ( INS_InRect( sx, y, sw, 12 ) )
+				INS_Fill( sx, y + 11, sw, 1, isWhite );
+			if ( INS_Clicked( sx, y, sw, 12 ) )
+				Com_sprintf( ins.edit[IF_AURA], insFields[IF_AURA].max + 1, "%i %i %i", s[0], s[1], s[2] );
+		}
+		{
+			const float hx = x + 6 * ( sw + 3 ) + 6;
+
+			if ( off )
+				INS_Text( hx, y, w - ( hx - x ), "No aura at all: a droid", isDim, ins.font, IS_SMALL, qfalse );
+			else if ( aura[0] && sscanf( aura, "%i %i %i", &r, &g, &b ) == 3 && !CL_Aura_Fits( align, r, g, b ) )
+				INS_Text( hx, y, w - ( hx - x ), va( "Not a %s colour: your own shows", insAligns[side].title ), isYellow, ins.font, IS_SMALL, qfalse );
+			else
+				INS_Text( hx, y, w - ( hx - x ), side == 0 ? "Bright colours, not red" : side == 2 ? "Dark colours, red, black"
+					: "White, or very faint colours", isDim, ins.font, IS_SMALL, qfalse );
+		}
+	}
+}
+
+// yours, typed in: three pages
+static void INS_DrawEdit( void ) {
+	static const char *pages[] = { "Profile", "Noticeable & privacy", "Traits" };
+	static const float widths[] = { 0.25f, 0.5f, 0.25f };
+	const float x = IS_RIGHT_X, w = IS_RIGHT_W - 12;
+	float at = x;
+
+	for ( int p = 0; p < (int)ARRAY_LEN( pages ); p++ ) {
+		if ( INS_Button( at, IS_TOP - 4, w * widths[p], pages[p], (qboolean)( ins.page == p ), qtrue ) && ins.page != p ) {
+			ins.page = p;
+			ins.focus = -1;
+			WG_EditReset();
+		}
+		at += w * widths[p] + 6;
 	}
 	if ( ins.page == 0 )
 		INS_DrawEditProfile( IS_TOP + IS_CTRL_H + 4 );
-	else
+	else if ( ins.page == 1 )
 		INS_DrawEditNoticeable( IS_TOP + IS_CTRL_H + 8 );
+	else
+		INS_DrawEditTraits( IS_TOP + IS_CTRL_H + 8 );
 }
 
 static void INS_Close( void ) {
@@ -1130,6 +1343,7 @@ static void INS_Open( int client ) {
 	ins.client = client;
 	ins.scroll = 0;
 	ins.editing = qfalse;
+	ins.editWanted = -1;
 	ins.focus = -1;
 	memset( &ins.ch, 0, sizeof( ins.ch ) );
 	if ( !CL_Presence_Session() )
@@ -1193,7 +1407,7 @@ void CL_Inspect_KeyEvent( int key, qboolean down ) {
 			// the profile's fields (the blade's too: it's under the model), the pose left out
 			do
 				ins.focus = ( ins.focus + ( kg.keys[A_SHIFT].down ? IF_NUM - 1 : 1 ) ) % IF_NUM;
-			while ( ins.focus == IF_POSE );
+			while ( ins.focus == IF_POSE || ins.focus == IF_SIGHT || ins.focus == IF_ALIGN || ins.focus == IF_AURA );
 			WG_EditReset();
 		} else if ( key == A_ENTER || key == A_KP_ENTER ) {
 			ins.focus = -1;
@@ -1296,11 +1510,13 @@ static void INS_Inspect_f( void ) {
 		if ( CL_Characters_NeedSetup( "Character panel" ) )
 			return;
 		INS_Open( clc.clientNum );
-		if ( ins.open && ins.ch.known && !ins.ch.none )
-			INS_StartEdit();
+		// edited once your panel has come (traits: on that page)
+		if ( ins.open )
+			ins.editWanted = !Q_stricmp( Cmd_Argv( 2 ), "traits" ) ? 2 : 0;
 	} else if ( !Q_stricmp( arg, "help" ) || !Q_stricmp( arg, "?" ) ) {
 		Com_Printf( "usage: " INS_CMD "                 the player you aim at, or yourself (again: closes it)\n" );
 		Com_Printf( "       " INS_CMD " me              your own character panel, to edit it\n" );
+		Com_Printf( "       " INS_CMD " edit [traits]   your own, edited (on its Traits page)\n" );
 		Com_Printf( "       " INS_CMD " <client|name>   a player by their client number or a part of their name\n" );
 		Com_Printf( "       " INS_CMD " off|on          keep the character you play from Inspect, or not\n" );
 		Com_Printf( "cl_inspectHint 0|1: a small orange [i] under the crosshair when you aim at someone who can be inspected (off by default)\n" );
@@ -1317,6 +1533,7 @@ static void INS_Inspect_f( void ) {
 void CL_Inspect_Init( void ) {
 	memset( &ins, 0, sizeof( ins ) );
 	ins.focus = -1;
+	ins.editWanted = -1;
 	insHint.aimed = insHint.asking = -1;
 	cl_inspectOthers = Cvar_Get( "cl_inspectOthers", "1", CVAR_ARCHIVE_ND, "0: the character you play is kept from Inspect (set per character by /characters or /inspect off|on)" );
 	cl_inspectHint = Cvar_Get( "cl_inspectHint", "0", CVAR_ARCHIVE_ND, "1: aiming at a player who can be inspected shows a small orange [i] under the crosshair" );

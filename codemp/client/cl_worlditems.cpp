@@ -67,9 +67,14 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define WT_STORY_LEN		48			// a story name: letters, digits, _ - . (as C1B3R takes)
 #define WT_EARLY_MS			3000		// a "too early" message shown this long
 
-enum { WT_ITEM, WT_OBJECT, WT_ZONE, WT_BODY, WT_NUM_KINDS };
-static const char *wtKinds[WT_NUM_KINDS] = { "item", "object", "zone", "body" };
-static const char *wtKindTitles[WT_NUM_KINDS] = { "Item", "Object", "Zone", "Body" };
+enum { WT_ITEM, WT_OBJECT, WT_ZONE, WT_BODY, WT_DISPLAY, WT_NUM_KINDS };
+static const char *wtKinds[WT_NUM_KINDS] = { "item", "object", "zone", "body", "display" };
+static const char *wtKindTitles[WT_NUM_KINDS] = { "Item", "Object", "Zone", "Body", "Display" };
+
+// a display's sizes, as a screen of the Holo Table shows (width, height)
+static const char *wtDisplaySizes[] = { "Small 128 x 72", "Medium 256 x 144", "Large 512 x 288", "Square 256 x 256" };
+static const float wtDisplayDims[][2] = { { 128, 72 }, { 256, 144 }, { 512, 288 }, { 256, 256 } };
+#define WT_NUM_DISPLAY_SIZES	( (int)ARRAY_LEN( wtDisplaySizes ) )
 
 enum { WT_LOOT_NONE, WT_LOOT_SHARED, WT_LOOT_EACH, WT_NUM_LOOTS };
 static const char *wtLoots[WT_NUM_LOOTS] = { "none", "shared", "each" };
@@ -111,6 +116,8 @@ typedef struct {
 	qboolean	walk;				// a zone walked into (for the storyteller), not used
 	char		verb[25];			// a used zone's word before its title (Hack, Open), "" none
 	qboolean	panel;				// a used zone opens its panel; else it's only a trigger for the storyteller
+	qboolean	holo;				// a display's screen: light only (holo), or black
+	qboolean	both;				// a display seen from both sides
 
 	qboolean	boundsKnown;		// its model's own box, unscaled
 	vec3_t		mins, maxs;
@@ -208,8 +215,19 @@ enum { WE_MOVE, WE_TURN, WE_SIZE };
 enum { WF_NONE, WF_TITLE, WF_MODEL, WF_SKIN, WF_ANIM, WF_DESCR, WF_STORY, WF_VERB, WF_MAKE_NAME, WF_MAKE_DESCR, WF_MAKE_MODEL };
 
 // the kinds of item made inside a container, as C1B3R has them
-static const char *wtMakeKinds[] = { "misc", "datapad", "commlink", "hilt" };	// ships come with 0.11.0
+static const char *wtMakeKinds[] = { "misc", "datapad", "commlink", "hilt", "instrument", "gear" };	// ships come with 0.11.0
 #define WT_NUM_MAKE_KINDS	( (int)ARRAY_LEN( wtMakeKinds ) )
+#define WT_KIND_INSTRUMENT	4
+#define WT_KIND_GEAR		5
+// gear: what it is, and its technical setting (a visor's vision), as C1B3R keeps them (lower case)
+static const char *wtGears[] = { "Visor" };
+static const char *wtTechs[] = { "Night", "Thermal" };
+#define WT_NUM_GEARS	( (int)ARRAY_LEN( wtGears ) )
+#define WT_NUM_TECHS	( (int)ARRAY_LEN( wtTechs ) )
+// an instrument item's instrument, as C1B3R keeps it (lower case); the first: none, its name says
+static const char *wtInstruments[] = { "(by its name)", "Harp", "Lute", "Keys", "Flute", "Chimes", "Marimba", "Horn", "Drums" };
+#define WT_NUM_INSTRUMENTS	( (int)ARRAY_LEN( wtInstruments ) )
+static std::string WE_InstrumentField( void );
 enum { WE_DRAG_NONE = -1, WE_DRAG_GIZMO = 1 };
 
 static const float weMoveSteps[3] = { 1.0f, 4.0f, 16.0f };
@@ -230,6 +248,8 @@ static struct {
 	qboolean	making;				// a new item made straight inside it
 	char		makeName[64], makeDescr[256], makeModel[MAX_QPATH];
 	int			makeKind;			// wtMakeKinds
+	int			makeInstrument;		// an instrument's: wtInstruments, 0 by its name
+	int			makeGear, makeTech;	// gear's: wtGears', wtTechs' one
 	qboolean	modelPick;			// the model manager open to choose its model; the editor waits
 	int			modelPickFor;		// the thing it's chosen for (we.sel then)
 	wtMine_t	mine[WT_INV_MAX];
@@ -446,6 +466,11 @@ static void WT_ListLine( char **f, int n, void *ctx ) {
 		WT_Unfield( t->story, sizeof( t->story ), f[15] );
 		t->walk = (qboolean)( t->kind == WT_ZONE && atoi( f[16] ) );
 	}
+	t->holo = qtrue;
+	if ( n >= 21 ) {
+		t->holo = (qboolean)( atoi( f[19] ) != 0 );
+		t->both = (qboolean)( atoi( f[20] ) != 0 );
+	}
 }
 
 static void WT_FreeBody( int slot ) {
@@ -607,8 +632,8 @@ static clPosedBody_t *WT_Body( int id ) {
 static qboolean WT_Entity( wtThing_t *t, refEntity_t *ent ) {
 	memset( ent, 0, sizeof( *ent ) );
 	ent->reType = RT_MODEL;
-	if ( t->kind == WT_ZONE )
-		return qfalse;
+	if ( t->kind == WT_ZONE || t->kind == WT_DISPLAY )
+		return qfalse;		// a display: drawn as the Holo Table's screen (CL_HoloTable_AddDisplay)
 	if ( t->kind == WT_BODY ) {
 		clPosedBody_t *b = WT_Body( t->id );
 
@@ -642,13 +667,12 @@ static qboolean WT_Entity( wtThing_t *t, refEntity_t *ent ) {
 	VectorCopy( t->ang, ent->angles );
 	AnglesToAxis( t->ang, ent->axis );
 	if ( t->scale != 1.0f ) {
-		if ( ent->ghoul2 ) {
+		// as cgame scales a model: a body's bones' places (modelScale) and, for every model, its axes
+		if ( ent->ghoul2 )
 			VectorSet( ent->modelScale, t->scale, t->scale, t->scale );
-		} else {
-			for ( int a = 0; a < 3; a++ )
-				VectorScale( ent->axis[a], t->scale, ent->axis[a] );
-			ent->nonNormalizedAxes = qtrue;
-		}
+		for ( int a = 0; a < 3; a++ )
+			VectorScale( ent->axis[a], t->scale, ent->axis[a] );
+		ent->nonNormalizedAxes = qtrue;
 	}
 	// lit from a little over the floor it lies on
 	ent->renderfx = RF_LIGHTING_ORIGIN;
@@ -663,6 +687,22 @@ static void WT_Box( const wtThing_t *t, vec3_t mins, vec3_t maxs ) {
 	if ( t->kind == WT_ZONE ) {
 		VectorSubtract( t->pos, t->size, mins );
 		VectorAdd( t->pos, t->size, maxs );
+		return;
+	}
+	if ( t->kind == WT_DISPLAY ) {
+		vec3_t fwd, right, up;
+
+		// its screen, upright as it's turned, a little thick
+		AngleVectors( t->ang, fwd, right, up );
+		ClearBounds( mins, maxs );
+		for ( int c = 0; c < 8; c++ ) {
+			vec3_t p;
+
+			VectorMA( t->pos, ( c & 1 ? 0.5f : -0.5f ) * t->size[0], right, p );
+			VectorMA( p, ( c & 2 ? 0.5f : -0.5f ) * t->size[1], up, p );
+			VectorMA( p, c & 4 ? 4.0f : -4.0f, fwd, p );
+			AddPointToBounds( p, mins, maxs );
+		}
 		return;
 	}
 	if ( t->kind == WT_BODY ) {
@@ -861,7 +901,9 @@ void CL_WorldItems_AddToScene( const refdef_t *fd ) {
 
 		if ( we.open && we.sel == t->id )
 			t = &we.d;
-		if ( WT_Entity( t, &ent ) )
+		if ( t->kind == WT_DISPLAY )
+			CL_HoloTable_AddDisplay( fd, wt.things[i].id, t->pos, t->ang, t->size[0], t->size[1], t->holo, t->both );
+		else if ( WT_Entity( t, &ent ) )
 			re->AddRefEntityToScene( &ent );
 		if ( t == &we.d ) {
 			wt.things[i].boundsKnown = we.d.boundsKnown;
@@ -872,7 +914,9 @@ void CL_WorldItems_AddToScene( const refdef_t *fd ) {
 	if ( we.open && we.sel == -1 ) {
 		refEntity_t ent;
 
-		if ( WT_Entity( &we.d, &ent ) )
+		if ( we.d.kind == WT_DISPLAY )
+			CL_HoloTable_AddDisplay( fd, 0, we.d.pos, we.d.ang, we.d.size[0], we.d.size[1], we.d.holo, we.d.both );
+		else if ( WT_Entity( &we.d, &ent ) )
 			re->AddRefEntityToScene( &ent );
 	}
 }
@@ -957,7 +1001,7 @@ static int WT_Target( void ) {
 // nothing to read: a zone that's only a trigger, or a thing with a story name, no description and
 // no loot, is only used
 static qboolean WT_OnlyUsed( const wtThing_t *t ) {
-	if ( t->kind == WT_ZONE && !t->panel )
+	if ( ( t->kind == WT_ZONE && !t->panel ) || t->kind == WT_DISPLAY )
 		return qtrue;
 	return (qboolean)( t->story[0] && t->kind != WT_ITEM && !t->text && t->loot == WT_LOOT_NONE );
 }
@@ -966,6 +1010,11 @@ static qboolean WT_OnlyUsed( const wtThing_t *t ) {
 static void WT_Use( const wtThing_t *t ) {
 	if ( t->story[0] )
 		CL_Storyteller_TriggerUsed( t->story );
+	// a display: the Holo Table's window
+	if ( t->kind == WT_DISPLAY ) {
+		CL_HoloTable_UseDisplay( t->id );
+		return;
+	}
 	if ( !WT_OnlyUsed( t ) )
 		WR_Open( t );
 	else if ( t->usetime <= 0.0f )
@@ -2057,6 +2106,13 @@ static void WE_New( int kind, qboolean container, qboolean walk ) {
 		we.d.ang[YAW] = 0;
 		we.d.walk = walk;
 		Q_strncpyz( we.d.title, walk ? "Walked into" : "A place", sizeof( we.d.title ) );
+	} else if ( kind == WT_DISPLAY ) {
+		// a Medium holo screen, standing where we aim, its face to us
+		VectorSet( we.d.size, wtDisplayDims[1][0], wtDisplayDims[1][1], 4 );
+		we.d.pos[2] += wtDisplayDims[1][1] * 0.5f + 8.0f;
+		we.d.ang[YAW] = AngleNormalize360( cl.snap.ps.viewangles[YAW] + 180.0f );
+		we.d.holo = qtrue;
+		Q_strncpyz( we.d.title, "Display", sizeof( we.d.title ) );
 	} else if ( kind == WT_BODY ) {
 		Q_strncpyz( we.d.model, "kyle", sizeof( we.d.model ) );
 		Q_strncpyz( we.d.anim, wtPoses[0], sizeof( we.d.anim ) );
@@ -2097,6 +2153,7 @@ static void WE_BuildItem( int item ) {
 		CL_Presence_Json( f, we.makeDescr );
 		f += ",\"model\":";
 		CL_Presence_Json( f, we.makeModel );
+		f += WE_InstrumentField();
 		f += "}";
 	}
 	WT_Act( "build", "/v2/world/build", f );
@@ -2139,6 +2196,8 @@ static void WE_Save( void ) {
 		WE_AddString( f, "verb", we.d.verb );
 		if ( we.d.kind == WT_ZONE )
 			f += va( ",\"walk\":%i,\"panel\":%i", we.d.walk ? 1 : 0, we.d.panel ? 1 : 0 );
+		if ( we.d.kind == WT_DISPLAY )
+			f += va( ",\"screen\":%i,\"both\":%i", we.d.holo ? 1 : 0, we.d.both ? 1 : 0 );
 	}
 	if ( we.expiry >= 0 ) {
 		const int secs = wtExpiries[we.expiry].secs;
@@ -2278,7 +2337,7 @@ static void WE_DrawList( float x, float y, float w, float bottom ) {
 }
 
 // - value + : a number stepped, or typed (its value clicked)
-static qboolean WE_Stepper( float x, float y, float w, const char *label, const char *value, float *v, float step, float min, float max ) {
+static qboolean WE_Stepper( float x, float y, float w, const char *label, const char *value, float *v, float step, float min, float max, float shown = 1.0f ) {
 	wgStyle_t style;
 	wgMouse_t m;
 
@@ -2286,7 +2345,7 @@ static qboolean WE_Stepper( float x, float y, float w, const char *label, const 
 	WT_Style( &style );
 	style.fill = wtRow;
 	WE_PopMouse( &m );
-	if ( !WG_NumberAt( v, &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, v, step, min, max, 1.0f, value ) )
+	if ( !WG_NumberAt( v, &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, v, step, min, max, shown, value ) )
 		return qfalse;
 	WE_Changed();
 	return qtrue;
@@ -2294,6 +2353,38 @@ static qboolean WE_Stepper( float x, float y, float w, const char *label, const 
 
 static const char *WE_MakeKindAt( int i, void *ctx ) {
 	return i >= 0 && i < WT_NUM_MAKE_KINDS ? wtMakeKinds[i] : "";
+}
+
+static const char *WE_InstrumentAt( int i, void *ctx ) {
+	return i >= 0 && i < WT_NUM_INSTRUMENTS ? wtInstruments[i] : "";
+}
+
+static const char *WE_GearAt( int i, void *ctx ) {
+	return i >= 0 && i < WT_NUM_GEARS ? wtGears[i] : "";
+}
+
+static const char *WE_TechAt( int i, void *ctx ) {
+	return i >= 0 && i < WT_NUM_TECHS ? wtTechs[i] : "";
+}
+
+// a new item's instrument, for C1B3R: ,"instrument":"lute", or nothing; gear's: ,"gear":"visor","tech":"night"
+static std::string WE_InstrumentField( void ) {
+	char lower[32];
+
+	if ( we.makeKind == WT_KIND_GEAR ) {
+		char gear[16], tech[16];
+
+		Q_strncpyz( gear, wtGears[Com_Clampi( 0, WT_NUM_GEARS - 1, we.makeGear )], sizeof( gear ) );
+		Q_strncpyz( tech, wtTechs[Com_Clampi( 0, WT_NUM_TECHS - 1, we.makeTech )], sizeof( tech ) );
+		Q_strlwr( gear );
+		Q_strlwr( tech );
+		return std::string( ",\"gear\":\"" ) + gear + "\",\"tech\":\"" + tech + "\"";
+	}
+	if ( we.makeKind != WT_KIND_INSTRUMENT || we.makeInstrument <= 0 || we.makeInstrument >= WT_NUM_INSTRUMENTS )
+		return "";
+	Q_strncpyz( lower, wtInstruments[we.makeInstrument], sizeof( lower ) );
+	Q_strlwr( lower );
+	return va( ",\"instrument\":\"%s\"", lower );
 }
 
 // how long it stays: as it was saved first (left so), then wtExpiries
@@ -2367,6 +2458,32 @@ static void WE_DrawMaking( float x, float y, float w ) {
 		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeKind, WT_NUM_MAKE_KINDS, WE_MakeKindAt, NULL, qtrue );
 	}
 	y += row;
+	// an instrument: which it plays
+	if ( we.makeKind == WT_KIND_INSTRUMENT ) {
+		wgStyle_t style;
+		wgMouse_t m;
+
+		WT_Text( x, y + 2, w * 0.42f, "Instrument", wtDim, wt.font, WT_SMALL, qfalse );
+		WT_Style( &style );
+		WE_PopMouse( &m );
+		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeInstrument, WT_NUM_INSTRUMENTS, WE_InstrumentAt, NULL, qtrue );
+		y += row;
+	}
+	// gear: what it is, and its technical setting
+	if ( we.makeKind == WT_KIND_GEAR ) {
+		wgStyle_t style;
+		wgMouse_t m;
+
+		WT_Text( x, y + 2, w * 0.42f, "Gear", wtDim, wt.font, WT_SMALL, qfalse );
+		WT_Style( &style );
+		WE_PopMouse( &m );
+		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeGear, WT_NUM_GEARS, WE_GearAt, NULL, qtrue );
+		y += row;
+		WT_Text( x, y + 2, w * 0.42f, "Technical", wtDim, wt.font, WT_SMALL, qfalse );
+		WE_PopMouse( &m );
+		WG_Choice( &style, &m, x + w * 0.42f, y, w * 0.58f, WT_CTRL_H, &we.makeTech, WT_NUM_TECHS, WE_TechAt, NULL, qtrue );
+		y += row;
+	}
 	WE_Field( x, y, w, WF_MAKE_DESCR, we.makeDescr, "Its description" );
 	y += row;
 	WE_Field( x, y, w, WF_MAKE_MODEL, we.makeModel, "Model (empty: its kind's own)" );
@@ -2387,6 +2504,7 @@ static void WE_DrawMaking( float x, float y, float w ) {
 		CL_Presence_Json( f, we.makeDescr );
 		f += ",\"model\":";
 		CL_Presence_Json( f, we.makeModel );
+		f += WE_InstrumentField();
 		WT_Act( "lootnew", "/v2/world/loot/new", f );
 	}
 	y += row;
@@ -2451,7 +2569,7 @@ static void WE_DrawEdit( float x, float y, float w, float bottom ) {
 		y += row;
 		WE_Field( x, y, w, WF_STORY, d->story, d->walk ? "Story name (the storyteller's world zone)" : "Story name (the storyteller waits on its use)" );
 		y += row;
-		if ( d->kind != WT_ZONE ) {
+		if ( d->kind != WT_ZONE && d->kind != WT_DISPLAY ) {
 			WE_Field( x, y, w, WF_VERB, d->verb, va( "Verb (empty: %s)", d->kind == WT_BODY || d->loot != WT_LOOT_NONE ? "Search" : "Read" ) );
 			y += row;
 		}
@@ -2489,7 +2607,7 @@ static void WE_DrawEdit( float x, float y, float w, float bottom ) {
 			WT_Text( x, y + 11, w, "\"world zone\" waits for people in it", wtDim, wt.font, WT_SMALL, qfalse );
 			y += 28;
 		}
-		if ( d->kind != WT_ZONE ) {
+		if ( d->kind != WT_ZONE && d->kind != WT_DISPLAY ) {
 			if ( d->kind == WT_BODY ) {
 				WE_Field( x, y, w, WF_MODEL, d->model, "Player model (kyle) or a .glm" );
 			} else {
@@ -2521,8 +2639,13 @@ static void WE_DrawEdit( float x, float y, float w, float bottom ) {
 			}
 			y += row;
 		}
+		if ( d->kind == WT_DISPLAY ) {
+			WT_Text( x, y, w, "A Holo Table's screen: used, it opens the", wtDim, wt.font, WT_SMALL, qfalse );
+			WT_Text( x, y + 11, w, "Holo Table; a table put on it shows here", wtDim, wt.font, WT_SMALL, qfalse );
+			y += 28;
+		}
 		// the description
-		if ( !d->walk && ( d->kind != WT_ZONE || d->panel ) ) {
+		if ( !d->walk && ( d->kind != WT_ZONE || d->panel ) && d->kind != WT_DISPLAY ) {
 			wgStyle_t style;
 			const int lootRows = looted ? Q_min( 4, Q_max( 1, we.numLoot ) ) : 0;
 			// what's drawn under it: loot choice, search, stays, size, place, modes, bring, the loot, save
@@ -2549,7 +2672,7 @@ static void WE_DrawEdit( float x, float y, float w, float bottom ) {
 			y += h + 4;
 		}
 		// loot, the search, how long it stays
-		if ( !d->walk && ( d->kind != WT_ZONE || d->panel ) ) {
+		if ( !d->walk && ( d->kind != WT_ZONE || d->panel ) && d->kind != WT_DISPLAY ) {
 			WT_Text( x, y, w, d->kind == WT_BODY ? "Container: loot on the body" : "Container: loot inside", wtDim, wt.font, WT_SMALL, qfalse );
 			y += 11;
 			for ( int l = 0; l < WT_NUM_LOOTS; l++ ) {
@@ -2562,7 +2685,7 @@ static void WE_DrawEdit( float x, float y, float w, float bottom ) {
 			}
 			y += row;
 		}
-		if ( !d->walk ) {
+		if ( !d->walk && d->kind != WT_DISPLAY ) {
 			WE_Stepper( x, y, w, d->kind == WT_ZONE && !d->panel ? "Hold use" : "Search (hold use)", d->usetime > 0.0f ? va( "%g s", d->usetime ) : "none", &d->usetime, 0.5f, 0.0f, 10.0f );
 			y += row;
 		}
@@ -2584,12 +2707,48 @@ static void WE_DrawEdit( float x, float y, float w, float bottom ) {
 		}
 	}
 	// size and place
-	if ( d->kind == WT_ZONE ) {
+	if ( d->kind == WT_DISPLAY ) {
+		static int size;
+		wgStyle_t style;
+		wgMouse_t m;
+		const float third = ( w - 8 ) / 3.0f;
+
+		WT_Text( x, y + 2, w * 0.3f, "Size", wtDim, wt.font, WT_SMALL, qfalse );
+		WT_Style( &style );
+		style.fill = wtRow;
+		WE_PopMouse( &m );
+		size = -1;
+		for ( int i = 0; i < WT_NUM_DISPLAY_SIZES; i++ ) {
+			if ( d->size[0] == wtDisplayDims[i][0] && d->size[1] == wtDisplayDims[i][1] )
+				size = i;
+		}
+		if ( WG_ChoiceList( &style, &m, x + w * 0.3f, y, w * 0.7f, WT_CTRL_H, &size, wtDisplaySizes, WT_NUM_DISPLAY_SIZES, qtrue ) && size >= 0 ) {
+			d->size[0] = wtDisplayDims[size][0];
+			d->size[1] = wtDisplayDims[size][1];
+			WE_Changed();
+		}
+		y += row;
+		if ( WT_Button( x, y, third, "Black", (qboolean)!d->holo, qtrue ) && d->holo ) {
+			d->holo = qfalse;
+			WE_Changed();
+		}
+		if ( WT_Button( x + third + 4, y, third, "Holo", d->holo, qtrue ) && !d->holo ) {
+			d->holo = qtrue;
+			WE_Changed();
+		}
+		if ( WT_Button( x + ( third + 4 ) * 2, y, third, "Both sides", d->both, qtrue ) ) {
+			d->both = (qboolean)!d->both;
+			WE_Changed();
+		}
+		y += row;
+		WT_Text( x, y, w, d->holo ? "Light only: best in a dim room" : "Opaque: reads on a bright wall", wtDim, wt.font, WT_SMALL, qfalse );
+		y += 14;
+	} else if ( d->kind == WT_ZONE ) {
 		WT_Text( x, y + 2, w, va( "Size %.0f x %.0f x %.0f (Size mode: arrows drag it)", d->size[0] * 2, d->size[1] * 2, d->size[2] * 2 ),
 			wtDim, wt.font, WT_SMALL, qfalse );
 		y += 14;
 	} else {
-		WE_Stepper( x, y, w, "Size", va( "%.2f", d->scale ), &d->scale, 0.05f, 0.1f, 8.0f );
+		WE_Stepper( x, y, w, "Size", va( "%.0f%%", d->scale * 100.0f ), &d->scale, 0.05f, 0.3f, 9.99f, 100.0f );
 		y += row;
 	}
 	WT_Text( x, y + 1, w, va( "At %.0f %.0f %.0f   turned %.0f %.0f %.0f", d->pos[0], d->pos[1], d->pos[2], d->ang[PITCH], d->ang[YAW], d->ang[ROLL] ),
@@ -2745,6 +2904,9 @@ static void WE_Draw( void ) {
 			WE_New( WT_OBJECT, qtrue, qfalse );
 		if ( WT_Button( x + half + 4, y, half, "New walk-in zone", qfalse, qtrue ) )
 			WE_New( WT_ZONE, qfalse, qtrue );
+		y += WT_CTRL_H + 4;
+		if ( WT_Button( x, y, half, "New display", qfalse, qtrue ) )
+			WE_New( WT_DISPLAY, qfalse, qfalse );
 		y += WT_CTRL_H + 4;
 		if ( WT_Button( x, y, half, "New item", qfalse, qtrue ) )
 			WE_New( WT_ITEM, qfalse, qfalse );

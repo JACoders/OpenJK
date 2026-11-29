@@ -471,13 +471,13 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_SoundManager_Frame();
 			CL_AnimManager_Frame();
 			CL_Holster_Frame();
+			CL_Aura_Frame();
 			CL_WorldItems_Frame();
 			CL_CameraSettings_Frame();
 			CL_QuickConnect_Frame();
 			CL_RadialMenu_Frame();
 			CL_SaberStyle_Frame();
 			CL_RpAdmin_Frame();
-			CL_RpHooks_ExperimentalFrame();
 			CL_ChatLog_Frame();
 			CL_NpcNames_Frame();
 			CL_EmotePreview_Frame();
@@ -495,6 +495,8 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_NpcNames_Draw();
 			CL_Instruments_DrawNotes();
 			CL_HoloCall_Draw();
+			CL_HoloTable_DrawWorldText();
+			CL_HoloTable_DrawHud();
 			CL_Inspect_DrawHint();
 			CL_AdminFlags_Draw();
 			SCR_DrawDemoRecording();
@@ -504,6 +506,7 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_EffectManager_Draw();
 			CL_MapEditor_Draw();
 			CL_WorldItems_Draw();
+			CL_HoloTable_Draw();
 			CL_Storyteller_Draw();
 			CL_SoundManager_Draw();
 			CL_AnimManager_Draw();

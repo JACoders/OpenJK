@@ -2228,8 +2228,10 @@ Q_EXPORT refexport_t* QDECL GetRefAPI( int apiVersion, refimport_t *rimp ) {
 	re.ext.G2API_FreeBone = G2API_FreeBone;	// OpenJK-rpmod
 	re.ext.SetWorldShaders					= RE_SetWorldShaders;	// OpenJK-rpmod
 	re.ext.MakeSpriteShader					= RE_MakeSpriteShader;	// OpenJK-rpmod
+	re.ext.MakeShader						= RE_MakeShader;		// OpenJK-rpmod
 	re.ext.BrushModel						= RE_BrushModel;		// OpenJK-rpmod
 	re.ext.FreeBrushModel					= RE_FreeBrushModel;
+	re.ext.ModelFlatNormals					= RE_ModelFlatNormals;	// OpenJK-rpmod
 	re.ext.SetScreenshotCrop				= RE_SetScreenshotCrop;	// OpenJK-rpmod
 	re.ext.WorldPieceModel					= RE_WorldPieceModel;
 

@@ -48,7 +48,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define MM_OLD_TOGGLE_CMD	"modelplacer"		// what it was called, still in people's binds
 #define MM_SAVE_DIR			"modelmanager"		// saved constructs, in the game folder
 #define MM_SAVE_EXT			".cfg"
-#define MM_STATE_DIR		MM_SAVE_DIR "/states"	// saved states, beside the constructs
 #define MM_BASE_PAKS		BASEGAME "/assets"	// base/assets0.pk3 to assets3.pk3 are the game's own
 
 #define MM_MAX_MODELS		16384
@@ -68,7 +67,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define MM_REPLY_MS			3000	// prints this soon after a command are shown as its reply
 #define MM_MESSAGE_MS		4000
 #define MM_MATCH_DIST		2.0f	// a model this close to where the list puts one is that one
-#define MM_STATE_MATCH_DIST	4.0f	// and one this close to where a state had it, after rpdump load
 #define MM_TRACE_MASK		(CONTENTS_SOLID|CONTENTS_TERRAIN)
 #define MM_TRACE_DIST		8192.0f
 #define MM_NO_HIT_DIST		256.0f
@@ -132,13 +130,11 @@ static const char *mmFilterNames[MM_FILTER_COUNT] = { "All", "Base", "Custom" };
 typedef enum {
 	MM_NAMING_NONE,
 	MM_NAMING_CONSTRUCT,	// saving the selection as a construct
-	MM_NAMING_TAG,			// naming the models being sent
-	MM_NAMING_STATE			// saving the state
+	MM_NAMING_TAG			// naming the models being sent
 } mmNaming_t;
 
 typedef enum {
 	MM_ROW_SAVED,
-	MM_ROW_STATES,
 	MM_ROW_FAVES,		// the starred models
 	MM_ROW_CATEGORY,	// Base or Custom
 	MM_ROW_SOURCE,		// a custom pk3
@@ -158,8 +154,8 @@ typedef struct mmPiece_s {
 	vec3_t		origin, angles;
 	int			scale;				// percent
 	qboolean	solid;
-	char		tag[MM_NAME_LEN];	// the name given with Shift+Enter, shared by a construct's models
-	qboolean	placed;				// added by this manager, so it goes in the state
+	char		tag[MM_NAME_LEN];	// its targetname, given with Shift+Enter, shared by a construct's models
+	char		srvTag[MM_NAME_LEN];	// the targetname the server has for it
 
 	// on the server
 	int			num;				// its rpmodel number, -1 = new
@@ -188,16 +184,6 @@ typedef struct mmSavedPiece_s {
 	int			scale;
 	qboolean	solid;
 } mmSavedPiece_t;
-
-// a model of a saved state, where the server had it
-typedef struct mmStateModel_s {
-	char		tag[MM_NAME_LEN];
-	char		name[MAX_QPATH];
-	vec3_t		origin, angles;
-	int			scale;
-	qboolean	solid;
-	qboolean	known;		// the angles were seen, not guessed
-} mmStateModel_t;
 
 typedef struct mmSnap_s {
 	int			angle;		// degrees per rotation step
@@ -235,27 +221,11 @@ static struct {
 	int			numSavePieces;
 	mmSavedPiece_t savePieces[MM_MAX_SAVE_PIECES];
 
-	// saved states
-	int			numStates;
-	char		states[MM_MAX_SAVES][MAX_QPATH];
-	char		previewState[MAX_QPATH];	// the one summed up in stateSummary
-	char		stateSummary[MAX_STRING_CHARS];
-
-	// a state being reloaded, waiting for the list it asked for
-	qboolean	reloading;
-	qboolean	reloadNamed;		// models named by modelmanager stated typed or run, not a state reloaded
-	int			reloadExecTime;		// a state file's reloadstate ran then: its stated lines are its own
-	int			reloadSeq;
-	char		reloadName[MAX_QPATH];
-	int			numStateModels;
-	mmStateModel_t stateModels[MM_MAX_PIECES];
-
 	// browser
 	char		search[64];
 	mmFilter_t	filter;					// which models the folders and the search show
 	int			row;
 	qboolean	viewSaves;				// the list shows saved constructs
-	qboolean	viewStates;				// or saved states
 	int			view[MM_MAX_MODELS];	// model or save indices currently listed
 	int			numView;
 	int			selRow;
@@ -539,12 +509,10 @@ static void MM_BuildRows( void ) {
 	mm.numRows = 0;
 	MM_AddRow( MM_ROW_SAVED, "Saved constructs", 0 );
 	mm.rows[0].count = mm.numSaves;
-	MM_AddRow( MM_ROW_STATES, "Saved states", 0 );
-	mm.rows[1].count = mm.numStates;
 	MM_AddRow( MM_ROW_FAVES, "Favorites", 0 );
 	for ( int i = 0; i < mm.numListed; i++ ) {
 		if ( MM_PassesFilter( &mm.models[i] ) && CL_Fav_Has( MM_FAV_LIST, mm.models[i].path ) )
-			mm.rows[2].count++;
+			mm.rows[1].count++;
 	}
 
 	for ( int i = 0; i < mm.numListed; i++ ) {
@@ -664,13 +632,9 @@ static int MM_ListSaves( const char *dir, char (*out)[MAX_QPATH] ) {
 
 static void MM_RefreshSaves( void ) {
 	mm.numSaves = MM_ListSaves( MM_SAVE_DIR, mm.saves );
-	mm.numStates = MM_ListSaves( MM_STATE_DIR, mm.states );
-	if ( mm.numRows > 1 ) {
+	if ( mm.numRows > 0 )
 		mm.rows[0].count = mm.numSaves;
-		mm.rows[1].count = mm.numStates;
-	}
 	mm.previewSave[0] = '\0';
-	mm.previewState[0] = '\0';
 }
 
 /*
@@ -708,7 +672,7 @@ static const char *MM_FolderLabel( const char *folder ) {
 
 static void MM_RebuildView( void ) {
 	mm.numView = 0;
-	mm.viewSaves = mm.viewStates = qfalse;
+	mm.viewSaves = qfalse;
 	if ( mm.search[0] ) {
 		for ( int i = 0; i < mm.numListed; i++ ) {
 			if ( !MM_PassesFilter( &mm.models[i] ) )
@@ -722,10 +686,6 @@ static void MM_RebuildView( void ) {
 		if ( r->type == MM_ROW_SAVED ) {
 			mm.viewSaves = qtrue;
 			for ( int i = 0; i < mm.numSaves; i++ )
-				mm.view[mm.numView++] = i;
-		} else if ( r->type == MM_ROW_STATES ) {
-			mm.viewStates = qtrue;
-			for ( int i = 0; i < mm.numStates; i++ )
 				mm.view[mm.numView++] = i;
 		} else if ( r->type == MM_ROW_FAVES ) {
 			for ( int i = 0; i < mm.numListed && mm.numView < MM_MAX_MODELS; i++ ) {
@@ -764,7 +724,7 @@ static void MM_SetRow( int row ) {
 }
 
 static void MM_SetFilter( mmFilter_t filter ) {
-	const qboolean onSaves = (qboolean)( mm.row < mm.numRows && ( mm.rows[mm.row].type == MM_ROW_SAVED || mm.rows[mm.row].type == MM_ROW_STATES
+	const qboolean onSaves = (qboolean)( mm.row < mm.numRows && ( mm.rows[mm.row].type == MM_ROW_SAVED
 		|| mm.rows[mm.row].type == MM_ROW_FAVES ) );
 
 	if ( filter == mm.filter )
@@ -779,7 +739,7 @@ static void MM_SetFilter( mmFilter_t filter ) {
 	MM_RebuildView();
 }
 
-// the model, or with viewSaves or viewStates the save, on the selected row; -1 = none
+// the model, or with viewSaves the save, on the selected row; -1 = none
 static int MM_Selected( void ) {
 	if ( mm.selRow < 0 || mm.selRow >= mm.numView )
 		return -1;
@@ -870,12 +830,6 @@ static qhandle_t MM_RegisterModel( int index ) {
 static int MM_NormalizeAngle( float a ) {
 	int i = (int)floorf( a + 0.5f ) % 360;
 	return i < 0 ? i + 360 : i;
-}
-
-static qboolean MM_SameAngle( float a, float b ) {
-	const int d = abs( MM_NormalizeAngle( a ) - MM_NormalizeAngle( b ) );
-
-	return (qboolean)( d <= 1 || d >= 359 );
 }
 
 static float MM_SnapTo( float v, int grid ) {
@@ -1008,7 +962,8 @@ static qboolean MM_Moved( const mmPiece_t *p ) {
 		if ( fabsf( p->origin[i] - p->srvOrigin[i] ) > 0.5f || MM_NormalizeAngle( p->angles[i] ) != MM_NormalizeAngle( p->srvAngles[i] ) )
 			return qtrue;
 	}
-	return (qboolean)( p->scale != p->srvScale || p->solid != p->srvSolid );
+	// renamed: RPMod can't rename, so it goes again under the new name
+	return (qboolean)( p->scale != p->srvScale || p->solid != p->srvSolid || Q_stricmp( p->tag, p->srvTag ) );
 }
 
 // a server model the cgame draws where it isn't any more; this draws it instead
@@ -1088,7 +1043,6 @@ static void MM_CheckMap( void ) {
 	mm.numPieces = 0;
 	mm.hover = -1;
 	mm.carrying = qfalse;
-	mm.reloading = qfalse;
 }
 
 static int MM_CountTagged( const char *tag ) {
@@ -1222,7 +1176,7 @@ static void MM_RequestList( void ) {
 }
 
 static const char *MM_AddCommand( const mmPiece_t *p ) {
-	return va( "rpmodel add %s %i %i %i %i %i %i %i %i", p->name,
+	return va( "rpmodel add %s%s%s %i %i %i %i %i %i %i %i", p->name, p->tag[0] ? " " : "", p->tag,
 		MM_Round( p->origin[0] ), MM_Round( p->origin[1] ), MM_Round( p->origin[2] ),
 		MM_NormalizeAngle( p->angles[PITCH] ), MM_NormalizeAngle( p->angles[YAW] ), MM_NormalizeAngle( p->angles[ROLL] ),
 		p->scale, p->solid ? 1 : 0 );
@@ -1265,7 +1219,6 @@ static int MM_SendMarked( void ) {
 			continue;
 		if ( MM_IsNew( p ) || ( !p->deleted && MM_Moved( p ) ) ) {
 			MM_Queue( MM_AddCommand( p ), 0 );
-			p->placed = qtrue;
 		} else if ( !p->deleted ) {
 			continue;
 		}
@@ -1297,15 +1250,74 @@ static int MM_SendAll( void ) {
 }
 
 // "130: (   144  4304     6) models/map_objects/cantina/fanfar.md3"
-static qboolean MM_ParseListLine( const char *line, int *num, vec3_t origin, char *name, int nameSize ) {
+/*
+RPMod 0.5.2's lists end a line with its targetname, "targetname: X", and an effect's or a sound's
+with its state, "[off]": cut off from the line (its colours already stripped), the targetname kept
+*/
+void CL_RpListSuffix( char *line, char *targetname, int size ) {
+	char *at;
+	int len = strlen( line );
+
+	if ( targetname && size > 0 )
+		targetname[0] = '\0';
+	// the state, last
+	if ( len > 2 && line[len - 1] == ']' ) {
+		at = strrchr( line, '[' );
+		if ( at && at > line && at[-1] == ' ' ) {
+			*at = '\0';
+			len = strlen( line );
+		}
+	}
+	while ( len > 0 && line[len - 1] == ' ' )
+		line[--len] = '\0';
+	at = strstr( line, " targetname: " );
+	if ( !at )
+		return;
+	if ( targetname && size > 0 ) {
+		Q_strncpyz( targetname, at + 13, size );
+		for ( char *c = targetname; *c; c++ ) {
+			if ( *c == ' ' ) {
+				*c = '\0';
+				break;
+			}
+		}
+	}
+	*at = '\0';
+}
+
+const char *CL_RpTargetnameProblem( const char *name, qboolean effect ) {
+	static const char *reserved[] = { "all", "alert", "alarm", "fadeout", "bolted", "once", "map" };
+	qboolean digits = qtrue;
+
+	if ( !name[0] )
+		return NULL;
+	for ( const char *c = name; *c; c++ ) {
+		if ( !isalnum( (unsigned char)*c ) && *c != '_' && *c != '-' )
+			return "a name takes letters, digits, _ and -";
+		if ( !isdigit( (unsigned char)*c ) )
+			digits = qfalse;
+	}
+	if ( digits )
+		return "a name can't be only digits: it would be read as a number";
+	for ( size_t i = 0; i < ( effect ? ARRAY_LEN( reserved ) : 1 ); i++ ) {
+		if ( !Q_stricmp( name, reserved[i] ) )
+			return va( "%s is one of RPMod's own words, not a name", reserved[i] );
+	}
+	return NULL;
+}
+
+static qboolean MM_ParseListLine( const char *line, int *num, vec3_t origin, char *name, int nameSize, char *tag, int tagSize ) {
 	const int extLen = strlen( MM_EXT );
+	char text[MAX_STRING_CHARS];
 	const char *rest;
 	float x, y, z;
 	int n, used = 0, len;
 
 	if ( sscanf( line, "%d: ( %f %f %f )%n", &n, &x, &y, &z, &used ) != 4 || !used )
 		return qfalse;
-	rest = line + used;
+	Q_strncpyz( text, line + used, sizeof( text ) );
+	CL_RpListSuffix( text, tag, tagSize );
+	rest = text;
 	while ( *rest == ' ' )
 		rest++;
 	if ( !Q_stricmpn( rest, MM_ROOT "/", strlen( MM_ROOT ) + 1 ) )
@@ -1347,7 +1359,7 @@ static void MM_BeginList( int seq ) {
 	mm.hover = -1;
 }
 
-static void MM_AddListed( int num, const vec3_t origin, const char *name, int seq ) {
+static void MM_AddListed( int num, const vec3_t origin, const char *name, const char *tag, int seq ) {
 	mmPiece_t *p;
 
 	// the same model as before, with what was done to it
@@ -1359,8 +1371,15 @@ static void MM_AddListed( int num, const vec3_t origin, const char *name, int se
 		// its commands went through, so it should be gone; it wasn't, so it's as the server has it
 		if ( o->sent && seq && o->sentSeq <= seq )
 			break;
-		if ( mm.numPieces < MM_MAX_PIECES )
-			mm.pieces[mm.numPieces++] = *o;
+		if ( mm.numPieces < MM_MAX_PIECES ) {
+			mmPiece_t *k = &mm.pieces[mm.numPieces++];
+
+			*k = *o;
+			// its name as the server has it, unless it's being renamed
+			if ( !Q_stricmp( k->tag, k->srvTag ) )
+				Q_strncpyz( k->tag, tag, sizeof( k->tag ) );
+			Q_strncpyz( k->srvTag, tag, sizeof( k->srvTag ) );
+		}
 		o->name[0] = '\0';
 		return;
 	}
@@ -1369,6 +1388,8 @@ static void MM_AddListed( int num, const vec3_t origin, const char *name, int se
 	if ( !p )
 		return;
 	p->num = num;
+	Q_strncpyz( p->tag, tag, sizeof( p->tag ) );
+	Q_strncpyz( p->srvTag, tag, sizeof( p->srvTag ) );
 	VectorCopy( origin, p->origin );
 	VectorCopy( origin, p->srvOrigin );
 	p->srvScale = 100;
@@ -1386,8 +1407,6 @@ static void MM_AddListed( int num, const vec3_t origin, const char *name, int se
 		p->solid = p->srvSolid = o->solid;
 		p->known = qtrue;
 		p->selected = o->selected;
-		p->placed = o->placed;
-		Q_strncpyz( p->tag, o->tag, sizeof( p->tag ) );
 		o->name[0] = '\0';
 		break;
 	}
@@ -1395,7 +1414,7 @@ static void MM_AddListed( int num, const vec3_t origin, const char *name, int se
 
 // every server print goes through here on its way to the cgame; qtrue keeps it out of the console
 qboolean CL_ModelManager_ServerPrint( const char *text ) {
-	char buf[MAX_STRING_CHARS], *line, *next, name[MAX_QPATH];
+	char buf[MAX_STRING_CHARS], *line, *next, name[MAX_QPATH], tag[MM_NAME_LEN];
 	qboolean swallow = qtrue, any = qfalse;
 	vec3_t origin;
 	int num;
@@ -1418,7 +1437,7 @@ qboolean CL_ModelManager_ServerPrint( const char *text ) {
 			continue;
 		any = qtrue;
 
-		if ( MM_ParseListLine( line, &num, origin, name, sizeof( name ) ) ) {
+		if ( MM_ParseListLine( line, &num, origin, name, sizeof( name ), tag, sizeof( tag ) ) ) {
 			// there is no header: a line after a pause starts a new list
 			if ( !mm.listLineTime || cls.realtime - mm.listLineTime > MM_LIST_LINE_GAP ) {
 				// also read a list someone typed /rpmodel list for, just don't hide it
@@ -1428,7 +1447,7 @@ qboolean CL_ModelManager_ServerPrint( const char *text ) {
 				MM_BeginList( mm.listReading );
 			}
 			mm.listLineTime = cls.realtime;
-			MM_AddListed( num, origin, name, mm.listReading );
+			MM_AddListed( num, origin, name, tag, mm.listReading );
 			if ( !mm.listOurs )
 				swallow = qfalse;
 		} else {
@@ -2045,13 +2064,12 @@ static void MM_ReadPreviewSave( int save ) {
 /*
 ===============================================================================
 
-NAMES AND STATES
+NAMES
 
-A name, given with Shift+Enter, stays on the models it was given to, a construct's
-all sharing it. RPMod doesn't keep it, so a state remembers it: the models placed
-with the manager and the named ones, where the server has them. Once rpdump load
-has brought them back, reloading the state finds each one by its model, position,
-yaw and roll in a fresh list, and gives it its name again.
+A name, given with Shift+Enter, is the models' targetname on the server (RPMod 0.5.2):
+a construct's all share it, "rpmodel list" shows it, rpdump keeps it, and "rpmodel
+remove <name>" takes them all away. RPMod can't rename, so naming models already on
+the server sends them again under the name.
 
 ===============================================================================
 */
@@ -2074,11 +2092,38 @@ static void MM_Report( const char *text ) {
 }
 
 // names the selection, or what the template in hand puts down, and sends it all
+// a name is the server's targetname: new models go with it, the server's own are sent again
+// under it (RPMod can't rename), as a move is
+// what Shift+Enter names: the selection, and when changes wait for Enter, every model put down
+// and not sent yet too (one placed after another leaves only the last selected)
+static qboolean MM_ToName( const mmPiece_t *p ) {
+	if ( MM_Sel( p ) )
+		return qtrue;
+	return (qboolean)( !mm.instant && MM_IsNew( p ) && !p->sent && !p->tmpl && !p->deleted );
+}
+
+static const mmPiece_t *MM_FirstToName( void ) {
+	for ( int i = 0; i < mm.numPieces; i++ ) {
+		if ( MM_ToName( &mm.pieces[i] ) )
+			return &mm.pieces[i];
+	}
+	return NULL;
+}
+
 static void MM_NameAndSend( const char *name ) {
 	const int numBefore = mm.numPieces;
-	int count = 0;
+	int count = 0, again = 0, unseen = 0;
 
 	if ( MM_CarryingTemplate() ) {
+		// the ones put down before it, waiting for Enter, go under the name too
+		for ( int i = 0; i < numBefore; i++ ) {
+			mmPiece_t *p = &mm.pieces[i];
+
+			if ( p->tmpl || !MM_ToName( p ) )
+				continue;
+			Q_strncpyz( p->tag, name, sizeof( p->tag ) );
+			count++;
+		}
 		MM_Drop();
 		for ( int i = numBefore; i < mm.numPieces; i++ ) {
 			Q_strncpyz( mm.pieces[i].tag, name, sizeof( mm.pieces[i].tag ) );
@@ -2086,15 +2131,28 @@ static void MM_NameAndSend( const char *name ) {
 		}
 	} else {
 		for ( int i = 0; i < mm.numPieces; i++ ) {
-			if ( !MM_Sel( &mm.pieces[i] ) )
+			mmPiece_t *p = &mm.pieces[i];
+
+			if ( !MM_ToName( p ) )
 				continue;
-			Q_strncpyz( mm.pieces[i].tag, name, sizeof( mm.pieces[i].tag ) );
+			// one never seen up close: its angles, scale and solidity aren't known to send again
+			if ( !MM_IsNew( p ) && !p->known ) {
+				unseen++;
+				continue;
+			}
+			if ( !MM_IsNew( p ) && Q_stricmp( p->tag, name ) )
+				again++;
+			Q_strncpyz( p->tag, name, sizeof( p->tag ) );
 			count++;
 		}
 		MM_Drop();
 	}
 	MM_SendAll();
-	if ( name[0] )
+	if ( unseen )
+		MM_Message( va( S_COLOR_YELLOW "Named %i models; %i more weren't seen up close yet, fly nearer and name them again", count, unseen ) );
+	else if ( again )
+		MM_Message( va( S_COLOR_GREEN "%s %i models: %i of them sent again under it, RPMod can't rename", name[0] ? va( "Named %s", name ) : "Took the name off", count, again ) );
+	else if ( name[0] )
 		MM_Message( va( S_COLOR_GREEN "Named %i models %s", count, name ) );
 	else
 		MM_Message( va( "Took the name off %i models", count ) );
@@ -2163,261 +2221,7 @@ static void MM_PrintNames( void ) {
 		names++;
 	}
 	if ( !names )
-		Com_Printf( "Model manager: no named models; Shift+Enter in the free camera names what it sends, and reloading a state brings names back\n" );
-}
-
-// what a state remembers: the models placed with the manager, and the named ones
-static qboolean MM_InState( const mmPiece_t *p ) {
-	if ( p->tmpl || p->deleted || ( MM_IsNew( p ) && !p->sent ) )
-		return qfalse;
-	return (qboolean)( p->placed || p->tag[0] );
-}
-
-static int MM_StateCount( void ) {
-	int count = 0;
-
-	for ( int i = 0; i < mm.numPieces; i++ ) {
-		if ( MM_InState( &mm.pieces[i] ) )
-			count++;
-	}
-	return count;
-}
-
-static qboolean MM_SaveState( const char *name ) {
-	char path[MAX_QPATH];
-	fileHandle_t f;
-	int count = MM_StateCount(), named = 0;
-
-	if ( !MM_CheckName( name, "state" ) )
-		return qfalse;
-	if ( !count ) {
-		MM_Message( S_COLOR_YELLOW "Nothing to save: no models were placed or named yet" );
-		return qfalse;
-	}
-
-	Com_sprintf( path, sizeof( path ), "%s/%s%s", MM_STATE_DIR, name, MM_SAVE_EXT );
-	f = FS_FOpenFileWrite( path );
-	if ( !f ) {
-		MM_Message( va( S_COLOR_RED "Couldn't write %s", path ) );
-		return qfalse;
-	}
-	MM_WriteLine( f, va( "// Model manager state: %i models on %s\n", count, MM_MapName() ) );
-	MM_WriteLine( f, "// Once the models are back on the map, after rpdump load, reload it from the model manager's\n" );
-	MM_WriteLine( f, "// Saved states, or exec this file, and they get their names back\n" );
-	MM_WriteLine( f, "// stated <name, - for none> <model> <x y z> <pitch yaw roll> <scale%> <solid> <angles seen>\n" );
-	MM_WriteLine( f, va( "modelmanager reloadstate %s\n", name ) );
-	for ( int i = 0; i < mm.numPieces; i++ ) {
-		const mmPiece_t *p = &mm.pieces[i];
-		// where the server has it, or will once what was sent gets there
-		const qboolean current = (qboolean)( MM_IsNew( p ) || p->sent );
-		const float *origin = current ? p->origin : p->srvOrigin, *angles = current ? p->angles : p->srvAngles;
-
-		if ( !MM_InState( p ) )
-			continue;
-		if ( p->tag[0] )
-			named++;
-		MM_WriteLine( f, va( "modelmanager stated %s %s %i %i %i %i %i %i %i %i %i\n", p->tag[0] ? p->tag : "-", p->name,
-			MM_Round( origin[0] ), MM_Round( origin[1] ), MM_Round( origin[2] ),
-			MM_NormalizeAngle( angles[PITCH] ), MM_NormalizeAngle( angles[YAW] ), MM_NormalizeAngle( angles[ROLL] ),
-			current ? p->scale : p->srvScale, ( current ? p->solid : p->srvSolid ) ? 1 : 0, current || p->known ? 1 : 0 ) );
-	}
-	FS_FCloseFile( f );
-	MM_RefreshSaves();
-
-	MM_Message( va( S_COLOR_GREEN "Saved the state of %i models, %i of them named, as %s", count, named, path ) );
-	Com_Printf( "Model manager: saved the state of %i models as %s\n", count, path );
-	return qtrue;
-}
-
-static qboolean MM_ParseStateModel( char **argv, int argc, void *to ) {
-	mmStateModel_t *out = (mmStateModel_t *)to;
-
-	// modelmanager stated <name> <model> <x y z> <pitch yaw roll> <scale> <solid> <angles seen>
-	if ( argc < 13 || Q_stricmp( argv[0], MM_TOGGLE_CMD ) || Q_stricmp( argv[1], "stated" ) )
-		return qfalse;
-	Q_strncpyz( out->tag, strcmp( argv[2], "-" ) ? argv[2] : "", sizeof( out->tag ) );
-	Q_strncpyz( out->name, argv[3], sizeof( out->name ) );
-	VectorSet( out->origin, atof( argv[4] ), atof( argv[5] ), atof( argv[6] ) );
-	VectorSet( out->angles, atof( argv[7] ), atof( argv[8] ), atof( argv[9] ) );
-	out->scale = Com_Clampi( MM_SCALE_MIN, MM_SCALE_MAX, atoi( argv[10] ) );
-	out->solid = (qboolean)( atoi( argv[11] ) != 0 );
-	out->known = (qboolean)( atoi( argv[12] ) != 0 );
-	return qtrue;
-}
-
-static int MM_ReadState( const char *name, mmStateModel_t *out, int max ) {
-	return MM_ReadLines( va( "%s/%s%s", MM_STATE_DIR, name, MM_SAVE_EXT ), MM_ParseStateModel, out, sizeof( *out ), max );
-}
-
-// what the state under the browser's cursor holds, as lines of text
-static void MM_ReadPreviewState( int state ) {
-	const int maxNames = 14;
-	mmStateModel_t *models;
-	int count, named = 0, names = 0, shown = 0;
-	char *out = mm.stateSummary;
-	const int size = sizeof( mm.stateSummary );
-
-	if ( state < 0 || state >= mm.numStates ) {
-		mm.previewState[0] = mm.stateSummary[0] = '\0';
-		return;
-	}
-	if ( !Q_stricmp( mm.previewState, mm.states[state] ) )
-		return;
-	Q_strncpyz( mm.previewState, mm.states[state], sizeof( mm.previewState ) );
-
-	models = (mmStateModel_t *)Z_Malloc( sizeof( mmStateModel_t ) * MM_MAX_PIECES, TAG_TEMP_WORKSPACE, qfalse );
-	count = MM_ReadState( mm.states[state], models, MM_MAX_PIECES );
-	for ( int i = 0; i < count; i++ ) {
-		if ( models[i].tag[0] )
-			named++;
-	}
-	Com_sprintf( out, size, "%i models, %i of them named\n", Q_max( 0, count ), named );
-	for ( int i = 0; i < count; i++ ) {
-		int same = 0;
-		qboolean seen = qfalse;
-
-		if ( !models[i].tag[0] )
-			continue;
-		for ( int j = 0; j < i && !seen; j++ )
-			seen = (qboolean)!Q_stricmp( models[j].tag, models[i].tag );
-		if ( seen )
-			continue;
-		names++;
-		if ( shown >= maxNames )
-			continue;
-		for ( int j = i; j < count; j++ ) {
-			if ( !Q_stricmp( models[j].tag, models[i].tag ) )
-				same++;
-		}
-		Q_strcat( out, size, va( "  %s " S_COLOR_GREY "(%i)" S_COLOR_WHITE "\n", models[i].tag, same ) );
-		shown++;
-	}
-	if ( names > shown )
-		Q_strcat( out, size, va( S_COLOR_GREY "  and %i more names\n", names - shown ) );
-	Z_Free( models );
-}
-
-// the list asked for is in: each model of the state, the closest of its kind where it was
-static void MM_MatchState( void ) {
-	int matched = 0, named = 0;
-
-	mm.reloading = qfalse;
-	for ( int i = 0; i < mm.numPieces; i++ )
-		mm.pieces[i].mark = qfalse;
-
-	for ( int i = 0; i < mm.numStateModels; i++ ) {
-		const mmStateModel_t *s = &mm.stateModels[i];
-		mmPiece_t *best = NULL;
-		float bestDist = MM_STATE_MATCH_DIST, d;
-
-		for ( int j = 0; j < mm.numPieces; j++ ) {
-			mmPiece_t *p = &mm.pieces[j];
-
-			if ( p->mark || MM_IsNew( p ) || p->sent || p->deleted || Q_stricmp( p->name, s->name ) )
-				continue;
-			d = Distance( p->srvOrigin, s->origin );
-			if ( d > bestDist )
-				continue;
-			// a construct's models often share a spot, turned different ways
-			if ( p->known && s->known && ( !MM_SameAngle( p->srvAngles[YAW], s->angles[YAW] ) || !MM_SameAngle( p->srvAngles[ROLL], s->angles[ROLL] ) ) )
-				continue;
-			best = p;
-			bestDist = d;
-		}
-		if ( !best )
-			continue;
-
-		best->mark = qtrue;
-		best->placed = qtrue;
-		if ( s->tag[0] ) {
-			Q_strncpyz( best->tag, s->tag, sizeof( best->tag ) );
-			named++;
-		}
-		// one too far from the player to be seen is turned the way the state had it
-		if ( !best->known && s->known ) {
-			VectorCopy( s->angles, best->srvAngles );
-			VectorCopy( s->angles, best->angles );
-			best->srvScale = best->scale = s->scale;
-			best->srvSolid = best->solid = s->solid;
-			best->known = qtrue;
-		}
-		matched++;
-	}
-
-	for ( int i = 0; i < mm.numPieces; i++ )
-		mm.pieces[i].mark = qfalse;
-	if ( mm.reloadNamed ) {
-		mm.reloadNamed = qfalse;
-		if ( matched == mm.numStateModels )
-			MM_Report( va( S_COLOR_GREEN "Named %i model%s", named, named == 1 ? "" : "s" ) );
-		else
-			MM_Report( va( S_COLOR_YELLOW "Named %i of %i models; the rest aren't on the map, or not where it was said", named, mm.numStateModels ) );
-		return;
-	}
-	if ( matched == mm.numStateModels )
-		MM_Report( va( S_COLOR_GREEN "Reloaded state %s: found all %i models, %i of them named", mm.reloadName, matched, named ) );
-	else
-		MM_Report( va( S_COLOR_YELLOW "Reloaded state %s: found %i of %i models, %i of them named; the rest aren't on the map, or not where the state had them",
-			mm.reloadName, matched, mm.numStateModels, named ) );
-}
-
-// waits for the list asked for to have been read whole
-static void MM_CheckReload( void ) {
-	if ( !mm.reloading || mm.listBegan < mm.reloadSeq || mm.listRequestTime )
-		return;
-	if ( cls.realtime - Q_max( mm.listLineTime, mm.listBeginTime ) < MM_LIST_LINE_GAP )
-		return;
-	MM_MatchState();
-}
-
-// modelmanager stated <name> <model> <x y z> [<pitch yaw roll> <scale> <solid>], typed or run (the
-// storyteller's Place model): that model there named, once the server lists it; several together
-static void MM_NameStated( void ) {
-	const char *argv[13];
-	char defaults[6][8] = { "0", "0", "0", "100", "1", "0" };
-	const int argc = Cmd_Argc();
-	mmStateModel_t model;
-
-	if ( argc < 7 ) {
-		Com_Printf( "usage: modelmanager stated <name> <model> <x y z> [<pitch yaw roll> <scale> <solid>]\n" );
-		return;
-	}
-	for ( int i = 0; i < 13; i++ )
-		argv[i] = i < argc ? Cmd_Argv( i ) : defaults[i - 7];
-	if ( argc >= 10 )
-		argv[12] = "1";		// its angles said: matched by them too
-	if ( !MM_ParseStateModel( (char **)argv, 13, &model ) || !model.tag[0] || !MM_EnsureIndex() )
-		return;
-	if ( !mm.reloading ) {
-		mm.numStateModels = 0;
-		Q_strncpyz( mm.reloadName, "named", sizeof( mm.reloadName ) );
-		mm.reloading = qtrue;
-		mm.reloadNamed = qtrue;
-		MM_RequestList();
-		mm.reloadSeq = mm.listSeq;
-	}
-	if ( mm.numStateModels < MM_MAX_PIECES )
-		mm.stateModels[mm.numStateModels++] = model;
-}
-
-static void MM_ReloadState( const char *name ) {
-	int count;
-
-	if ( !MM_EnsureIndex() )
-		return;
-	count = MM_ReadState( name, mm.stateModels, MM_MAX_PIECES );
-	if ( count <= 0 ) {
-		MM_Report( va( S_COLOR_YELLOW "%s %s/%s%s", count < 0 ? "No state" : "No models in", MM_STATE_DIR, name, MM_SAVE_EXT ) );
-		return;
-	}
-	mm.numStateModels = count;
-	Q_strncpyz( mm.reloadName, name, sizeof( mm.reloadName ) );
-	mm.reloading = qtrue;
-	mm.reloadNamed = qfalse;
-	mm.reloadExecTime = cls.realtime;
-	MM_RequestList();
-	mm.reloadSeq = mm.listSeq;
-	MM_Report( va( "Reloading state %s: reading the map's models from the server", name ) );
+		Com_Printf( "Model manager: no named models; Shift+Enter in the free camera names what it sends\n" );
 }
 
 /*
@@ -2582,12 +2386,8 @@ static void MM_PrintUsage( void ) {
 	Com_Printf( "       modelmanager edit               fly the free camera over the map's models\n" );
 	Com_Printf( "       modelmanager save <name>        save the selected models as a construct\n" );
 	Com_Printf( "       modelmanager load <name>        pick up a saved construct to place it\n" );
-	Com_Printf( "       modelmanager names              list the names given to models with Shift+Enter\n" );
+	Com_Printf( "       modelmanager names              list the names (targetnames) given to models with Shift+Enter\n" );
 	Com_Printf( "       modelmanager remove <name>      remove the models with that name from the map\n" );
-	Com_Printf( "       modelmanager savestate <name>   save the models placed or named, and their names\n" );
-	Com_Printf( "       modelmanager reloadstate <name> give the models of a state their names back, after rpdump load\n" );
-	Com_Printf( "       modelmanager stated <name> <model> <x y z> [<pitch yaw roll> <scale> <solid>]\n"
-		"                                       name the model there now, as a state would\n" );
 	Com_Printf( "       modelmanager scale <percent>    set the scale of the selection, or of new models\n" );
 	Com_Printf( "       modelmanager solid <0|1>        set whether the selection, or new models, are solid\n" );
 	Com_Printf( "       modelmanager angles <p> <y> <r> set the angles of the selection, or of new models\n" );
@@ -2595,7 +2395,7 @@ static void MM_PrintUsage( void ) {
 	Com_Printf( "       modelmanager list               read the map's models from the server again\n" );
 	Com_Printf( "       modelmanager reindex            rescan the filesystem for models\n" );
 	Com_Printf( "       modelmanager close              close the model manager\n" );
-	Com_Printf( "Saved constructs are in the %s folder of the game folder, states in %s; both can be exec'd\n", MM_SAVE_DIR, MM_STATE_DIR );
+	Com_Printf( "Saved constructs are in the %s folder of the game folder, and can be exec'd\n", MM_SAVE_DIR );
 }
 
 void CL_ModelManager_f( void ) {
@@ -2665,20 +2465,6 @@ void CL_ModelManager_f( void ) {
 		MM_RemoveNamed( Cmd_Argv( 2 ) );
 	} else if ( !Q_stricmp( arg, "names" ) ) {
 		MM_PrintNames();
-	} else if ( !Q_stricmp( arg, "savestate" ) && argc >= 3 ) {
-		if ( MM_EnsureIndex() && !MM_SaveState( Cmd_Argv( 2 ) ) )
-			Com_Printf( "%s\n", mm.message );
-	} else if ( !Q_stricmp( arg, "reloadstate" ) && argc >= 3 ) {
-		char name[MAX_QPATH];
-
-		Q_strncpyz( name, Cmd_Argv( 2 ), sizeof( name ) );
-		COM_StripExtension( name, name, sizeof( name ) );
-		MM_ReloadState( name );
-	} else if ( !Q_stricmp( arg, "stated" ) ) {
-		// a model of a state being exec'd: its reloadstate line read them all. Typed (or the
-		// storyteller's): that model named, as the state would
-		if ( !mm.reloading || mm.reloadNamed || cls.realtime != mm.reloadExecTime )
-			MM_NameStated();
 	} else if ( !Q_stricmp( arg, "scale" ) && argc >= 3 ) {
 		const int scale = Com_Clampi( MM_SCALE_MIN, MM_SCALE_MAX, atoi( Cmd_Argv( 2 ) ) );
 
@@ -2770,8 +2556,8 @@ static void MM_PlaceSelected( void ) {
 		void *ctx = mmPickCtx;
 		char path[MAX_QPATH];
 
-		if ( mm.viewSaves || mm.viewStates )
-			return;		// constructs and states aren't one model
+		if ( mm.viewSaves )
+			return;		// constructs aren't one model
 		if ( !MM_RegisterModel( sel ) ) {
 			MM_Message( S_COLOR_YELLOW "That model can't be loaded" );
 			return;
@@ -2784,12 +2570,6 @@ static void MM_PlaceSelected( void ) {
 	}
 	if ( mm.viewSaves ) {
 		MM_LoadSave( mm.saves[sel] );
-		return;
-	}
-	if ( mm.viewStates ) {
-		// the camera shows how it goes
-		MM_EnterCamera();
-		MM_ReloadState( mm.states[sel] );
 		return;
 	}
 	if ( !MM_RegisterModel( sel ) ) {
@@ -2869,7 +2649,7 @@ static void MM_BrowseClick( void ) {
 		if ( row >= mm.numView )
 			return;
 		// the star: a favorite, or not any more
-		if ( !mm.viewSaves && !mm.viewStates && mm.cursorX < MM_MODEL_X + 4 + MM_STAR_W ) {
+		if ( !mm.viewSaves && mm.cursorX < MM_MODEL_X + 4 + MM_STAR_W ) {
 			MM_ToggleFavorite( mm.view[row] );
 			return;
 		}
@@ -2988,16 +2768,9 @@ static qboolean MM_SaveNameAllow( int ch ) {
 }
 
 static void MM_StartNaming( mmNaming_t naming ) {
-	const mmPiece_t *first = MM_FirstSelected();
+	const mmPiece_t *first = naming == MM_NAMING_TAG ? MM_FirstToName() : MM_FirstSelected();
 
-	if ( naming == MM_NAMING_STATE ) {
-		if ( !MM_StateCount() ) {
-			MM_Message( S_COLOR_YELLOW "Nothing to save in a state: no models were placed or named yet" );
-			return;
-		}
-		// the map's name, as a file name
-		Q_strncpyz( mm.saveName, COM_SkipPath( (char *)MM_MapName() ), sizeof( mm.saveName ) );
-	} else if ( !first ) {
+	if ( !first ) {
 		MM_Message( naming == MM_NAMING_TAG ? S_COLOR_YELLOW "Select the models to name first" : S_COLOR_YELLOW "Select the models to save first" );
 		return;
 	} else if ( naming == MM_NAMING_TAG && first->tag[0] ) {
@@ -3022,9 +2795,16 @@ static void MM_NameKey( int key ) {
 	case A_ENTER:
 	case A_KP_ENTER:
 		if ( mm.naming == MM_NAMING_TAG ) {
+			// it's the server's targetname: one RPMod would take for something else won't do
+			const char *problem = CL_RpTargetnameProblem( mm.saveName, qfalse );
+
+			if ( problem ) {
+				MM_Message( va( S_COLOR_YELLOW "%s", problem ) );
+				break;
+			}
 			MM_NameAndSend( mm.saveName );
 			mm.naming = MM_NAMING_NONE;
-		} else if ( mm.naming == MM_NAMING_STATE ? MM_SaveState( mm.saveName ) : MM_SaveSelection( mm.saveName ) ) {
+		} else if ( MM_SaveSelection( mm.saveName ) ) {
 			mm.naming = MM_NAMING_NONE;
 		}
 		break;
@@ -3142,7 +2922,7 @@ static void MM_CameraKey( int key ) {
 		MM_Undo();
 		break;
 	case A_CAP_K:
-		MM_StartNaming( MM_ShiftDown() ? MM_NAMING_STATE : MM_NAMING_CONSTRUCT );
+		MM_StartNaming( MM_NAMING_CONSTRUCT );
 		break;
 	case A_CAP_I:
 		mm.instant = (qboolean)!mm.instant;
@@ -3438,7 +3218,6 @@ void CL_ModelManager_Frame( void ) {
 	// queued commands go out even with the manager closed
 	MM_RunQueue();
 	MM_CheckListTimeout();
-	MM_CheckReload();
 
 	if ( mm.state == MM_OFF )
 		return;
@@ -3807,21 +3586,6 @@ static void MM_DrawPreview( int sel ) {
 	if ( sel < 0 )
 		return;
 
-	if ( mm.viewStates ) {
-		char buf[MAX_STRING_CHARS], *line, *next;
-		float y = MM_PREVIEW_Y + 6;
-
-		MM_ReadPreviewState( sel );
-		Q_strncpyz( buf, mm.stateSummary, sizeof( buf ) );
-		for ( line = buf; line && *line; line = next, y += MM_ROW_H ) {
-			next = strchr( line, '\n' );
-			if ( next )
-				*next++ = '\0';
-			MM_TextClipped( MM_PREVIEW_X + 8, y, MM_PREVIEW_W - 16, line, mmWhite );
-		}
-		return;
-	}
-
 	if ( mm.viewSaves ) {
 		MM_ReadPreviewSave( sel );
 		if ( mm.numSavePieces <= 0 )
@@ -3867,7 +3631,6 @@ static void MM_DrawRows( void ) {
 
 		switch ( r->type ) {
 		case MM_ROW_SAVED:
-		case MM_ROW_STATES:
 			label = va( S_COLOR_CYAN "%s " S_COLOR_GREY "(%i)", r->name, r->count );
 			break;
 		case MM_ROW_FAVES:
@@ -3943,7 +3706,6 @@ static void MM_DrawBrowser( void ) {
 	mm.barClick = qfalse;
 	if ( !mm.numView )
 		MM_Text( MM_MODEL_X + 4, MM_LIST_Y + 1, mm.viewSaves ? "None yet: select models, press K"
-			: mm.viewStates ? "None yet: Shift+K in the free camera"
 			: !mm.search[0] && mm.row < mm.numRows && mm.rows[mm.row].type == MM_ROW_FAVES ? "None yet: click the * by a model"
 			: "No models match", mmDim );
 	for ( int i = 0; i < MM_VISIBLE_ROWS; i++ ) {
@@ -3960,8 +3722,6 @@ static void MM_DrawBrowser( void ) {
 			MM_Fill( MM_MODEL_X + 1, y, mw - 2, MM_ROW_H, mmHover );
 		if ( mm.viewSaves ) {
 			label = mm.saves[mm.view[row]];
-		} else if ( mm.viewStates ) {
-			label = mm.states[mm.view[row]];
 		} else {
 			mmModel_t *m = &mm.models[mm.view[row]];
 			const mmRow_t *r = &mm.rows[mm.row];
@@ -3981,12 +3741,7 @@ static void MM_DrawBrowser( void ) {
 	// preview and details
 	MM_DrawPreview( sel );
 	y = MM_PREVIEW_Y + MM_PREVIEW_H + 6;
-	if ( sel >= 0 && mm.viewStates ) {
-		MM_TextClipped( MM_PREVIEW_X, y, MM_PREVIEW_W, mm.states[sel], mmWhite );
-		MM_TextClipped( MM_PREVIEW_X, y + MM_ROW_H, MM_PREVIEW_W, S_COLOR_GREY "Gives the models back their names after rpdump load", mmWhite );
-		MM_TextClipped( MM_PREVIEW_X, y + MM_ROW_H * 2, MM_PREVIEW_W, va( S_COLOR_GREY "%s/%s%s", MM_STATE_DIR, mm.states[sel], MM_SAVE_EXT ), mmWhite );
-		MM_Button( MM_PREVIEW_X, MM_BUTTON_Y, MM_PREVIEW_W, "Reload this state  (Enter)" );
-	} else if ( sel >= 0 && mm.viewSaves ) {
+	if ( sel >= 0 && mm.viewSaves ) {
 		MM_TextClipped( MM_PREVIEW_X, y, MM_PREVIEW_W, mm.saves[sel], mmWhite );
 		MM_Text( MM_PREVIEW_X, y + MM_ROW_H, va( S_COLOR_GREY "%i models", Q_max( 0, mm.numSavePieces ) ), mmWhite );
 		MM_TextClipped( MM_PREVIEW_X, y + MM_ROW_H * 2, MM_PREVIEW_W, va( S_COLOR_GREY "%s/%s%s", MM_SAVE_DIR, mm.saves[sel], MM_SAVE_EXT ), mmWhite );
@@ -4048,7 +3803,7 @@ static void MM_DrawCamera( void ) {
 		"V              copy the selection",
 		"Del            delete the selection",
 		"U              undo (selection, or all)",
-		"K / Shift+K    save the selection / the state",
+		"K              save the selection",
 		"I              send as you go / on Enter",
 		"L              read the map's models again",
 		"WASD Space C   fly (Shift fast, Ctrl slow)",
@@ -4165,7 +3920,21 @@ static void MM_DrawCamera( void ) {
 
 		switch ( mm.naming ) {
 		case MM_NAMING_TAG:
-			title = va( MM_CarryingTemplate() ? "Name the %i models you're putting down:" : "Name the %i selected models:", count );
+			{
+				const qboolean holding = MM_CarryingTemplate();
+				int toName = holding ? count : 0, waiting = 0;
+
+				for ( int i = 0; i < mm.numPieces; i++ ) {
+					const mmPiece_t *p = &mm.pieces[i];
+
+					if ( holding ? ( !p->tmpl && !MM_Sel( p ) && MM_ToName( p ) ) : MM_ToName( p ) )
+						toName++;
+					if ( !p->tmpl && !MM_Sel( p ) && MM_ToName( p ) )
+						waiting++;
+				}
+				title = va( holding ? "Name the %i models put down and in hand:" : waiting ? "Name the %i models selected or waiting to be sent:"
+					: "Name the %i selected models:", toName );
+			}
 			hint = S_COLOR_GREY "Enter names, puts down and sends; empty takes the name off; Esc cancels";
 			// the same name again makes them one group
 			others = mm.saveName[0] ? MM_CountTagged( mm.saveName ) : 0;
@@ -4175,12 +3944,6 @@ static void MM_DrawCamera( void ) {
 			}
 			if ( others )
 				note = va( S_COLOR_YELLOW "%i other models are named %s; these join them", others, mm.saveName );
-			break;
-		case MM_NAMING_STATE:
-			title = va( "Save the state of %i models placed or named as:", MM_StateCount() );
-			hint = S_COLOR_GREY "Enter saves, Esc cancels";
-			if ( mm.saveName[0] && FS_FileExists( va( "%s/%s%s", MM_STATE_DIR, mm.saveName, MM_SAVE_EXT ) ) )
-				note = S_COLOR_YELLOW "A state with this name is there already; Enter replaces it";
 			break;
 		default:
 			title = va( "Save %i models as a construct named:", count );

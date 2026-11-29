@@ -327,7 +327,7 @@ static void CL_R_AddRefEntityToScene( const refEntity_t *ent ) {
 	refEntity_t copy;
 
 	if ( CL_ModelManager_FilterEntity( ent ) || CL_ShaderManager_FilterEntity( ent ) || CL_EffectManager_FilterEntity( ent )
-		|| CL_NpcManager_FilterEntity( ent ) || CL_MapEditor_FilterEntity( ent ) )
+		|| CL_NpcManager_FilterEntity( ent ) || CL_MapEditor_FilterEntity( ent ) || CL_Holster_FilterEntity( ent ) )
 		return;
 	ent = CL_RpCinematic_Entity( ent, &copy );
 	if ( !ent )
@@ -341,6 +341,9 @@ static void CL_R_AddRefEntityToScene( const refEntity_t *ent ) {
 		if ( swapped )
 			ent = swapped;
 	}
+	// Force Sense's auras, in place of the game's shell (dropped here), on the body as it's drawn
+	if ( !( ent = CL_Aura_Entity( ent ) ) )
+		return;
 	// the shader manager's player shaders on each player's own sabers and shells
 	ent = CL_ShaderManager_MineEntity( ent, &copy );
 	CL_ShaderManager_AddEntity( ent );
@@ -352,6 +355,8 @@ static void CL_R_AddRefEntityToScene( const refEntity_t *ent ) {
 	// the E-11's burst charging: where its muzzle is
 	CL_BurstFire_Entity( ent );
 	re->AddRefEntityToScene( ent );
+	// a vision's glow on the living (Force Sight, thermal)
+	CL_Vision_Entity( ent );
 	// what they wear (/holster), on the body as it's drawn
 	CL_Holster_Entity( ent, bodyGhoul2 );
 	// whose body it is, for their head's turn (+headlook)
@@ -414,6 +419,8 @@ static void CL_R_RenderScene( const refdef_t *fd ) {
 	// and your head turned (+headlook)
 	if ( CL_HeadLook_View( fd, &headTurned ) )
 		fd = &headTurned;
+	// where the main view is seen from, for Force Sense's auras
+	CL_Aura_View( fd );
 	// the lights held back, and the blades' own
 	CL_SaberLight_RenderScene();
 	// the sky's look the shader manager set, spinning

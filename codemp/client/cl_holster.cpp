@@ -124,6 +124,7 @@ static struct {
 } hsKeep = { -1, -1 };
 
 static httpRequest_t hsViewHttp, hsGetHttp, hsSetHttp;
+static int hsDrawClient = -1;	// whose the items drawn now are (their saber's hilt), -1 your own
 static int hsViewFor = -1;
 static cvar_t *cl_holster;
 
@@ -181,6 +182,48 @@ static void HS_ToWorld( const refEntity_t *body, const vec3_t in, vec3_t out ) {
 		out[k] = body->axis[0][k] * in[0] + body->axis[1][k] * in[1] + body->axis[2][k] * in[2];
 }
 
+/*
+Your hilt, as RPMod holsters it: an item whose model is HS_HILT "1" or "2" is that player's first or
+second saber (their st, st2), worn where the item says instead of where RPMod's holster.cfg puts it.
+RPMod's own holstered one is hidden for them (CL_Holster_FilterEntity), so there's one; both only while
+the saber's put away, as RPMod shows it. The path goes through C1B3R as any model's; a game without
+this draws nothing for it
+*/
+#define HS_HILT		"rpmod/hilt"
+
+static int HS_HiltOf( const char *model ) {
+	if ( Q_stricmpn( model, HS_HILT, strlen( HS_HILT ) ) )
+		return 0;
+	return atoi( model + strlen( HS_HILT ) ) == 2 ? 2 : 1;
+}
+
+// a player's saber's hilt model, "" none (looked up again when their saber changes)
+static const char *HS_HiltModel( int client, int which ) {
+	static struct {
+		char	saber[2][MAX_QPATH];
+		char	model[2][MAX_QPATH];
+	} known[MAX_CLIENTS];
+	const char *saber;
+	int n = which == 2 ? 1 : 0;
+
+	if ( client < 0 || client >= MAX_CLIENTS )
+		client = clc.clientNum;
+	if ( client < 0 || client >= MAX_CLIENTS )
+		return "";
+	saber = CL_PlayerInfo( client, n ? "st2" : "st" );
+	if ( !saber[0] || !Q_stricmp( saber, "none" ) )
+		return "";
+	if ( Q_stricmp( known[client].saber[n], saber ) ) {
+		clSaber_t s;
+
+		Q_strncpyz( known[client].saber[n], saber, sizeof( known[client].saber[n] ) );
+		known[client].model[n][0] = '\0';
+		if ( CL_Saber_Find( saber, &s ) )
+			Q_strncpyz( known[client].model[n], s.model, sizeof( known[client].model[n] ) );
+	}
+	return known[client].model[n];
+}
+
 // each attachment put on the body as it's drawn now; saber: 0 put away, 1 in hand, 2 lit; emote: HS_EMOTE_*
 static void HS_AddItems( const hsItem_t *items, int num, void *ghoul2, const refEntity_t *body, int saber, int emote ) {
 	vec3_t zero = { 0, 0, 0 };
@@ -208,7 +251,16 @@ static void HS_AddItems( const hsItem_t *items, int num, void *ghoul2, const ref
 				Com_Printf( "  %s: hidden (not in the datapad emote)\n", it->model );
 			continue;
 		}
-		if ( !( m = HS_Model( it->model ) ) ) {
+		if ( HS_HiltOf( it->model ) ) {
+			// your hilt: only while it's put away, as RPMod shows it (the editor shows it always)
+			if ( emote != HS_EMOTE_ALL && saber >= 1 )
+				continue;
+			if ( !( m = HS_Model( HS_HiltModel( hsDrawClient, HS_HiltOf( it->model ) ) ) ) ) {
+				if ( hsDebug )
+					Com_Printf( "  %s: no saber, or its hilt isn't loaded\n", it->model );
+				continue;
+			}
+		} else if ( !( m = HS_Model( it->model ) ) ) {
 			if ( hsDebug )
 				Com_Printf( "  %s: model not loaded\n", it->model );
 			continue;
@@ -655,7 +707,9 @@ void CL_Holster_Entity( const refEntity_t *ent, void *bodyGhoul2 ) {
 
 				HS_AddItems( worn, HS_OwnWorn( hsClients[c].items, hsClients[c].num, worn ), ent->ghoul2, ent, saber, HS_Emote( c ) );
 			} else {
+				hsDrawClient = c;
 				HS_AddItems( hsClients[c].items, hsClients[c].num, ent->ghoul2, ent, saber, HS_Emote( c ) );
+				hsDrawClient = -1;
 			}
 		}
 		{
@@ -688,10 +742,12 @@ void CL_Holster_DrawOn( void *ctx, void *ghoul2, const refEntity_t *body ) {
 	if ( client >= 0 && client < MAX_CLIENTS && hsClients[client].state == 2 ) {
 		hsItem_t worn[HS_MAX];
 
+		hsDrawClient = client;
 		if ( client == clc.clientNum )
 			HS_AddItems( worn, HS_OwnWorn( hsClients[client].items, hsClients[client].num, worn ), ghoul2, body, 0, HS_EMOTE_NO );
 		else
 			HS_AddItems( hsClients[client].items, hsClients[client].num, ghoul2, body, 0, HS_EMOTE_NO );
+		hsDrawClient = -1;
 	}
 }
 
@@ -705,7 +761,7 @@ const char *CL_Holster_Missing( int client ) {
 	for ( int i = 0; i < hsClients[client].num; i++ ) {
 		const hsItem_t *it = &hsClients[client].items[i];
 
-		if ( HS_Model( it->model ) )
+		if ( HS_HiltOf( it->model ) || HS_Model( it->model ) )
 			continue;
 		Q_strcat( out, sizeof( out ), va( "%s%s (%s)", out[0] ? ", " : "", COM_SkipPath( (char *)it->model ),
 			it->source[0] ? it->source : "a custom pk3" ) );
@@ -879,6 +935,7 @@ static struct {
 	qboolean	typing;
 	int			filter;
 	int			fileScroll;
+	int			wornScroll;		// the worn list's first row shown
 
 	char		tags[HS_MAX_TAGS][MAX_QPATH];
 	int			numTags;
@@ -1058,6 +1115,49 @@ static void HE_Add( const char *model, int hide ) {
 	he.changed = qtrue;
 }
 
+// your hilt, as RPMod holsters it, put where you choose: the first saber's, or the second's if the
+// first is placed already; qfalse when there's none to add
+static qboolean HE_AddHilt( void ) {
+	int which = 0;
+	qboolean have[3] = { qfalse, qfalse, qfalse };
+
+	for ( int i = 0; i < he.num; i++ )
+		have[HS_HiltOf( he.items[i].model )] = qtrue;
+	if ( !have[1] && HS_HiltModel( -1, 1 )[0] )
+		which = 1;
+	else if ( !have[2] && HS_HiltModel( -1, 2 )[0] )
+		which = 2;
+	if ( !which ) {
+		const char *saber = CL_PlayerInfo( clc.clientNum, "st" );
+
+		if ( have[1] )
+			HE_Message( "Your hilt is placed already: pick it on the left", qtrue );
+		else if ( !saber[0] || !Q_stricmp( saber, "none" ) )
+			HE_Message( "You have no saber (your player info names none)", qtrue );
+		else
+			HE_Message( va( "Your saber \"%s\" isn't in this game's ext_data/sabers .sab files: its hilt can't be found", saber ), qtrue );
+		Com_Printf( "Holster: your saber is \"%s\" (second \"%s\"), hilt models \"%s\" and \"%s\"\n", saber,
+			CL_PlayerInfo( clc.clientNum, "st2" ), HS_HiltModel( -1, 1 ), HS_HiltModel( -1, 2 ) );
+		return qfalse;
+	}
+	HE_Add( va( HS_HILT "%i", which ), 0 );
+	if ( he.sel >= 0 && he.sel < he.num ) {
+		Q_strncpyz( he.items[he.sel].source, "your saber", sizeof( he.items[0].source ) );
+		Q_strncpyz( he.items[he.sel].bolt, HE_HasTag( "*hip_l" ) ? "*hip_l" : he.items[he.sel].bolt, sizeof( he.items[0].bolt ) );
+	}
+	HE_Message( "Your hilt: RPMod holsters it here instead, for everyone with this client. Pick a spot", qfalse );
+	return qtrue;
+}
+
+// a worn one's name in the list
+static const char *HE_ItemName( const hsItem_t *it ) {
+	const int which = HS_HiltOf( it->model );
+
+	if ( which )
+		return which == 2 ? "Your second hilt (RPMod's)" : "Your hilt (RPMod's)";
+	return COM_SkipPath( (char *)it->model );
+}
+
 static float *HE_SliderValue( hsItem_t *it, int s ) {
 	return s <= HS_Z ? &it->off[s] : s <= HS_ROLL ? &it->ang[s - HS_PITCH] : &it->scale;
 }
@@ -1235,21 +1335,46 @@ static void HE_DrawList( void ) {
 
 	HE_Text( x, y, w, va( "Worn (%i of %i)", he.num, HS_MAX ), heOrange, he.font, HE_TEXT, qfalse );
 	y += 16;
-	for ( int i = 0; i < HS_MAX; i++, y += HE_ROW_H ) {
-		const qboolean on = (qboolean)( i == he.sel ), hover = HE_InRect( x, y, w, HE_ROW_H - 2 );
+	// four rows at a time, the rest a scroll away: the picked one's settings need the room below
+	{
+		const int visible = 4, rows = Q_min( HS_MAX, he.num + 1 );
+		static int lastSel = -2;
+		const float top = y;
+		float rw = w;
 
-		if ( i >= he.num ) {
-			HE_Box( x, y, w, HE_ROW_H - 2, heField );
-			continue;
+		// the picked one kept in sight when it changes
+		if ( he.sel != lastSel && he.sel >= 0 ) {
+			if ( he.sel < he.wornScroll )
+				he.wornScroll = he.sel;
+			else if ( he.sel >= he.wornScroll + visible )
+				he.wornScroll = he.sel - visible + 1;
 		}
-		HE_Box( x, y, w, HE_ROW_H - 2, on ? heItemOn : hover ? heItemHover : heItem );
-		HE_Text( x + 4, y + 1, w - 8, COM_SkipPath( he.items[i].model ), on || hover ? heWhite : heOrange, he.font, HE_SMALL, qfalse );
-		if ( !he.items[i].all && !he.items[i].numPresets )
-			HE_Text( x + 4, y + 10, w - 8, "not worn: pick its presets", heYellow, he.font, 0.55f, qfalse );
-		else
-			HE_Text( x + 4, y + 10, w - 8, he.items[i].bolt, heDim, he.font, 0.55f, qfalse );
-		if ( HE_Clicked( x, y, w, HE_ROW_H - 2 ) )
-			he.sel = i;
+		lastSel = he.sel;
+		if ( WG_Scrollbar( x + w - WG_SCROLL_W, top, visible * HE_ROW_H - 2, rows, visible, &he.wornScroll, he.cursorX, he.cursorY, &he.click, he.clickX, he.clickY ) )
+			rw = w - WG_SCROLL_W - 2;
+		he.wornScroll = Com_Clampi( 0, Q_max( 0, rows - visible ), he.wornScroll );
+		// the wheel over the list scrolls it
+		if ( he.wheel && HE_InRect( x, top, w, visible * HE_ROW_H ) ) {
+			he.wornScroll = Com_Clampi( 0, Q_max( 0, rows - visible ), he.wornScroll + he.wheel );
+			he.wheel = 0;
+		}
+		for ( int r = 0; r < visible; r++, y += HE_ROW_H ) {
+			const int i = he.wornScroll + r;
+			const qboolean on = (qboolean)( i == he.sel ), hover = HE_InRect( x, y, rw, HE_ROW_H - 2 );
+
+			if ( i >= he.num ) {
+				HE_Box( x, y, rw, HE_ROW_H - 2, heField );
+				continue;
+			}
+			HE_Box( x, y, rw, HE_ROW_H - 2, on ? heItemOn : hover ? heItemHover : heItem );
+			HE_Text( x + 4, y + 1, rw - 8, HE_ItemName( &he.items[i] ), on || hover ? heWhite : HS_HiltOf( he.items[i].model ) ? heYellow : heOrange, he.font, HE_SMALL, qfalse );
+			if ( !he.items[i].all && !he.items[i].numPresets )
+				HE_Text( x + 4, y + 10, rw - 8, "not worn: pick its presets", heYellow, he.font, 0.55f, qfalse );
+			else
+				HE_Text( x + 4, y + 10, rw - 8, he.items[i].bolt, heDim, he.font, 0.55f, qfalse );
+			if ( HE_Clicked( x, y, rw, HE_ROW_H - 2 ) )
+				he.sel = i;
+		}
 	}
 	y += 4;
 	{
@@ -1262,9 +1387,9 @@ static void HE_DrawList( void ) {
 			he.sel = he.num ? Q_min( he.sel, he.num - 1 ) : -1;
 			he.changed = qtrue;
 		}
-		if ( HE_Button( x + bw + 4, y, bw, "Your hilt", qfalse,
-			(qboolean)( he.num < HS_MAX && CL_Saber_Find( CL_PlayerInfo( clc.clientNum, "st" ), &saber ) && saber.model[0] ) ) )
-			HE_Add( saber.model, 1 );
+		( void )saber;
+		if ( HE_Button( x + bw + 4, y, bw, "Your hilt", qfalse, (qboolean)( he.num < HS_MAX ) ) )
+			HE_AddHilt();
 	}
 	y += HE_CTRL_H + 12;
 
@@ -1275,6 +1400,27 @@ static void HE_DrawList( void ) {
 	}
 	y = HE_DrawWornOn( x, y, w );
 	HE_DrawWornWith( x, y, w, HE_BOTTOM );
+}
+
+// your hilt's spots, as RPMod's holster has them, on the tags humanoid models have
+static const struct { const char *name, *tag; } heSpots[] = {
+	{ "Left hip",	"*hip_l" },
+	{ "Right hip",	"*hip_r" },
+	{ "Upper back",	"*back" },
+	{ "Low back L",	"*hip_bl" },
+	{ "Low back R",	"*hip_br" },
+	{ "Front L",	"*hip_fl" },
+};
+
+static const char *HE_SpotAt( int i, void *ctx ) {
+	return i >= 0 && i < (int)ARRAY_LEN( heSpots ) ? heSpots[i].name : "";
+}
+
+static void HE_PickSpot( hsItem_t *it, int s ) {
+	Q_strncpyz( it->bolt, heSpots[s].tag, sizeof( it->bolt ) );
+	VectorClear( it->off );
+	VectorClear( it->ang );
+	he.changed = qtrue;
 }
 
 // the picked one's tag and hiding
@@ -1290,8 +1436,49 @@ static float HE_DrawWornOn( float x, float y, float w ) {
 		wgStyle_t style;
 		wgMouse_t m;
 
-		HE_Text( x, y, w, "Worn on", heOrange, he.font, HE_SMALL, qfalse );
-		y += 12;
+		// your hilt: RPMod's holster spots, then the tag below to fine-tune
+		if ( HS_HiltOf( it->model ) ) {
+			const float bw = ( w - 4 ) * 0.5f;
+
+			if ( !he.live ) {
+				HE_Text( x, y, w, "Holster spot (RPMod's hilt)", heOrange, he.font, HE_SMALL, qfalse );
+				y += 12;
+			}
+			if ( he.live ) {
+				// the live panel's narrow: one row, < spot >
+				wgStyle_t style;
+				wgMouse_t m;
+				int pick = -1;
+
+				for ( int s = 0; s < (int)ARRAY_LEN( heSpots ); s++ ) {
+					if ( !Q_stricmp( it->bolt, heSpots[s].tag ) )
+						pick = s;
+				}
+				HE_PopStyle( &style, heField );
+				HE_PopMouse( &m );
+				HE_Text( x, y + 2, 30, "Spot", heOrange, he.font, HE_SMALL, qfalse );
+				if ( WG_Choice( &style, &m, x + 30, y, w - 30, HE_CTRL_H, &pick, (int)ARRAY_LEN( heSpots ), HE_SpotAt, NULL, qtrue ) && pick >= 0 )
+					HE_PickSpot( it, pick );
+				if ( pick < 0 )
+					HE_Text( x + 30 + HE_CTRL_H, y + 2, w - 30 - HE_CTRL_H * 2, "another tag", heYellow, he.font, HE_TEXT, qtrue );
+				y += HE_CTRL_H + 6;
+			} else {
+				for ( int s = 0; s < (int)ARRAY_LEN( heSpots ); s++ ) {
+					const float bx = x + ( s & 1 ) * ( bw + 4 );
+
+					if ( HE_Button( bx, y, bw, heSpots[s].name, (qboolean)!Q_stricmp( it->bolt, heSpots[s].tag ), HE_HasTag( heSpots[s].tag ) ) )
+						HE_PickSpot( it, s );
+					if ( s & 1 )
+						y += HE_CTRL_H + 3;
+				}
+				y += 3;
+			}
+		}
+		// the live panel's short of room: your hilt's spot row says it already
+		if ( !( he.live && HS_HiltOf( it->model ) ) ) {
+			HE_Text( x, y, w, "Worn on", heOrange, he.font, HE_SMALL, qfalse );
+			y += 12;
+		}
 		// the model's tags: - and + step, the value opens the list
 		HE_PopStyle( &style, heField );
 		HE_PopMouse( &m );
@@ -1396,6 +1583,22 @@ static void HE_DrawFiles( void ) {
 		// a click puts it on: on the one picked, or as a new one
 		if ( HE_Clicked( x, y, rw, HE_FILE_H - 1 ) ) {
 			he.typing = qfalse;
+			// your own saber's hilt: RPMod holsters it already, so it's that one that's placed
+			if ( !Q_stricmp( f.path.c_str(), HS_HiltModel( -1, 1 ) ) || !Q_stricmp( f.path.c_str(), HS_HiltModel( -1, 2 ) ) ) {
+				int sel = -1;
+
+				for ( int k = 0; k < he.num; k++ ) {
+					if ( HS_HiltOf( he.items[k].model ) == ( !Q_stricmp( f.path.c_str(), HS_HiltModel( -1, 1 ) ) ? 1 : 2 ) )
+						sel = k;
+				}
+				if ( sel >= 0 ) {
+					he.sel = sel;
+					HE_Message( "Your hilt: pick where RPMod's holster puts it", qfalse );
+				} else {
+					HE_AddHilt();
+				}
+				continue;
+			}
 			if ( he.sel >= 0 && he.sel < he.num ) {
 				Q_strncpyz( he.items[he.sel].model, f.path.c_str(), sizeof( he.items[0].model ) );
 				Q_strncpyz( he.items[he.sel].source, f.source.c_str(), sizeof( he.items[0].source ) );
@@ -1917,7 +2120,7 @@ static void HE_DrawLive( void ) {
 		if ( HE_Button( x, y, 18, "<", qfalse, (qboolean)( he.num > 1 ) ) )
 			he.sel = ( he.sel - 1 + he.num ) % he.num;
 		HE_Box( x + 20, y, w - 40, HE_CTRL_H, heField );
-		HE_Text( x + 22, y + 2, w - 44, va( "%i/%i  %s", he.sel + 1, he.num, COM_SkipPath( it->model ) ), heWhite, he.font, HE_SMALL, qtrue );
+		HE_Text( x + 22, y + 2, w - 44, va( "%i/%i  %s", he.sel + 1, he.num, HE_ItemName( it ) ), heWhite, he.font, HE_SMALL, qtrue );
 		if ( HE_Button( x + w - 18, y, 18, ">", qfalse, (qboolean)( he.num > 1 ) ) )
 			he.sel = ( he.sel + 1 ) % he.num;
 		y += HE_CTRL_H + 8;
@@ -1958,8 +2161,11 @@ static void HE_DrawLive( void ) {
 	HE_Text( x, y, w, he.gzHidden ? "Gizmo hidden: J shows it" : "Drag an arrow to move, a ring to turn", heDim, he.font, 0.55f, qfalse );
 	HE_Text( x, y + 10, w, va( "Tab move/turn, L axes, G step (%s)", HE_StepText() ), heDim, he.font, 0.55f, qfalse );
 	HE_Text( x, y + 20, w, "Arrows, PgUp/PgDn a step; [ ] size", heDim, he.font, 0.55f, qfalse );
-	HE_Text( x, y + 30, w, he.freeCam ? "F orbit; hold RMB to look, WASD Space C" : "F free camera; drag the world to turn,", heDim, he.font, 0.55f, qfalse );
-	HE_Text( x, y + 40, w, he.freeCam ? "to fly (Shift fast, Ctrl slow)" : "the wheel to come nearer", heDim, he.font, 0.55f, qfalse );
+	// with your hilt's spot row there's room for the keys, not the camera's
+	if ( !( he.sel >= 0 && he.sel < he.num && HS_HiltOf( he.items[he.sel].model ) ) ) {
+		HE_Text( x, y + 30, w, he.freeCam ? "F orbit; hold RMB to look, WASD Space C" : "F free camera; drag the world to turn,", heDim, he.font, 0.55f, qfalse );
+		HE_Text( x, y + 40, w, he.freeCam ? "to fly (Shift fast, Ctrl slow)" : "the wheel to come nearer", heDim, he.font, 0.55f, qfalse );
+	}
 
 	// the bottom: what saving said, Revert and Save
 	{
@@ -2388,3 +2594,45 @@ void CL_Holster_DrawForPreset( void *ctx, void *ghoul2, const refEntity_t *body 
 	if ( id && id[0] )
 		HS_AddItems( worn, HS_ForPreset( id, worn ), ghoul2, body, 0, HS_EMOTE_NO );
 }
+
+// RPMod's own holstered hilt of a player whose holster places it (their HS_HILT item): not drawn, as
+// theirs is drawn where they put it. It's the model of their saber's hilt, beside them, while their
+// saber's put away (in hand or thrown, the hilt is theirs to hold)
+qboolean CL_Holster_FilterEntity( const refEntity_t *ent ) {
+	const char *gla, *name;
+
+	if ( !cl_holster || !cl_holster->integer || !ent || ent->reType != RT_MODEL || !ent->ghoul2 || cls.state != CA_ACTIVE )
+		return qfalse;
+	CGhoul2Info_v &g2 = *(CGhoul2Info_v *)ent->ghoul2;
+	if ( !re->G2API_HaveWeGhoul2Models( g2 ) || !( gla = re->G2API_GetGLAName( g2, 0 ) ) || Q_stristr( gla, "humanoid" )
+		|| !( name = re->G2API_GetModelName( g2, 0 ) ) || !name[0] )
+		return qfalse;
+	for ( int c = 0; c < MAX_CLIENTS; c++ ) {
+		const hsItem_t *items;
+		hsItem_t worn[HS_MAX];
+		int num, saber;
+		vec3_t org;
+
+		if ( hsClients[c].state != 2 && !( c == clc.clientNum && he.open ) )
+			continue;
+		if ( c == clc.clientNum ) {
+			items = he.open ? he.items : worn;
+			num = he.open ? he.num : HS_OwnWorn( hsClients[c].items, hsClients[c].num, worn );
+		} else {
+			items = hsClients[c].items;
+			num = hsClients[c].num;
+		}
+		for ( int i = 0; i < num; i++ ) {
+			const int which = HS_HiltOf( items[i].model );
+			const char *hilt;
+
+			if ( !which || !( hilt = HS_HiltModel( c, which ) )[0] || Q_stricmp( hilt, name ) )
+				continue;
+			if ( !HS_PlayerState( c, org, &saber ) || saber != 0 || Distance( org, ent->origin ) > HS_NEAR )
+				continue;
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+

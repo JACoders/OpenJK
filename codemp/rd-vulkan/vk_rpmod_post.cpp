@@ -3053,7 +3053,9 @@ void vk_rpmod_post( void ) {
 		return;
 
 	shafts = (qboolean)( dist && RP_Sun( &r, sunPos, sunColor ) );
-	motion = (qboolean)( dist && RP_MotionBlur( &r, mblur, &mblurScale ) );
+	// OpenJK-rpmod: no motion blur under a filter drawing the view's edges (Force Sight): blurred as
+	// the camera moved, the edges went and came back, and the view blinked black
+	motion = (qboolean)( dist && !( filter && backEnd.refdef.filter.edges > 0.0f ) && RP_MotionBlur( &r, mblur, &mblurScale ) );
 	graded = RP_Grade( grade, tint );
 	RP_KeepCamera( &r );
 	if ( !shafts && !ssr && !water && !numWet && !haze && !motion && !dof && !graded && !filter && !smaa && !fxaa && !sharpen )
@@ -3279,6 +3281,7 @@ void vk_rpmod_post( void ) {
 		p.nz[0] = ( rand() & 1023 ) / 1024.0f;
 		p.nz[1] = ( rand() & 1023 ) / 1024.0f;
 		p.nz[2] = 1.0f / grainPx;
+		p.nz[3] = f->edges;		// OpenJK-rpmod: how much the view turns to its edges (Force Sight)
 		// the ramp's five colours, three bytes each
 		for ( int k = 0; k < 5; k++ ) {
 			for ( int c = 0; c < 3; c++ ) {

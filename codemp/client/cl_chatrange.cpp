@@ -32,6 +32,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //   rpc_chatRangeConsole_max    here and beyond it is at the min alpha (or left out, mode 2)
 //   rpc_chatRangeConsole_alpha  the min alpha, in percent
 //
+// An RPMod comm ("Comm-<name>: ...", a radio message) is never faded nor left out: it's heard
+// over the comm, wherever its sender is.
+//
 // A /me comes as a "chat" with no distance ("name^7\x19 ^7::emote::"): its distance is
 // the one from here to the player of that name, as the last snapshot has them; someone not
 // in it is too far to see, as far as the max range.
@@ -314,6 +317,28 @@ static qboolean CR_IsMine( const char *line ) {
 	return (qboolean)( a[0] && !Q_stricmp( a, b ) );
 }
 
+qboolean CL_ChatIsMine( const char *line ) {
+	return CR_IsMine( line );
+}
+
+// an RPMod comm, "Comm-<name>: ...": its colour codes (RPMod's ^a-^z too) passed over
+static qboolean CR_IsComm( const char *p ) {
+	static const char comm[] = "comm-";
+	int i = 0;
+
+	while ( *p == ' ' )
+		p++;
+	for ( ; *p && comm[i]; p++ ) {
+		if ( *p == Q_COLOR_ESCAPE && p[1] && p[1] != Q_COLOR_ESCAPE ) {
+			p++;
+			continue;
+		}
+		if ( tolower( (unsigned char)*p ) != comm[i++] )
+			return qfalse;
+	}
+	return (qboolean)( !comm[i] && strchr( p, ':' ) != NULL );
+}
+
 // a chat command is about to run: what it prints is faded or left out by its distance
 void CL_ChatRange_ServerCommand( void ) {
 	const char *cmd = Cmd_Argv( 0 ), *num, *text;
@@ -336,6 +361,9 @@ void CL_ChatRange_ServerCommand( void ) {
 	} else {
 		return;
 	}
+	// a comm's heard however far its sender is: as it comes
+	if ( CR_IsComm( text ) )
+		return;
 	// RPMod sends another's chat with its distance; yours comes without one
 	if ( isdigit( (unsigned char)num[0] ) )
 		distance = (float)atoi( num );

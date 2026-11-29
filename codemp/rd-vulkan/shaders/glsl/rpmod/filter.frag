@@ -10,7 +10,7 @@ layout(set = 0, binding = 0) uniform sampler2D sceneTexture;
 // p: ramp, grain, vignette / 2, strength
 // q: scanline depth, scanline frequency across a pixel, aberration in pixels, ramp gain
 // view: the view's middle in pixels, 2 / its width and height
-// nz: the grain's offset this frame, 1 / its cell size in pixels
+// nz: the grain's offset this frame, 1 / its cell size in pixels, how much the view turns to its edges
 // ramp: the ramp's five colours, 15 bytes, red green blue dark to light
 layout(push_constant) uniform Params {
 	vec4 mr;
@@ -66,6 +66,18 @@ void main()
 		const vec3 rampColor = mix( RampColor( k ), RampColor( k + 1 ), l - float( k ) );
 
 		t = mix( t, rampColor, pc.p.x );
+	}
+
+	// its edges (the brightness against its neighbours), pale blue-white on black, what's bright kept
+	if ( pc.nz.w > 0.0 ) {
+		const vec3 lw = vec3( 0.299, 0.587, 0.114 );
+		const float d = max( 1.0, size.y / 480.0 * 0.6 );
+		const float gx = dot( Sample( at + vec2( d, 0.0 ), size, lo, hi ).rgb, lw ) - dot( Sample( at - vec2( d, 0.0 ), size, lo, hi ).rgb, lw );
+		const float gy = dot( Sample( at + vec2( 0.0, d ), size, lo, hi ).rgb, lw ) - dot( Sample( at - vec2( 0.0, d ), size, lo, hi ).rgb, lw );
+		const float e = clamp( ( abs( gx ) + abs( gy ) - 0.03 ) * 6.0, 0.0, 1.0 );
+		const float bright = clamp( ( dot( o.rgb, lw ) - 0.55 ) * 3.0, 0.0, 1.0 );
+
+		t = mix( t, vec3( 0.62, 0.74, 0.95 ) * e + o.rgb * bright, pc.nz.w );
 	}
 
 	// grain: a random value for each cell, a new one each frame

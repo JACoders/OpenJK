@@ -22,17 +22,21 @@ Most of it lives in the engine, so it works with the game module RPMod's server 
 
 Everything is described in [FEATURES.md](FEATURES.md), the commands and settings are in [COMMANDS.md](COMMANDS.md), and what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
-### Experimental features
+### Shared through C1B3R
 
-A few features reach other players hidden inside RPMod's `rpnotify`, until RPMod supports them itself. Only players with this client, up to date, see them, and they stay off until you turn on **TOGGLE EXPERIMENTAL** (or `/rpexperimental on`). They're listed in [FEATURES.md](FEATURES.md#experimental-features).
+A few features reach other players through C1B3R, until RPMod supports them itself. Only players with this client, up to date, see them, and C1B3R decides who may send them (a game linked in Discord; the tools for RPMod admins). They're listed in [FEATURES.md](FEATURES.md#shared-through-c1b3r).
 
 ## Installing
 
 You need Jedi Academy installed, from [Steam](https://store.steampowered.com/app/6020/) or [GOG](https://www.gog.com/game/star_wars_jedi_knight_jedi_academy) for example.
 
-1. [Download the latest release](https://github.com/Ber-til/OpenJK-rpmod/releases/latest) for your system: `OpenJK-windows-x86.zip` on Windows.
-2. Extract everything in it into Jedi Academy's `GameData` folder, the renderer (`rd-vanilla_x86.dll`) included: several features need it. For Steam that's `<Steam folder>/steamapps/common/Jedi Academy/GameData/`. On Linux and macOS, extract the archive there the same way.
-3. If you already used OpenJK, you're ready. If not, tick **Use OpenJK if available** in the RPMod launcher.
+The RPMod launcher installs it for you. By hand:
+
+1. Install [OpenJK](https://github.com/JACoders/OpenJK/releases) into Jedi Academy's `GameData` folder, if it isn't there yet (the RPMod launcher's **Use OpenJK if available** does it): OpenJK-rpmod uses its SDL2 and OpenAL.
+2. [Download the latest release](https://github.com/Ber-til/OpenJK-rpmod/releases/latest) for your system: `OpenJK-rpmod-windows-x86.zip` on Windows.
+3. Extract everything in it into `GameData` too. For Steam that's `<Steam folder>/steamapps/common/Jedi Academy/GameData/`. On Linux and macOS, extract the archive there the same way.
+
+Its files have names of their own, `openjk-rpmod.x86.exe` and the renderers `rd-rpmod-vanilla_x86.dll` and `rd-rpmod-vulkan_x86.dll`, so OpenJK-rpmod and vanilla OpenJK sit side by side without overwriting each other. `cl_renderer` keeps the usual names (`rd-vanilla`, `rd-vulkan`), and OpenJK-rpmod loads its own renderer for each.
 
 ## Building
 
@@ -40,10 +44,10 @@ The client is built 32-bit (x86), as RPMod's game modules are. On Windows, from 
 
 ```
 cmake -B build-x86 -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-x86 --target openjk.x86
+cmake --build build-x86 --target openjk-rpmod.x86 rd-rpmod-vanilla_x86 rd-rpmod-vulkan_x86
 ```
 
-then copy `build-x86/openjk.x86.exe` (and the renderer, if you changed it) into `GameData`. OpenJK's [compilation guide](https://github.com/JACoders/OpenJK/wiki/Compilation-guide) covers the rest, Linux and macOS included.
+then copy `build-x86/openjk-rpmod.x86.exe` and the renderers (`rd-rpmod-*_x86.dll`) into `GameData`. OpenJK's [compilation guide](https://github.com/JACoders/OpenJK/wiki/Compilation-guide) covers the rest, Linux and macOS included.
 
 Bugs and ideas go in the [issues](https://github.com/Ber-til/OpenJK-rpmod/issues).
 
@@ -52,3 +56,5 @@ Bugs and ideas go in the [issues](https://github.com/Ber-til/OpenJK-rpmod/issues
 OpenJK-rpmod is free software under the GPLv2, as OpenJK is: see [LICENSE.txt](LICENSE.txt).
 
 It's built on the work of the [OpenJK team](https://github.com/JACoders/OpenJK#maintainers-full-list-jacoders) and [its contributors](https://github.com/JACoders/OpenJK/graphs/contributors), who keep Jedi Academy running on today's systems. Changes to OpenJK itself belong [upstream](https://github.com/JACoders/OpenJK).
+
+The icon is the logo of the [JEDI](https://www.jediholo.net) clan, used with JEDI's leave under its own license, not the GPL: CC BY-NC-ND 3.0, with an exception for JEDI's members (see [shared/icons/OpenJK-rpmod-LICENSE.txt](shared/icons/OpenJK-rpmod-LICENSE.txt)).

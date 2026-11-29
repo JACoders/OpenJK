@@ -504,6 +504,9 @@ qboolean CL_GetServerCommand( int serverCommandNumber ) {
 					return qtrue;
 				}
 				CL_Languages_ServerCommand();
+				// faded or left out of the console by its distance, as the server's chat is (a
+				// HoloCall's words by the hologram's, NPC talk by the NPC's)
+				CL_ChatRange_ServerCommand();
 				CL_ChatLog_ServerCommand();
 			}
 			return qtrue;
@@ -702,6 +705,8 @@ rescan:
 	}
 	// chat in a language the character playing doesn't know is gibberish, everywhere it shows
 	CL_Languages_ServerCommand();
+	// with a HoloCall's speaker on, what's said near goes through the call (as heard: after languages)
+	CL_HoloCall_ServerChat();
 	// chat from far away stays out of the console
 	CL_ChatRange_ServerCommand();
 	// the chat log keeps it as it's shown

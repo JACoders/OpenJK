@@ -29,3 +29,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+OpenJK-rpmod.ico, Source/OpenJK-rpmod.png, codemp/macosx/OpenJK-rpmod.icns and
+shared/sdl/sdl_icon_rpmod.h are OpenJK-rpmod's icon: the JEDI Clan logo (JEDI, https://www.jediholo.net),
+used by JEDI's leave under its own license, OpenJK-rpmod-LICENSE.txt, not the one above nor the GPL.

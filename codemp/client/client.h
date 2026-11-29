@@ -673,6 +673,10 @@ qboolean CL_ModelManager_FilterEntity( const refEntity_t *ent );
 void CL_ModelManager_RenderScene( const refdef_t *fd );
 qboolean CL_ModelManager_Camera( vec3_t origin, vec3_t angles );
 qboolean CL_ModelManager_ServerPrint( const char *text );
+// RPMod 0.5.2 lists: "targetname: X" and "[state]" cut off a list line, the targetname kept
+void CL_RpListSuffix( char *line, char *targetname, int size );
+// why a name can't be an rpmodel or rpeffect targetname, NULL when it can
+const char *CL_RpTargetnameProblem( const char *name, qboolean effect );
 void CL_ModelManager_Draw( void );
 
 //
@@ -704,7 +708,8 @@ void CL_ModelManager_Draw( void );
 #define KEYCATCH_SKYCOMPOSER	0x20000000	// engine only, the sky composer owns keyboard and mouse
 #define KEYCATCH_PHOTOMODE		0x10000000	// engine only, photo mode owns keyboard and mouse
 #define KEYCATCH_INSTRUMENT		0x40000000	// engine only, an instrument's keyboard owns keyboard and mouse
-#define KEYCATCH_ENGINETOOLS	( KEYCATCH_MODELMANAGER | KEYCATCH_NPCMANAGER | KEYCATCH_SHADERMANAGER | KEYCATCH_EFFECTMANAGER | KEYCATCH_MAPEDITOR | KEYCATCH_STORYTELLER | KEYCATCH_CINEDITOR | KEYCATCH_SOUNDMANAGER | KEYCATCH_RADIALMENU | KEYCATCH_LANGUAGES | KEYCATCH_CONSETTINGS | KEYCATCH_ANIMMANAGER | KEYCATCH_PRESETS | KEYCATCH_FEEDBACK | KEYCATCH_ASSETMANAGER | KEYCATCH_SPECIALMOVES | KEYCATCH_CHATLOG | KEYCATCH_DATAPAD | KEYCATCH_ESCMENU | KEYCATCH_INVENTORY | KEYCATCH_INSPECT | KEYCATCH_HOLSTER | KEYCATCH_CHARACTERS | KEYCATCH_WORLD | KEYCATCH_SKYCOMPOSER | KEYCATCH_PHOTOMODE | KEYCATCH_INSTRUMENT )	// mods never see or clear these
+#define KEYCATCH_HOLOTABLE		( (int)0x80000000 )	// engine only, the Holo Table's window owns keyboard and mouse
+#define KEYCATCH_ENGINETOOLS	( KEYCATCH_MODELMANAGER | KEYCATCH_NPCMANAGER | KEYCATCH_SHADERMANAGER | KEYCATCH_EFFECTMANAGER | KEYCATCH_MAPEDITOR | KEYCATCH_STORYTELLER | KEYCATCH_CINEDITOR | KEYCATCH_SOUNDMANAGER | KEYCATCH_RADIALMENU | KEYCATCH_LANGUAGES | KEYCATCH_CONSETTINGS | KEYCATCH_ANIMMANAGER | KEYCATCH_PRESETS | KEYCATCH_FEEDBACK | KEYCATCH_ASSETMANAGER | KEYCATCH_SPECIALMOVES | KEYCATCH_CHATLOG | KEYCATCH_DATAPAD | KEYCATCH_ESCMENU | KEYCATCH_INVENTORY | KEYCATCH_INSPECT | KEYCATCH_HOLSTER | KEYCATCH_CHARACTERS | KEYCATCH_WORLD | KEYCATCH_SKYCOMPOSER | KEYCATCH_PHOTOMODE | KEYCATCH_INSTRUMENT | KEYCATCH_HOLOTABLE )	// mods never see or clear these
 
 void CL_NpcManager_Init( void );
 void CL_NpcManager_Shutdown( void );
@@ -813,7 +818,48 @@ void CL_HoloCall_AddToScene( const refdef_t *fd );
 void CL_HoloCall_Hook( char **argv, int argc, const char *message );	// cmd:holo/...
 void CL_HoloCall_Outgoing( const char *cmd );	// what you say, to the call too
 void CL_HoloCall_Start( const char *who );
+void CL_HoloCall_Add( const char *who );		// someone added to the call going on
+qboolean CL_HoloCall_Active( void );
+qboolean CL_HoloCall_Has( const char *account );	// in our call
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
+void CL_HoloCall_ServerChat( void );
+
+// cl_vision.cpp: visions (Force Sight, night, thermal, colour blindness), and the screen filter's owners
+enum { SF_VISION, SF_CINEMATIC, SF_PHOTO, SF_NUM_OWNERS };		// lowest to highest: the highest with one is drawn
+void CL_ScreenFilter_Set( int owner, const struct screenFilter_s *f );	// NULL: that owner's let go of
+void CL_Vision_Init( void );
+void CL_Vision_Frame( void );
+void CL_Vision_Entity( const refEntity_t *ent );	// a being drawn: its glow, in Force Sight and thermal
+void CL_Vision_RendererRestart( void );
+const char *CL_Vision_Current( void );
+void CL_Vision_SetTrait( const char *sight );		// the character's sight ("" none): force, a colour blindness
+const char *CL_Vision_TraitTitle( const char *sight );	// "Blind: Force Sight"...; "" none
+void CL_Vision_SetGear( int item, const char *tech );	// a visor worn (night, thermal); tech NULL: taken off
+int CL_Vision_GearItem( void );					// the visor worn, -1 none
+void CL_Aura_Init( void );
+void CL_Aura_Frame( void );						// before the cgame draws: C1B3R asked, no aura drawn yet
+const refEntity_t *CL_Aura_Entity( const refEntity_t *ent );	// a model drawn: a body's aura, Sense's shell and yellow undone; NULL dropped
+void CL_Aura_CharHook( char **argv, int argc );	// cmd:char: a character changed
+void CL_Aura_RendererRestart( void );
+void CL_Aura_View( const refdef_t *fd );			// the main view rendered: where it's seen from
+qboolean CL_Aura_Fits( const char *alignment, int r, int g, int b );	// an aura's colour suits the alignment
+void CL_Aura_OwnColor( const char *alignment, float rgb[3] );		// the alignment's own aura colour
+
+// cl_holotable.cpp: the Holo Table, a map to plan on together, and displays in the world
+void CL_HoloTable_Init( void );
+void CL_HoloTable_Shutdown( void );
+void CL_HoloTable_Frame( void );
+void CL_HoloTable_Draw( void );			// the window
+void CL_HoloTable_DrawHud( void );		// at a table, the window closed: a line saying which
+void CL_HoloTable_DrawWorldText( void );	// the displays' words, projected
+void CL_HoloTable_Open( void );
+void CL_HoloTable_Close( void );
+void CL_HoloTable_Escape( void );
+void CL_HoloTable_KeyEvent( int key, qboolean down );
+void CL_HoloTable_CharEvent( int ch );
+void CL_HoloTable_MouseEvent( int dx, int dy );
+void CL_HoloTable_AddDisplay( const refdef_t *fd, int id, const vec3_t pos, const vec3_t angles, float w, float h, qboolean holo, qboolean both );
+void CL_HoloTable_UseDisplay( int id );	// a server chat command: heard near, through the call with the speaker on
 void CL_Extras_FreeBody( clPosedBody_t *b );
 void CL_Cinematic_AddToScene( const refdef_t *fd );
 int CL_Cinematic_LightStyle( int style, int color );
@@ -1024,17 +1070,7 @@ int CL_RpHooks_Font( void );
 int CL_RpHooks_TextWidth( const char *text, int font, float scale );
 void CL_RpHooks_DrawText( float x, float y, const char *text, const float *color, int font, float scale );
 void CL_RpHooks_ChatSubtitle( void );
-// the features sent as cmd: hooks, which only players with this client see: off until turned on
-// in a tool's TOGGLE EXPERIMENTAL, for the session, or with rpexperimental, for good
-#define RP_EXPERIMENTAL_LABEL	"TOGGLE EXPERIMENTAL"
-// On Temple only Department Heads, Council and God may have them on (CL_RpAdmin_TempleRank)
-#define RP_EXPERIMENTAL_WARNING	"These features are a work in progress. On Temple only Department Heads, Council and God may turn them on. They can only be viewed by the people in-game with OpenJK-rpmod installed and up to date."
-#define RP_EXPERIMENTAL_OFF		"Experimental: turn it on with " RP_EXPERIMENTAL_LABEL
-qboolean CL_RpHooks_Experimental( void );
-const char *CL_RpHooks_ExperimentalBlocked( void );
-void CL_RpHooks_ExperimentalFrame( void );
 void CL_MapEditor_Hook( char **argv, int argc, const char *message );
-qboolean CL_RpHooks_SetExperimental( qboolean on );
 void CL_RpHooks_Unescape( char *s );
 const char *CL_RpHooks_NpcTalkCommand( const char *npc, const char *name, const char *color, const char *emote, const char *text );
 
@@ -1296,6 +1332,7 @@ void CL_Characters_OfferHook( char **argv, int argc );	// cmd:charoffer/<client>
 int CL_Characters_ActiveId( void );		// the character played (C1B3R's id), 0 none known
 qboolean CL_Characters_NeedSetup( const char *tool );	// linked with no character yet: said, and the setup opened
 const char *CL_Characters_ActiveName( void );	// its name, "" none known
+qboolean CL_Characters_ActiveIsMain( void );		// the character played is your main (or not known)
 int CL_Presets_Keys( const char ***keys );
 int CL_Presets_Count( void );
 const char *CL_Presets_Get( int i, int key, const char **date, qboolean *favorite, int *character );
@@ -1331,7 +1368,8 @@ void CL_Holster_DrawOn( void *ctx, void *ghoul2, const refEntity_t *body );
 const char *CL_Holster_Missing( int client );
 qboolean CL_Holster_RenderScene( const refdef_t *fd );	// live: the view kept for the gizmo, or the free camera's
 const char *CL_Holster_DatapadModel( void );		// a datapad model this game has, "" none
-qboolean CL_Holster_ModelEntity( const char *path, refEntity_t *ent );	// its model set on ent, loaded once
+qboolean CL_Holster_ModelEntity( const char *path, refEntity_t *ent );
+qboolean CL_Holster_FilterEntity( const refEntity_t *ent );	// RPMod's holstered hilt of one whose holster places it	// its model set on ent, loaded once
 void CL_DatapadWeb_Frame( void );	// cl_holonet.cpp: the HoloNet, the Comport and their pictures
 void CL_Datapad_Escape( void );
 void CL_Datapad_Draw( void );
@@ -1515,13 +1553,7 @@ qboolean CL_RpAdmin_IsAdmin( void );
 void CL_RpAdmin_AskQuietly( void );
 qboolean CL_RpAdmin_RankKnown( void );	// the server has answered whether you're an admin
 void CL_RpAdmin_Frame( void );
-typedef enum {
-	RA_TEMPLE_UNKNOWN,	// being asked, or the server didn't answer
-	RA_TEMPLE_NO,
-	RA_TEMPLE_YES
-} raTemple_t;
 qboolean CL_RpAdmin_OnTemple( void );
-raTemple_t CL_RpAdmin_TempleRank( void );
 
 // cl_update.cpp
 void CL_Update_Init( void );
@@ -1581,6 +1613,7 @@ qboolean CL_Storyteller_Picking( void );
 //
 void CL_FighterAssist_Init( void );
 void CL_FighterAssist_Shutdown( void );
+const char *CL_VehicleType( const char *vehName );	// a vehicle's .veh type (VH_ANIMAL...), "" not found
 void CL_FighterAssist_FilterCmd( usercmd_t *cmd, qboolean boost );
 
 //
@@ -1591,6 +1624,7 @@ void CL_ChatRange_Shutdown( void );
 void CL_ChatRange_ServerCommand( void );
 void CL_ChatRange_OutgoingCommand( const char *cmd );
 qboolean CL_ChatSenderDistance( const char *line, float *distance );
+qboolean CL_ChatIsMine( const char *line );		// the chat line ("name\x19...") is ours
 
 //
 // cl_whisper.cpp

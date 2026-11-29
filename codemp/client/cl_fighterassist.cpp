@@ -30,6 +30,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // jump just before the ship leaves the takeoff zone, until the key is let go.
 // +vehboost sends jump on its own so the boost can sit on a key of its own.
 
+#include <map>
+#include <string>
 #include "client.h"
 #include "qcommon/cm_public.h"
 
@@ -66,8 +68,11 @@ void CL_FighterAssist_Init( void ) {
 }
 
 // cgame is going away: the next server can ship different .veh files
+static std::map<std::string, std::string> faTypes;
+
 void CL_FighterAssist_Shutdown( void ) {
 	memset( &fa, 0, sizeof( fa ) );
+	faTypes.clear();
 }
 
 /*
@@ -78,8 +83,9 @@ VEHICLE DATA
 ===============================================================================
 */
 
-// reads the block named vehName out of one .veh file, the way VEH_LoadVehicle does
-static qboolean FA_ParseVehFile( const char *path, const char *vehName ) {
+// reads the block named vehName out of one .veh file, the way VEH_LoadVehicle does: its type
+// (VH_FIGHTER...) and landing height
+static qboolean FA_ParseVehFile( const char *path, const char *vehName, char *type, int typeSize, float *landingHeight ) {
 	char *buf;
 	const char *p, *token;
 	char key[128];
@@ -108,9 +114,9 @@ static qboolean FA_ParseVehFile( const char *path, const char *vehName ) {
 			Q_strncpyz( key, token, sizeof( key ) );
 			token = COM_ParseExt( &p, qtrue );
 			if ( !Q_stricmp( key, "type" ) )
-				fa.isFighter = (qboolean)!Q_stricmp( token, "VH_FIGHTER" );
+				Q_strncpyz( type, token, typeSize );
 			else if ( !Q_stricmp( key, "landingHeight" ) )
-				fa.landingHeight = atof( token );
+				*landingHeight = atof( token );
 		}
 		FS_FreeFile( buf );
 		return qtrue;
@@ -120,24 +126,51 @@ static qboolean FA_ParseVehFile( const char *path, const char *vehName ) {
 	return qfalse;
 }
 
-static void FA_LookupVehicle( const char *vehName ) {
+// a vehicle's .veh block: its type ("" not found) and landing height
+static void FA_ReadVehicle( const char *vehName, char *type, int typeSize, float *landingHeight ) {
 	char **files;
 	int numFiles, i;
+
+	type[0] = '\0';
+	*landingHeight = 0.0f;
+	// the game strings every .veh together in this order and takes the first match
+	files = FS_ListFiles( "ext_data/vehicles", ".veh", &numFiles );
+	for ( i = 0; i < numFiles; i++ ) {
+		if ( FA_ParseVehFile( va( "ext_data/vehicles/%s", files[i] ), vehName, type, typeSize, landingHeight ) )
+			break;
+	}
+	FS_FreeFileList( files );
+}
+
+static void FA_LookupVehicle( const char *vehName ) {
+	char type[32];
 
 	if ( !Q_stricmp( vehName, fa.vehName ) )
 		return;
 
 	Q_strncpyz( fa.vehName, vehName, sizeof( fa.vehName ) );
-	fa.isFighter = qfalse;
-	fa.landingHeight = 0.0f;
+	FA_ReadVehicle( vehName, type, sizeof( type ), &fa.landingHeight );
+	fa.isFighter = (qboolean)!Q_stricmp( type, "VH_FIGHTER" );
+}
 
-	// the game strings every .veh together in this order and takes the first match
-	files = FS_ListFiles( "ext_data/vehicles", ".veh", &numFiles );
-	for ( i = 0; i < numFiles; i++ ) {
-		if ( FA_ParseVehFile( va( "ext_data/vehicles/%s", files[i] ), vehName ) )
-			break;
+// a vehicle's type as its .veh says it (VH_ANIMAL, VH_SPEEDER, VH_FIGHTER, VH_WALKER), by its name (what
+// a vehicle sends as its model: "$<name>"); "" not found. Kept till the cgame goes (another server's
+// files may differ)
+
+const char *CL_VehicleType( const char *vehName ) {
+	std::string key = vehName ? vehName : "";
+
+	for ( char &c : key )
+		c = (char)tolower( (unsigned char)c );
+	auto it = faTypes.find( key );
+	if ( it == faTypes.end() ) {
+		char type[32];
+		float landing;
+
+		FA_ReadVehicle( vehName, type, sizeof( type ), &landing );
+		it = faTypes.emplace( key, type ).first;
 	}
-	FS_FreeFileList( files );
+	return it->second.c_str();
 }
 
 /*

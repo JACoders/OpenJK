@@ -45,6 +45,9 @@ typedef struct screenFilter_s {
 	float	scanlineCount;		// lines down the screen
 	float	aberration;			// red and blue pulled apart this many pixels on a 480 high screen
 	float	strength;			// 0 none of it, 1 all
+	// OpenJK-rpmod: (last, so a renderer from before reads the rest as ever) how much the view turns
+	// to its edges, pale blue-white on black, with only what's bright kept as it is: Force Sight
+	float	edges;
 } screenFilter_t;
 
 // OpenJK-rpmod: a face of a brush of the map editor's own (re.ext.BrushModel): a flat convex polygon in the
@@ -333,9 +336,15 @@ typedef struct refexport_s {
 		// next map, or FreeBrushModel; 0 if there's no room
 		qhandle_t			(*BrushModel)							( qhandle_t reuse, const brushFace_t *faces, int numFaces, const vec3_t origin, const vec3_t axis[3] );
 		void				(*FreeBrushModel)						( qhandle_t h );
+		// Force Sense's aura: a Ghoul2 model (by its file name) whose vertices have no normals, as the
+		// renderer has it loaded (some Blender exports); NULL on renderers without it
+		qboolean			(*ModelFlatNormals)						( const char *name );
 		// the client's photo mode: the next PNG screenshot cut to this part of the picture, as fractions
 		// of it from the top left (0 0 1 1 all of it); used once
 		void				(*SetScreenshotCrop)					( float x0, float y0, float x1, float y1 );
+		// a shader the client writes itself (Force Sense's auras): text is its name and then its braced
+		// body, as in a .shader file; until the shaders are loaded again. NULL on renderers without it
+		void				(*MakeShader)							( const char *text );
 	} ext;
 
 } refexport_t;

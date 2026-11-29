@@ -1689,6 +1689,10 @@ void CL_KeyDownEvent( int key, unsigned time )
 			CL_Instruments_Escape();
 			return;
 		}
+		if ( ( Key_GetCatcher() & KEYCATCH_HOLOTABLE ) && !( Key_GetCatcher() & KEYCATCH_UI ) ) {
+			CL_HoloTable_Escape();
+			return;
+		}
 		if ( ( Key_GetCatcher() & KEYCATCH_PHOTOMODE ) && !( Key_GetCatcher() & KEYCATCH_UI ) ) {
 			CL_PhotoMode_Escape();
 			return;
@@ -1846,6 +1850,10 @@ void CL_KeyDownEvent( int key, unsigned time )
 	else if ( Key_GetCatcher() & KEYCATCH_SKYCOMPOSER ) {
 		CL_SkyComposer_KeyEvent( key, qtrue );
 	}
+	// the Holo Table's window
+	else if ( Key_GetCatcher() & KEYCATCH_HOLOTABLE ) {
+		CL_HoloTable_KeyEvent( key, qtrue );
+	}
 	// photo mode
 	else if ( Key_GetCatcher() & KEYCATCH_INSTRUMENT ) {
 		CL_Instruments_KeyEvent( key, qtrue );
@@ -1959,6 +1967,7 @@ void CL_KeyUpEvent( int key, unsigned time )
 	CL_Languages_KeyEvent( key, qfalse );
 	CL_Holster_KeyEvent( key, qfalse );
 	CL_WorldItems_KeyEvent( key, qfalse );
+	CL_HoloTable_KeyEvent( key, qfalse );
 
 	if ( Key_GetCatcher( ) & KEYCATCH_UI && cls.uiStarted )
 		UIVM_KeyEvent( key, qfalse );
@@ -1997,6 +2006,7 @@ void CL_CharEvent( int key ) {
 	else if ( Key_GetCatcher() & KEYCATCH_CONSOLE )		{ if ( !Con_CharEvent( key ) ) Field_CharEvent( &g_consoleField, key ); }
 	else if ( Key_GetCatcher() & KEYCATCH_FEEDBACK )	CL_Feedback_CharEvent( key );
 	else if ( Key_GetCatcher() & KEYCATCH_UI )			UIVM_KeyEvent( key|K_CHAR_FLAG, qtrue );
+	else if ( Key_GetCatcher() & KEYCATCH_HOLOTABLE )	CL_HoloTable_CharEvent( key );
 	else if ( Key_GetCatcher() & KEYCATCH_MODELMANAGER )	CL_ModelManager_CharEvent( key );
 	else if ( Key_GetCatcher() & KEYCATCH_NPCMANAGER )	CL_NpcManager_CharEvent( key );
 	else if ( Key_GetCatcher() & KEYCATCH_SHADERMANAGER )	CL_ShaderManager_CharEvent( key );
