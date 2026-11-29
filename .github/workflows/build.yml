@@ -42,8 +42,10 @@ jobs:
 
       # the icon (the JEDI Clan logo) goes with its own license
       - name: Add the icon's license
+        working-directory: ${{ github.workspace }}/build/bin/JediAcademy
         shell: bash
-        run: cp $GITHUB_WORKSPACE/shared/icons/OpenJK-rpmod-LICENSE.txt ${{ github.workspace }}/build/bin/JediAcademy/OpenJK-rpmod-icon-LICENSE.txt
+        # quoted: on Windows the workspace has backslashes, which bash would take as escapes
+        run: cp "$GITHUB_WORKSPACE/shared/icons/OpenJK-rpmod-LICENSE.txt" OpenJK-rpmod-icon-LICENSE.txt
 
       - uses: actions/upload-artifact@v4
         with:
