@@ -1822,50 +1822,47 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 	for ( size_t i = 0; i < numCommands; i++ )
 		ri.Cmd_RemoveCommand( commands[i].cmd );
 
-	if ( r_DynamicGlow && r_DynamicGlow->integer )
+	// Release the Glow Vertex Shader.
+	if ( tr.glowVShader )
 	{
-		// Release the Glow Vertex Shader.
-		if ( tr.glowVShader )
-		{
-			qglDeleteProgramsARB( 1, &tr.glowVShader );
-		}
-
-		// Release Pixel Shader.
-		if ( tr.glowPShader )
-		{
-			if ( qglCombinerParameteriNV  )
-			{
-				// Release the Glow Regcom call list.
-				qglDeleteLists( tr.glowPShader, 1 );
-			}
-			else if ( qglGenProgramsARB )
-			{
-				// Release the Glow Fragment Shader.
-				qglDeleteProgramsARB( 1, &tr.glowPShader );
-			}
-		}
-
-		if ( tr.gammaCorrectVtxShader )
-		{
-			qglDeleteProgramsARB(1, &tr.gammaCorrectVtxShader);
-		}
-
-		if ( tr.gammaCorrectPxShader )
-		{
-			qglDeleteProgramsARB(1, &tr.gammaCorrectPxShader);
-		}
-
-		// Release the scene glow texture.
-		qglDeleteTextures( 1, &tr.screenGlow );
-
-		// Release the scene texture.
-		qglDeleteTextures( 1, &tr.sceneImage );
-
-		qglDeleteTextures(1, &tr.gammaCorrectLUTImage);
-
-		// Release the blur texture.
-		qglDeleteTextures( 1, &tr.blurImage );
+		qglDeleteProgramsARB( 1, &tr.glowVShader );
 	}
+
+	// Release Pixel Shader.
+	if ( tr.glowPShader )
+	{
+		if ( qglCombinerParameteriNV  )
+		{
+			// Release the Glow Regcom call list.
+			qglDeleteLists( tr.glowPShader, 1 );
+		}
+		else if ( qglGenProgramsARB )
+		{
+			// Release the Glow Fragment Shader.
+			qglDeleteProgramsARB( 1, &tr.glowPShader );
+		}
+	}
+
+	if ( tr.gammaCorrectVtxShader )
+	{
+		qglDeleteProgramsARB(1, &tr.gammaCorrectVtxShader);
+	}
+
+	if ( tr.gammaCorrectPxShader )
+	{
+		qglDeleteProgramsARB(1, &tr.gammaCorrectPxShader);
+	}
+
+	// Release the scene glow texture.
+	qglDeleteTextures( 1, &tr.screenGlow );
+
+	// Release the scene texture.
+	qglDeleteTextures( 1, &tr.sceneImage );
+
+	qglDeleteTextures(1, &tr.gammaCorrectLUTImage);
+
+	// Release the blur texture.
+	qglDeleteTextures( 1, &tr.blurImage );
 
 	R_ShutdownWorldEffects();
 	R_ShutdownFonts();
