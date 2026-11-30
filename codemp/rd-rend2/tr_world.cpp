@@ -341,7 +341,7 @@ static void R_AddWorldSurface(
 	// TODO: implement dlight culling for non worldspawn surfaces
 	if ( dlightBits ) {
 		if (entityNum != REFENTITYNUM_WORLD)
-			dlightBits = (1 << tr.refdef.num_dlights) - 1;
+			dlightBits = (1ULL << tr.refdef.num_dlights) - 1;
 		else
 			dlightBits = R_DlightSurface( surf, dlightBits );
 	}
@@ -902,9 +902,9 @@ void R_AddWorldSurfaces( viewParms_t *viewParms, trRefdef_t *refdef ) {
 	}
 	else
 	{
-		dlightBits = (1 << refdef->num_dlights) - 1;
+		dlightBits = (1ULL << refdef->num_dlights) - 1;
 		if (r_shadows->integer == 4)
-			pshadowBits = (1 << refdef->num_pshadows) - 1;
+			pshadowBits = (1ULL << refdef->num_pshadows) - 1;
 		else
 			pshadowBits = 0;
 	}
