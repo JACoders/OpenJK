@@ -1136,7 +1136,6 @@ void		vk_bind_lighting( int stage, int bundle );
 void		vk_reset_descriptor( int index);
 void		vk_update_uniform_descriptor( VkDescriptorSet descriptor, VkBuffer buffer );
 void		vk_create_storage_buffer( vk_storage_buffer_t *out, uint32_t size, const char *name );
-void		vk_update_descriptor_offset( int index, uint32_t offset );
 void		vk_init_descriptors( void );
 void		vk_create_vertex_buffer( VkDeviceSize size );
 void		vk_create_indirect_buffer( VkDeviceSize size );
