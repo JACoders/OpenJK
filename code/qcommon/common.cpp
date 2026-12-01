@@ -199,7 +199,7 @@ void QDECL Com_Printf( const char *fmt, ... ) {
 					FS_ForceFlush(logfile);
 				}
 			}
-			if ( logfile ) {
+			if ( logfile && FS_Initialized() ) {
 				FS_Write(line, strlen(line), logfile);
 			}
 		}
