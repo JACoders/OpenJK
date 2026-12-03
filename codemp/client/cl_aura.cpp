@@ -100,6 +100,8 @@ static struct {
 
 	qhandle_t	shell, outline, flow, cloud, halo;
 	qhandle_t	outlineFlat, flowFlat, outlineDarkFlat, flowDarkFlat;	// without the push along the normals
+	qhandle_t	outlineSight, outlineSightFlat;	// Force Sight's: its colour laid over what's behind, not added to it
+	qhandle_t	sightGlow[2];					// and its soft glow: wider and fainter, twice
 	qhandle_t	outlineDark, flowDark, cloudDark, haloDark;
 	qboolean	shadersAsked;
 	int			senseUntil;
@@ -291,6 +293,28 @@ Drawing
 ===============================================================================
 */
 
+// Force Sight's outline: its colour over what's behind it (added, it goes white over Sight's bright edges)
+static const char *auOutlineSightText =
+	"rpmod/auraOutlineSight\n"
+	"{\n"
+	"\tdeformVertexes wave 100 sin 1.4 0 0 0\n"
+	"\tcull back\n"
+	"\t{\n"
+	"\t\tmap $whiteimage\n"
+	"\t\tblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n"
+	"\t\trgbGen entity\n"
+	"\t\talphaGen entity\n"
+	"\t}\n"
+	"}\n";
+
+// Force Sight's soft glow round the outline: the body pushed further out, faint, twice
+static const char *auSightGlowTexts[2] = {
+	"rpmod/auraSightGlow1\n{\n\tdeformVertexes wave 100 sin 3.2 0 0 0\n\tcull back\n"
+	"\t{\n\t\tmap $whiteimage\n\t\tblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n\t\trgbGen entity\n\t\talphaGen entity\n\t}\n}\n",
+	"rpmod/auraSightGlow2\n{\n\tdeformVertexes wave 100 sin 5.2 0 0 0\n\tcull back\n"
+	"\t{\n\t\tmap $whiteimage\n\t\tblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n\t\trgbGen entity\n\t\talphaGen entity\n\t}\n}\n",
+};
+
 static const char *auOutlineText =
 	"rpmod/auraOutline\n"
 	"{\n"
@@ -372,6 +396,13 @@ static void AU_Shaders( void ) {
 		au.cloudDark = re->RegisterShader( "rpmod/auraCloudDark" );
 		au.haloDark = re->RegisterShader( "rpmod/auraHaloDark" );
 		au.outlineFlat = AU_MakeFlat( auOutlineText );
+		re->ext.MakeShader( auOutlineSightText );
+		au.outlineSight = re->RegisterShader( "rpmod/auraOutlineSight" );
+		au.outlineSightFlat = AU_MakeFlat( auOutlineSightText );
+		for ( int i = 0; i < 2; i++ ) {
+			re->ext.MakeShader( auSightGlowTexts[i] );
+			au.sightGlow[i] = re->RegisterShader( i ? "rpmod/auraSightGlow2" : "rpmod/auraSightGlow1" );
+		}
 		au.flowFlat = AU_MakeFlat( auFlowText );
 		au.outlineDarkFlat = AU_MakeFlat( auDarkTexts[0] );
 		au.flowDarkFlat = AU_MakeFlat( auDarkTexts[1] );
@@ -388,6 +419,7 @@ void CL_Aura_RendererRestart( void ) {
 
 // the colour an aura's part is given: its own, scaled; a dark one's (dark shaders take it away) 1 less it
 static qboolean auShadow;
+static qboolean auSight;		// drawn for Force Sight: no light thrown round (its world is dark, the light floods it white), a softer outline
 
 static void AU_Color( byte out[4], const float c[3], float scale ) {
 	for ( int i = 0; i < 3; i++ )
@@ -636,7 +668,7 @@ static void AU_Draw( const refEntity_t *body, const vec3_t center, int who, cons
 	auShadow = (qboolean)( Q_max( c[0], Q_max( c[1], c[2] ) ) < 0.45f && au.cloudDark && au.outlineDark );
 
 	// the light, whatever your Sense: a halo, and the walls near them lit (a dark aura: a shade)
-	if ( auShadow ? au.haloDark : au.halo ) {
+	if ( !auSight && ( auShadow ? au.haloDark : au.halo ) ) {
 		memset( &e, 0, sizeof( e ) );
 		e.reType = RT_SPRITE;
 		e.customShader = auShadow ? au.haloDark : au.halo;
@@ -646,13 +678,14 @@ static void AU_Draw( const refEntity_t *body, const vec3_t center, int who, cons
 		AU_Color( e.shaderRGBA, c, auShadow ? 0.5f + 0.1f * sinf( t * 1.7f + who ) : 0.22f + 0.06f * sinf( t * 1.7f + who ) );
 		re->AddRefEntityToScene( &e );
 	}
-	if ( !auShadow )
+	if ( !auShadow && !auSight )
 		re->AddLightToScene( chest, 45.0f + 75.0f * s, c[0] * 0.55f, c[1] * 0.55f, c[2] * 0.55f );
 
 	if ( sense >= 3 && body ) {
 		// the outline: the body as it stands, pushed out and drawn from behind
 		const qboolean flat = AU_FlatNormals( body );
-		const qhandle_t shader = flat && ( auShadow ? au.outlineDarkFlat : au.outlineFlat ) ? ( auShadow ? au.outlineDarkFlat : au.outlineFlat )
+		const qhandle_t sightShader = flat ? au.outlineSightFlat : au.outlineSight;
+		const qhandle_t shader = auSight && sightShader ? sightShader : flat && ( auShadow ? au.outlineDarkFlat : au.outlineFlat ) ? ( auShadow ? au.outlineDarkFlat : au.outlineFlat )
 			: auShadow ? au.outlineDark : au.outline ? au.outline : au.shell;
 
 		if ( !shader )
@@ -662,7 +695,26 @@ static void AU_Draw( const refEntity_t *body, const vec3_t center, int who, cons
 		e.renderfx &= ~( RF_RGB_TINT | RF_FORCE_ENT_ALPHA | RF_MINLIGHT );
 		if ( throughWalls )
 			e.renderfx |= RF_NODEPTH;
-		AU_Color( e.shaderRGBA, c, auShadow ? ( throughWalls ? 0.75f : 1.0f ) : throughWalls ? 0.45f : 0.9f );
+		AU_Color( e.shaderRGBA, c, auShadow ? ( throughWalls ? 0.75f : 1.0f ) : throughWalls ? 0.45f : auSight ? 1.0f : 0.9f );
+		if ( auSight ) {
+			// breathing slowly, each their own
+			const float breath = 0.5f + 0.5f * sinf( t * 1.6f + who * 1.3f );
+
+			e.shaderRGBA[3] = (byte)( 200 + 40 * breath );
+			// its soft glow, wider and fainter, swelling with it (a body without normals: the outline alone)
+			if ( !flat ) {
+				for ( int i = 0; i < 2; i++ ) {
+					refEntity_t g = e;
+
+					if ( !au.sightGlow[i] )
+						continue;
+					g.customShader = au.sightGlow[i];
+					g.shaderRGBA[3] = (byte)( ( i ? 22.0f : 45.0f ) * ( 0.6f + 0.6f * breath ) );
+					AU_BehindBody( &g );
+					re->AddRefEntityToScene( &g );
+				}
+			}
+		}
 		if ( flat && au.cameraKnown ) {
 			// no normals to push it out along: copies nudged round it, across the view (left, right,
 			// up, down), make its rim instead. Only moved, never scaled: every renderer path draws that alike
@@ -901,6 +953,53 @@ const refEntity_t *CL_Aura_Entity( const refEntity_t *ent ) {
 		AU_Draw( ent, center, who, &b, look, (qboolean)( !own && look >= 3 && !AU_InSight( center ) ) );
 	}
 	return fromShell ? NULL : ent;
+}
+
+// Force Sight: a being drawn gets its aura as Sense 3 shows it (the outline, the light), whatever your
+// Sense, in place of a glow of its own; once a frame, not again if Sense drew it. qfalse: none (a droid,
+// no one's body), the vision draws nothing on it
+qboolean CL_Aura_SightEntity( const refEntity_t *ent ) {
+	int who;
+	vec3_t center;
+	auBeing_t b;
+
+	au.visionUntil = cls.realtime + 2000;
+	AU_Shaders();
+	if ( !ent || ( who = CL_BodyOwner( ent->origin, AU_NEAR ) ) < 0 || who >= MAX_GENTITIES || !RC_EntityOrigin( who, center ) )
+		return qfalse;
+	for ( int i = 0; i < au.numDrawn; i++ ) {
+		if ( au.drawn[i] == who )
+			return qtrue;
+	}
+	if ( who == cl.snap.ps.clientNum )
+		b = au.me.known ? au.me : auBeing_t{ qtrue, AU_NEUTRAL, 1 };
+	else
+		b = AU_BeingOf( who );
+	if ( b.color == AU_COLOR_OFF )
+		return qfalse;
+	{
+		// a dark colour would darken round them, lost in Force Sight's dark: its hue brought up to be seen
+		// (black a dim grey)
+		float c[3];
+		float top;
+
+		VectorCopy( b.color == AU_COLOR_RGB ? b.rgb : auAligns[b.align].color, c );
+		top = Q_max( c[0], Q_max( c[1], c[2] ) );
+		if ( top < 0.7f ) {
+			if ( top < 0.05f )
+				VectorSet( c, 0.5f, 0.5f, 0.5f );
+			else
+				VectorScale( c, 0.7f / top, c );
+			VectorCopy( c, b.rgb );
+			b.color = AU_COLOR_RGB;
+		}
+	}
+	if ( au.numDrawn < AU_MAX_BODIES )
+		au.drawn[au.numDrawn++] = who;
+	auSight = qtrue;
+	AU_Draw( ent, center, who, &b, 3, qfalse );
+	auSight = qfalse;
+	return qtrue;
 }
 
 /*

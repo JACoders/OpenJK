@@ -200,7 +200,8 @@ END";
 // darkened by local[3].z round the view's middle and size local[5], and all of it mixed with the
 // view by local[3].w. OpenJK-rpmod: before the grain, local[7].x of it turned to the view's edges (its
 // brightness against its neighbours local[7].y pixels away), pale blue-white, with what's bright kept
-// (its brightness, or a strong colour: a being's red glow is bright, though red alone weighs little).
+// (its brightness, or a strong colour: a being's red glow is bright, though red alone weighs little), in
+// its own colour: no edge's blue-white over it.
 static const char *filterPxShader =
 "!!ARBfp1.0\
 OPTION ARB_precision_hint_fastest;\
@@ -257,6 +258,8 @@ MAX e.y, e.y, e.z;\
 ADD e.y, e.y, -0.55;\
 MUL_SAT e.y, e.y, 3.0;\
 MUL s.xyz, o, e.y;\
+MAD e.z, e.y, -1.0, 1.0;\
+MUL e.x, e.x, e.z;\
 MAD s.xyz, { 0.62, 0.74, 0.95, 0.0 }, e.x, s;\
 LRP t.xyz, ed.x, s, t;\
 MAD tc, fragment.texcoord[0], nz.zwzw, nz.xyxy;\

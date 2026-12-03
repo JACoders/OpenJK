@@ -323,6 +323,11 @@ void CL_Vision_Entity( const refEntity_t *ent ) {
 	// a body with a skeleton of its own that moves (a hilt or a prop has *default)
 	if ( !re->G2API_HaveWeGhoul2Models( g2 ) || !( gla = re->G2API_GetGLAName( g2, 0 ) ) || !gla[0] || Q_stristr( gla, "*default" ) )
 		return;
+	// Force Sight: each being as Force Sense shows it, its aura's outline and light, not a glow all over
+	if ( vi.vision == VI_FORCE ) {
+		CL_Aura_SightEntity( ent );
+		return;
+	}
 	VI_Shaders();
 	if ( !vi.shell )
 		return;
