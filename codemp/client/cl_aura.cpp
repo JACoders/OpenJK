@@ -75,6 +75,7 @@ typedef struct {
 	int			level;
 	auColor_t	color;					// the alignment's own, one of their own, or none (a droid)
 	float		rgb[3];
+	int			trick;					// their Mind Trick level, RPMod's: a Sense below it doesn't find them; 0 not known
 } auBeing_t;
 
 static struct {
@@ -105,7 +106,8 @@ static struct {
 	vec3_t		camera;					// where the last main view was seen from
 	qboolean	cameraKnown;
 	qboolean	viewDone;				// this frame's main view seen
-	int			debug;					// /aura debug: the next frame's bodies printed (2: printing now)				// Sense on, or just gone off: what the game draws for it is undone till then
+	int			debug;					// /aura debug: the next frame's bodies printed (2: printing now)
+	int			visionUntil;			// Force Sight colours its glow by the auras: C1B3R asked till then				// Sense on, or just gone off: what the game draws for it is undone till then
 } au;
 
 // each body's tint as the game draws it without Sense (by entity number), put back over Sense's yellow
@@ -151,7 +153,7 @@ static void AU_ReadColor( auBeing_t *b, const char *s ) {
 	}
 }
 
-// ok, me <sense> <alignment> <level> <colour>, then aura <client> <alignment> <level> <colour>
+// ok, me <sense> <alignment> <level> <colour>, then aura <client> <alignment> <level> <colour> <mind trick>
 static void AU_Read( const char *answer ) {
 	std::string all( answer );
 	size_t at = 0;
@@ -161,7 +163,7 @@ static void AU_Read( const char *answer ) {
 	while ( at < all.size() ) {
 		size_t end = all.find( '\n', at );
 		std::string line;
-		char *f[5] = { NULL };
+		char *f[6] = { NULL };
 		int n = 0;
 
 		if ( end == std::string::npos )
@@ -170,7 +172,7 @@ static void AU_Read( const char *answer ) {
 		at = end + 1;
 		std::vector<char> buf( line.begin(), line.end() );
 		buf.push_back( '\0' );
-		for ( char *p = buf.data(); p && n < 5; n++ ) {
+		for ( char *p = buf.data(); p && n < 6; n++ ) {
 			f[n] = p;
 			p = strchr( p, '\t' );
 			if ( p )
@@ -190,6 +192,7 @@ static void AU_Read( const char *answer ) {
 				au.clients[c].align = AU_AlignOf( f[2] );
 				au.clients[c].level = Com_Clampi( 1, 99, atoi( f[3] ) );
 				AU_ReadColor( &au.clients[c], n > 4 ? f[4] : NULL );
+				au.clients[c].trick = n > 5 ? Com_Clampi( 0, 9, atoi( f[5] ) ) : 0;
 			}
 		}
 	}
@@ -253,8 +256,8 @@ static void AU_Ask( void ) {
 		au.speaks = CL_Presence_Speaks();
 		au.wanted = qtrue;
 	}
-	// only while it's seen: Sense on, or your own shown
-	if ( ( !AU_SenseOn() && !au.self ) || auHttp.state == HTTP_BUSY || ( !au.wanted && cls.realtime < au.nextAsk ) )
+	// only while it's seen: Sense on, your own shown, or Force Sight colouring beings by theirs
+	if ( ( !AU_SenseOn() && !au.self && cls.realtime >= au.visionUntil ) || auHttp.state == HTTP_BUSY || ( !au.wanted && cls.realtime < au.nextAsk ) )
 		return;
 	CL_Presence_Json( body, session );
 	body += "}";
@@ -450,6 +453,41 @@ static auBeing_t AU_BeingOf( int who ) {
 	return au.clients[who].known ? au.clients[who] : auBeing_t{ qtrue, AU_NEUTRAL, 1 };
 }
 
+// an entity in this snapshot, NULL not there
+static const entityState_t *AU_State( int num ) {
+	for ( int i = 0; i < cl.snap.numEntities; i++ ) {
+		const entityState_t *es = &cl.parseEntities[( cl.snap.parseEntitiesNum + i ) & ( MAX_PARSE_ENTITIES - 1 )];
+
+		if ( es->number == num )
+			return es;
+	}
+	return NULL;
+}
+
+// they're mind tricking you: your client number in their tricked bits, as the server sends them (the
+// game hides them by these, as the cgame's CG_IsMindTricked)
+static qboolean AU_TricksMe( const entityState_t *es ) {
+	const int me = cl.snap.ps.clientNum;
+	int bits;
+
+	if ( !es || es->number >= MAX_CLIENTS || me < 0 || me >= MAX_CLIENTS )
+		return qfalse;
+	bits = me < 16 ? es->trickedentindex : me < 32 ? es->trickedentindex2 : me < 48 ? es->trickedentindex3 : es->trickedentindex4;
+	return (qboolean)( ( bits >> ( me & 15 ) ) & 1 );
+}
+
+// their Mind Trick hides them from you, aura and all: a Sense on below its level (Sense 1 finds Mind
+// Trick 1, 2 finds 2... 5 finds 5). A level C1B3R doesn't know: hidden, as the server has you tricked
+static qboolean AU_Hidden( const entityState_t *es ) {
+	const int sense = AU_SenseOn();
+	int trick;
+
+	if ( !AU_TricksMe( es ) )
+		return qfalse;
+	trick = au.clients[es->number].known ? au.clients[es->number].trick : 0;
+	return (qboolean)( !sense || !trick || sense < trick );
+}
+
 #define AU_OUTLINE_BEHIND	8.0f	// the outline's copy this far behind the body, as seen
 
 // the outline's copy of a body moved back from the camera and grown to match, so on screen it's where
@@ -517,6 +555,33 @@ static qboolean AU_FlatNormals( const refEntity_t *body ) {
 		Com_DPrintf( "Aura: %s has no normals: its outline is made of nudged copies instead\n", name );
 	known[name] = flat;
 	return flat;
+}
+
+qboolean CL_Aura_FlatNormals( const refEntity_t *body ) {
+	return body && body->ghoul2 ? AU_FlatNormals( body ) : qfalse;
+}
+
+// a body drawn: its being's aura colour, for Force Sight's glow (C1B3R asked for them meanwhile); dark
+// one too dark to glow; qfalse for none (a droid, a body nobody's)
+qboolean CL_Aura_BodyColor( const refEntity_t *ent, float rgb[3], qboolean *dark ) {
+	int who;
+	auBeing_t b;
+	const float *c;
+
+	au.visionUntil = cls.realtime + 2000;
+	if ( !ent || ( who = CL_BodyOwner( ent->origin, AU_NEAR ) ) < 0 || who >= MAX_GENTITIES )
+		return qfalse;
+	if ( who == cl.snap.ps.clientNum )
+		b = au.me.known ? au.me : auBeing_t{ qtrue, AU_NEUTRAL, 1 };
+	else
+		b = AU_BeingOf( who );
+	if ( b.color == AU_COLOR_OFF )
+		return qfalse;
+	c = b.color == AU_COLOR_RGB ? b.rgb : auAligns[b.align].color;
+	VectorCopy( c, rgb );
+	if ( dark )
+		*dark = (qboolean)( Q_max( c[0], Q_max( c[1], c[2] ) ) < 0.45f );
+	return qtrue;
 }
 
 static void AU_BehindBody( refEntity_t *e ) {
@@ -679,7 +744,8 @@ static qboolean AU_InSight( const vec3_t at ) {
 
 // the main view about to be rendered: where it's seen from, for next frame's; and, from Sense 2, those
 // the snapshot has whose body didn't come this frame (the game skips a body it thinks hidden) get
-// their aura where they stand: the cloud and the light (an outline needs the body)
+// their aura where they stand: the cloud and the light (an outline needs the body). Someone mind
+// tricking you only when your Sense is as high as their Mind Trick (then from Sense 1)
 void CL_Aura_View( const refdef_t *fd ) {
 	const int sense = AU_SenseOn();
 	vec3_t center;
@@ -689,7 +755,7 @@ void CL_Aura_View( const refdef_t *fd ) {
 	au.viewDone = qtrue;
 	VectorCopy( fd->vieworg, au.camera );
 	au.cameraKnown = qtrue;
-	if ( sense < 2 || !cl_senseAura || !cl_senseAura->integer )
+	if ( sense < 1 || !cl_senseAura || !cl_senseAura->integer )
 		return;
 	for ( int i = 0; i < cl.snap.numEntities; i++ ) {
 		const entityState_t *es = &cl.parseEntities[( cl.snap.parseEntitiesNum + i ) & ( MAX_PARSE_ENTITIES - 1 )];
@@ -703,6 +769,10 @@ void CL_Aura_View( const refdef_t *fd ) {
 		for ( int d = 0; d < au.numDrawn && !drawn; d++ )
 			drawn = (qboolean)( au.drawn[d] == who );
 		if ( drawn )
+			continue;
+		// mind tricking you: a Sense at least its level finds them (Sense 1 too, though the game hides
+		// their body), a lower one doesn't; nobody else is found below Sense 2
+		if ( AU_TricksMe( es ) ? AU_Hidden( es ) : sense < 2 )
 			continue;
 		b = AU_BeingOf( who );
 		if ( au.numDrawn < AU_MAX_BODIES )
@@ -808,7 +878,7 @@ const refEntity_t *CL_Aura_Entity( const refEntity_t *ent ) {
 		if ( au.selfLevel > 0 )
 			b.level = au.selfLevel;
 	} else {
-		if ( !sense || !on )
+		if ( !sense || !on || ( who < MAX_CLIENTS && AU_Hidden( AU_State( who ) ) ) )
 			return fromShell ? NULL : ent;
 		b = AU_BeingOf( who );
 	}
@@ -861,6 +931,16 @@ static void AU_Aura_f( void ) {
 		Com_Printf( "Your Sense: %i, %s (the game says %i, RPMod's account %s, forcepowers %c)\n", AU_SenseLevel(),
 			( cl.snap.ps.fd.forcePowersActive & ( 1 << FP_SEE ) ) ? "on" : "off", cl.snap.ps.fd.forcePowerLevel[FP_SEE],
 			au.sense > 0 ? va( "%i", au.sense ) : "not known", digits && strlen( digits ) > 15 ? digits[15] : '?' );
+		// who's mind tricking you now, and whether your Sense finds them
+		for ( int i = 0; i < cl.snap.numEntities; i++ ) {
+			const entityState_t *es = &cl.parseEntities[( cl.snap.parseEntitiesNum + i ) & ( MAX_PARSE_ENTITIES - 1 )];
+
+			if ( !AU_TricksMe( es ) )
+				continue;
+			Com_Printf( "Client %i mind tricks you: their Mind Trick %s, your Sense %i on: %s\n", es->number,
+				au.clients[es->number].known && au.clients[es->number].trick ? va( "%i", au.clients[es->number].trick ) : "not known",
+				AU_SenseOn(), AU_Hidden( es ) ? "hidden" : "sensed" );
+		}
 	}
 	Com_Printf( "/aura self [sense] [level] [light|neutral|dark]: your own on you, as others sense it (or as you try it); /aura off; /aura debug lists what the game draws on bodies\n" );
 }

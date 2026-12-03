@@ -29,7 +29,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 // Each is the renderer's screen filter over the world's view (re.ext.SetScreenFilter: OpenGL and
 // Vulkan; the HUD stays as it is), and for Force Sight and thermal a glow on every living being: any
-// animated body the cgame draws gets JKA's Force Sight shell over it (powerups/sightshell).
+// animated body the cgame draws gets JKA's Force Sight shell over it (powerups/sightshell); in Force
+// Sight it's the colour of the being's aura (cl_aura.cpp), with or without Force Sense on.
 //
 // The filter has three owners here: a vision under a cinematic's (the storyteller's, the cinematic
 // manager's) under photo mode's look. Whichever's highest is drawn; one cleared, the next shows
@@ -63,6 +64,8 @@ static struct {
 	vision_t		gear;			// a visor worn
 	int				gearItem;		// which (its item id), -1 none
 	qhandle_t		shell;
+	qhandle_t		shellAura, shellFlat, shellDark, shellDarkFlat;	// our own: in a colour, without the push along normals, a dark shade
+	qboolean		ownAsked;
 	screenFilter_t	owned[SF_NUM_OWNERS];
 	qboolean		has[SF_NUM_OWNERS];
 	qboolean		canFilter;		// the renderer draws the filter now (Vulkan needs r_fbo 1)
@@ -268,10 +271,50 @@ void CL_Vision_Frame( void ) {
 	SF_Send();
 }
 
-// an entity the cgame draws: in Force Sight and thermal, a living being glows
+// JKA's Force Sight shell (powerups/sightshell, shaders/mp.shader) in an aura's colour: its sparkle over an
+// even glow, enough of it to pass Force Sight's filter (it keeps only what's bright: a red sparkle alone
+// goes to its blue-white edges). For a model with no normals: without its bulge along them (it does
+// nothing there, and Vulkan's model buffers lose the model), held off the body instead, and on the
+// model's own texture coordinates (its environment map is made from the normals: one dark texel all
+// over). And as a dark shade (a dark aura), taking away the colour it's given
+static const char *viShellTexts[] = {
+	"rpmod/sightshellAura\n{\n\tdeformVertexes bulge 0 2 0\n"
+	"\t{\n\t\tmap gfx/mp/sightshell\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen entity\n\t\ttcGen environment\n\t\ttcMod scale 0.35 0.35\n\t\ttcMod scroll 0.1 -0.1\n\t}\n"
+	"\t{\n\t\tmap gfx/mp/sightshell\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen entity\n\t\ttcGen environment\n\t\ttcMod scale 0.35 0.35\n\t\ttcMod scroll 0.1 0.1\n\t}\n"
+	"\t{\n\t\tmap $whiteimage\n\t\tblendFunc GL_SRC_ALPHA GL_ONE\n\t\trgbGen entity\n\t\talphaGen const 0.4\n\t}\n}\n",
+	"rpmod/sightshellFlat\n{\n\tpolygonOffset\n"
+	"\t{\n\t\tmap gfx/mp/sightshell\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen entity\n\t\ttcMod scale 1.5 1.5\n\t\ttcMod scroll 0.1 -0.1\n\t}\n"
+	"\t{\n\t\tmap gfx/mp/sightshell\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen entity\n\t\ttcMod scale 1.5 1.5\n\t\ttcMod scroll 0.1 0.1\n\t}\n"
+	"\t{\n\t\tmap $whiteimage\n\t\tblendFunc GL_SRC_ALPHA GL_ONE\n\t\trgbGen entity\n\t\talphaGen const 0.4\n\t}\n}\n",
+	"rpmod/sightshellDark\n{\n\tdeformVertexes bulge 0 2 0\n"
+	"\t{\n\t\tmap $whiteimage\n\t\tblendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR\n\t\trgbGen entity\n\t}\n}\n",
+	"rpmod/sightshellDarkFlat\n{\n\tpolygonOffset\n"
+	"\t{\n\t\tmap $whiteimage\n\t\tblendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR\n\t\trgbGen entity\n\t}\n}\n",
+};
+
+static void VI_Shaders( void ) {
+	if ( !vi.shell )
+		vi.shell = re->RegisterShader( "powerups/sightshell" );
+	if ( vi.ownAsked || !re->ext.MakeShader )
+		return;
+	vi.ownAsked = qtrue;
+	for ( int i = 0; i < (int)ARRAY_LEN( viShellTexts ); i++ )
+		re->ext.MakeShader( viShellTexts[i] );
+	vi.shellAura = re->RegisterShader( "rpmod/sightshellAura" );
+	vi.shellFlat = re->RegisterShader( "rpmod/sightshellFlat" );
+	vi.shellDark = re->RegisterShader( "rpmod/sightshellDark" );
+	vi.shellDarkFlat = re->RegisterShader( "rpmod/sightshellDarkFlat" );
+}
+
+// an entity the cgame draws: in Force Sight and thermal, a living being glows. In Force Sight, in the
+// colour of its aura (as Force Sense shows it: its alignment's, or one of its own), whatever your Sense;
+// a dark aura as a shade with a dim sparkle; a being with none (a droid) as JKA's blue-white
 void CL_Vision_Entity( const refEntity_t *ent ) {
 	const char *gla;
 	refEntity_t glow;
+	float rgb[3] = { 1.0f, 1.0f, 1.0f };
+	qboolean dark = qfalse, flat;
+	int layers;
 
 	if ( ( vi.vision != VI_FORCE && vi.vision != VI_THERMAL ) || !vi.canFilter || !ent || ent->reType != RT_MODEL || !ent->ghoul2 || ent->customShader
 		|| ( ent->renderfx & ( RF_FIRST_PERSON | RF_SHADOW_ONLY ) ) )
@@ -280,23 +323,49 @@ void CL_Vision_Entity( const refEntity_t *ent ) {
 	// a body with a skeleton of its own that moves (a hilt or a prop has *default)
 	if ( !re->G2API_HaveWeGhoul2Models( g2 ) || !( gla = re->G2API_GetGLAName( g2, 0 ) ) || !gla[0] || Q_stristr( gla, "*default" ) )
 		return;
-	if ( !vi.shell )
-		vi.shell = re->RegisterShader( "powerups/sightshell" );
+	VI_Shaders();
 	if ( !vi.shell )
 		return;
+	flat = CL_Aura_FlatNormals( ent );
+	if ( vi.vision == VI_FORCE && !CL_Aura_BodyColor( ent, rgb, &dark ) ) {
+		VectorSet( rgb, 1.0f, 1.0f, 1.0f );
+		dark = qfalse;
+	}
+	if ( dark && !( flat ? vi.shellDarkFlat : vi.shellDark ) )
+		dark = qfalse;
 	glow = *ent;
-	glow.customShader = vi.shell;
+	glow.customShader = dark ? ( flat ? vi.shellDarkFlat : vi.shellDark ) : flat && vi.shellFlat ? vi.shellFlat
+		: vi.vision == VI_FORCE && vi.shellAura ? vi.shellAura : vi.shell;
 	glow.renderfx &= ~( RF_RGB_TINT | RF_FORCE_ENT_ALPHA );
-	glow.shaderRGBA[0] = glow.shaderRGBA[1] = glow.shaderRGBA[2] = glow.shaderRGBA[3] = 255;
+	for ( int i = 0; i < 3; i++ ) {
+		// a shade takes away 1 less its colour; a glow, its colour brought up to full (a deep blue still glows)
+		const float top = Q_max( rgb[0], Q_max( rgb[1], rgb[2] ) );
+		const float c = dark ? 1.0f - rgb[i] * 0.5f : top > 0.01f ? rgb[i] / top : 1.0f;
+
+		glow.shaderRGBA[i] = (byte)Com_Clampi( 0, 255, (int)( c * ( dark ? 0.85f : 1.0f ) * 255.0f ) );
+	}
+	glow.shaderRGBA[3] = 255;
 	// layered: bright enough to blaze through Force Sight's dimmed world (twice); to read hot in
-	// thermal, more (the shell's blue counts little in the brightness the thermal palette goes by)
-	for ( int i = vi.vision == VI_THERMAL ? 4 : 2; i > 0; i-- )
+	// thermal, more (the shell's blue counts little in the brightness the thermal palette goes by); a shade once
+	layers = dark ? 1 : vi.vision == VI_THERMAL ? 4 : 2;
+	for ( int i = layers; i > 0; i-- )
 		re->AddRefEntityToScene( &glow );
+	// a shade alone is lost in Force Sight's dark: JKA's sparkle over it, dim (its colour, a black one grey),
+	// so they're a darkness with the Force flickering in it
+	if ( dark ) {
+		const float top = Q_max( rgb[0], Q_max( rgb[1], rgb[2] ) );
+
+		glow.customShader = flat && vi.shellFlat ? vi.shellFlat : vi.shell;
+		for ( int i = 0; i < 3; i++ )
+			glow.shaderRGBA[i] = (byte)Com_Clampi( 0, 255, (int)( ( top > 0.05f ? rgb[i] / top : 1.0f ) * 0.55f * 255.0f ) );
+		re->AddRefEntityToScene( &glow );
+	}
 }
 
 // the renderer starting again: its shaders anew
 void CL_Vision_RendererRestart( void ) {
-	vi.shell = 0;
+	vi.shell = vi.shellAura = vi.shellFlat = vi.shellDark = vi.shellDarkFlat = 0;
+	vi.ownAsked = qfalse;
 }
 
 void CL_Vision_Init( void ) {

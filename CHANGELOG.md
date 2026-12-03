@@ -4,6 +4,13 @@ What changed in OpenJK-rpmod from version to version, newest first. What each fe
 
 OpenJK-rpmod is built on [OpenJK](https://github.com/JACoders/OpenJK); for the changes OpenJK itself made, see [its changelog](https://github.com/JACoders/OpenJK/blob/master/CHANGELOG.md).
 
+## 0.10.5 - in progress
+
+- [Changed] `Force Sight: beings in their aura's colour`. With Force Sight on (a blind or Miraluka character's sight), living beings glow in the colour of their aura, as Force Sense would show it: their alignment's (**Light Side** blue, **Neutral** white, **Dark Side** red) or their own colour, whether your Sense is on or not. A dark aura is a darkness with the Force flickering in it; a droid's, with none, stays blue-white. Force Sight keeps strong colours now, not only bright ones, so a red glow isn't lost to its edges. Needs the release's renderer DLLs.
+- [Fixed] `Force Sense through Mind Trick`. Someone Mind Tricking you showed their aura to any Sense from 2, so they could be found while unseen. Now Sense finds them only when it's at least as high as their Mind Trick (Sense 1 finds Mind Trick 1, up to 5 finds 5); below it they stay hidden, aura and all. Their Mind Trick level comes from RPMod, through C1B3R 1.1.5; `/aura` lists who's Mind Tricking you and whether your Sense finds them.
+- [Fixed] `Force Sight: no glow on some models`. A model exported without normals (some newer Blender exports) didn't glow in Force Sight, as Force Sense's outline didn't before: its glow is drawn on the model's own surface now.
+- [Fixed] `C1B3R: two games on one client number`. A game that had dropped from a server could still say it was a player's client number there, and the two games took the slot from each other several times a second, until C1B3R refused them both for an hour (and "you may send what the tools share" was said over and over). C1B3R 1.1.5 asks the server who's on it and keeps the player really there; the other game waits 15 s, then 30, then a minute, and says so once. A game says hello only while the server's still talking to it.
+
 ## 0.10.4 - Nov 29th 2026
 
 - [Added] `Mouse leaving the window`. For a mouse that gets out of a windowed game: `/mousedebug` reports who holds the mouse (the game, the cursor fence, the programs at the front and under the cursor), `/mousedebug watch` catches the moment it leaves; `/mousefence` puts the fence back, and `in_mousefence 1` does it whenever the cursor gets out.

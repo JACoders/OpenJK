@@ -55,6 +55,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define PS_POLL_WAIT_MS		40000				// a poll's answer may take this long: C1B3R holds it 25 s
 #define PS_POLL_RETRY_MS	5000				// after a poll that failed
 #define PS_HELLO_RETRY_MS	15000
+#define PS_HELLO_LIMIT_MS	300000				// after a 429: too many hellos this hour
+#define PS_REPLACED_MS		15000				// another game holds our client number there: waited, doubled each time
+#define PS_REPLACED_MAX_MS	60000
+#define PS_REPLACED_SOON_MS	10000				// a session lost this soon after its hello: taken by another game
+#define PS_SETTLED_MS		60000				// a session this old: the waits start again from the first
+#define PS_STALE_MS			3000				// no packet from the server this long: no hello (a game that dropped)
 #define PS_ACCOUNT_WAIT_MS	6000				// in game this long before the account is asked: the welcome prints first
 #define PS_ACCOUNT_RETRY_MS	30000				// the server didn't answer rpinfo: asked again
 #define PS_LINK_WAIT_MS		3000				// a link's code asked about this often, till it's used in Discord
@@ -107,6 +113,8 @@ static struct {
 	qboolean	sends;
 	qboolean	admin;				// an RPMod admin, as C1B3R last heard from RPMod: the tools' hooks are theirs to send
 	int			helloStatus;		// C1B3R's last answer to a hello, for /clientusers
+	int			helloAt;			// when the session was made
+	int			replacedWait;		// another game holds our slot: the wait before the next hello, 0 none
 	int			speaks;				// counted up whenever whom it speaks for may have changed (linked, approved, a burner)
 } psv;
 
@@ -539,6 +547,25 @@ static void PS_Lost( void ) {
 	psv.linked = psv.approved = psv.sends = qfalse;
 }
 
+// another game says it's our client number on this server (one that dropped from it, or this one
+// after a drop it hasn't noticed): no hello again at once, which took the slot back and forth in a
+// loop, but after 15 s, then 30, then a minute. Said once
+static void PS_Replaced( void ) {
+	if ( !psv.replacedWait )
+		Com_Printf( S_COLOR_YELLOW "C1B3R: " S_COLOR_WHITE "another game holds client %i on this server; trying again in a while\n", clc.clientNum );
+	psv.replacedWait = psv.replacedWait ? Q_min( psv.replacedWait * 2, PS_REPLACED_MAX_MS ) : PS_REPLACED_MS;
+	psv.helloNext = cls.realtime + psv.replacedWait;
+	PS_Lost();
+}
+
+// a poll or hook answered: 409 (replaced), or 404 soon after hello (taken by another game) waits; 404 says hello again
+static void PS_SessionGone( int status ) {
+	if ( status == 409 || ( status == 404 && cls.realtime - psv.helloAt < PS_REPLACED_SOON_MS ) )
+		PS_Replaced();
+	else
+		PS_Lost();
+}
+
 /*
 ===============================================================================
 
@@ -859,6 +886,7 @@ static void PS_PollRequests( void ) {
 		Com_DPrintf( "clientusers: C1B3R hello %i\n", psHelloHttp.status );
 		if ( psHelloHttp.status == 200 && n >= 6 && !strcmp( field[0], "ok" ) && !Q_stricmpn( psv.asked, ps.server, strlen( ps.server ) ) ) {
 			psv.on = qtrue;
+			psv.helloAt = cls.realtime;
 			Q_strncpyz( psv.id, field[1], sizeof( psv.id ) );
 			psv.seq = atoi( field[2] );
 			PS_SetState( field[3], field[4], field[5], n >= 7 ? field[6] : NULL );
@@ -874,8 +902,10 @@ static void PS_PollRequests( void ) {
 			ps.askNext = 0;
 			PS_AskList();
 			PS_Burner();
+		} else if ( psHelloHttp.status == 409 ) {
+			PS_Replaced();
 		} else {
-			psv.helloNext = cls.realtime + PS_HELLO_RETRY_MS;
+			psv.helloNext = cls.realtime + ( psHelloHttp.status == 429 ? PS_HELLO_LIMIT_MS : PS_HELLO_RETRY_MS );
 		}
 	}
 	if ( HTTP_Poll( &psPollHttp ) ) {
@@ -885,8 +915,8 @@ static void PS_PollRequests( void ) {
 		} else if ( psPollHttp.status == 200 ) {
 			PS_ReadPoll( psPollHttp.answer );
 			psv.pollNext = 0;
-		} else if ( psPollHttp.status == 404 ) {
-			PS_Lost();
+		} else if ( psPollHttp.status == 404 || psPollHttp.status == 409 ) {
+			PS_SessionGone( psPollHttp.status );
 		} else {
 			psv.pollNext = cls.realtime + PS_POLL_RETRY_MS;
 		}
@@ -897,8 +927,8 @@ static void PS_PollRequests( void ) {
 			// the tools' refused (no RPMod admin rank), or all of it (the link taken back): the next
 			// poll's state says which
 			PS_Note( "not sent: C1B3R refused it (/c1b3r shows why)" );
-		} else if ( psHookHttp.status == 404 ) {
-			PS_Lost();
+		} else if ( psHookHttp.status == 404 || psHookHttp.status == 409 ) {
+			PS_SessionGone( psHookHttp.status );
 		}
 	}
 	// C1B3R's web pages, signed in as this game's Discord user
@@ -1042,10 +1072,14 @@ void CL_Presence_Frame( void ) {
 		// a session is for one server: another, made when it's known
 		PS_Lost();
 		psv.helloNext = 0;
+		psv.replacedWait = 0;
 	}
 	PS_AccountFrame();
-	// the session waits for the account the first time, so it says it at once
-	if ( psa.known || psv.on || cls.realtime - ps.joinTime >= PS_ACCOUNT_WAIT_MS * 3 )
+	if ( psv.on && psv.replacedWait && cls.realtime - psv.helloAt >= PS_SETTLED_MS )
+		psv.replacedWait = 0;
+	// the session waits for the account the first time, so it says it at once; and only while the
+	// server's still talking to us (a game that dropped from it says it's a client number it no longer is)
+	if ( ( psa.known || psv.on || cls.realtime - ps.joinTime >= PS_ACCOUNT_WAIT_MS * 3 ) && cls.realtime - clc.lastPacketTime < PS_STALE_MS )
 		PS_Hello();
 	PS_Poll();
 	PS_RelistFrame();
