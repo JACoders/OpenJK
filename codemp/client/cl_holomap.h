@@ -37,6 +37,8 @@ typedef struct {
 // the picture of a map (as "mp/ffa3") cut at about that height: qfalse when the map can't be read
 // frame: a part of it a table's owner framed (its top left x and y, its side), charted at full sharpness; NULL the whole
 qboolean	CL_HoloMap_Want( const char *map, float sliceZ, const float *frame, holoMapView_t *out );
+// the same, this game's own charts only (the minimap): nothing offered to C1B3R or asked of it
+qboolean	CL_HoloMap_WantLocal( const char *map, float sliceZ, holoMapView_t *out );
 void		CL_HoloMap_Frame( void );		// some of the charting
 void		CL_HoloMap_Init( void );
 void		CL_HoloMap_Shutdown( void );

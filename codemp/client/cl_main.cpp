@@ -3025,6 +3025,7 @@ void CL_Init( void ) {
 	CL_HoloCall_Init();
 	CL_Telepathy_Init();
 	CL_ChatBox_Init();
+	CL_Minimap_Init();
 	CL_HoloTable_Init();
 	CL_Vision_Init();
 	CL_Aura_Init();

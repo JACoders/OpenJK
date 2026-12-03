@@ -268,6 +268,8 @@ static const struct {
 		"cvarFloatList { \"Classic\" 0 \"Modern\" 1 \"KOTOR\" 2 }" },
 	{ "cl_chatBox", "Chat Box:", "Chat in an MMO-style box in place of the game's lines: tabs, scrollback, typed in it, moved and sized with the mouse",
 		"cvarFloatList { \"Off\" 0 \"On\" 1 }" },
+	{ "cl_drawMinimap", "Minimap:", "A minimap at the top right: the floor you're on, you, and who you see or sense",
+		"cvarFloatList { \"Off\" 0 \"On\" 1 }" },
 };
 
 // the Sound page's volumes, a typed percentage beside each slider: its menu item, the volume, the copy

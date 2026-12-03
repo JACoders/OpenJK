@@ -30,6 +30,7 @@ Some features reach other players through C1B3R, so only those with this client 
 - [Lists and Text Boxes](#lists-and-text-boxes)
 - [Chat Log](#chat-log)
 - [Chat Box](#chat-box)
+- [Minimap](#minimap)
 - [Datapad](#datapad)
 - [Long Chat in Parts](#long-chat-in-parts)
 - [Chat Capitals](#chat-capitals)
@@ -675,6 +676,17 @@ An MMO-style chat box in place of the game's chat lines. From a player's idea.
 - `cl_chatBoxTime 1` puts each line's time before it; `/chatboxclear` empties it
 - The console still has every line, faded or left out by your chat range as before; the chat log keeps them too
 
+
+## Minimap
+
+A minimap in place of the game's radar, drawn on your own game from the map's file (nothing through C1B3R).
+
+- `cl_drawMinimap 1` turns it on (or **Minimap** on the Setup menu's OPENJK-RPMOD page); off by default
+- **The floor you're on:** the map from above, cut at your feet, as the Holo Table draws it. Climb stairs to another floor and it shows that one; go down and it shows the one below. A jump or a few steps don't change it
+- **You** in the middle, an arrow where you look; **others** as dots: those you can see now (nothing in the way), and those your Force Sense finds (as their auras: through walls from Sense 2), dimmer. Players blue, NPCs yellow; a smaller dot is a floor above or below
+- `cl_minimapRotate 1` turns it with you, round, ahead up; 0 keeps north up, square
+- `cl_minimapSize` its side (120), `cl_minimapRange` how far it shows (1500 map units), `cl_minimapX` / `cl_minimapY` where (-1: at the right), `cl_minimapAlpha` its opacity
+- A floor is charted the first time it's shown (a few seconds), then kept on disk with the Holo Table's
 ## Datapad
 
 A datapad on your screen, used like a phone. `/datapad`, or **TOOLS** in the in-game menu.

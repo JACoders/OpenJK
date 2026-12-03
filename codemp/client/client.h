@@ -824,6 +824,8 @@ qboolean CL_HoloCall_Has( const char *account );	// in our call
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
 void CL_HoloCall_ServerChat( void );
 void CL_ChatBox_Init( void );
+void CL_Minimap_Init( void );					// cl_minimap.cpp: cl_drawMinimap
+void CL_Minimap_Draw( void );
 void CL_ChatBox_Shutdown( void );
 void CL_ChatBox_Draw( void );
 void CL_ChatBox_ServerCommand( void );					// a chat line: kept in the box, taken from the cgame

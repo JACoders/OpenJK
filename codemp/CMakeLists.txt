@@ -504,6 +504,7 @@ if(BuildMPEngine)
 		"${MPDir}/client/cl_burstfire.cpp"
 		"${MPDir}/client/cl_chatlog.cpp"
 		"${MPDir}/client/cl_chatbox.cpp"
+		"${MPDir}/client/cl_minimap.cpp"
 		"${MPDir}/client/cl_effectswap.cpp"
 		"${MPDir}/client/cl_datapad.cpp"
 		"${MPDir}/client/cl_pazaak.cpp"

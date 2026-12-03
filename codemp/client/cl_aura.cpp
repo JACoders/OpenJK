@@ -1065,3 +1065,12 @@ void CL_Aura_Init( void ) {
 	Cmd_AddCommand( "aura", AU_Aura_f, "Force Sense's auras: /aura self shows yours on you, /aura off hides it" );
 	au.selfAlign = -1;
 }
+
+// the minimap's: someone your Sense finds now, through walls too (as their aura is drawn)
+qboolean CL_Aura_Senses( const entityState_t *es ) {
+	const int sense = AU_SenseOn();
+
+	if ( sense < 1 || !es )
+		return qfalse;
+	return (qboolean)( AU_TricksMe( es ) ? !AU_Hidden( es ) : sense >= 2 );
+}

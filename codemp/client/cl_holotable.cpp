@@ -2251,8 +2251,12 @@ Each frame, the HUD's line, the command
 */
 
 void CL_HoloTable_Frame( void ) {
-	if ( !ht.inited )
+	// the map's charting: the minimap's too, with no table
+	if ( !ht.inited ) {
+		if ( cls.state == CA_ACTIVE )
+			CL_HoloMap_Frame();
 		return;
+	}
 	if ( cls.state != CA_ACTIVE ) {
 		// off the server: C1B3R lets us go (our session's gone with it)
 		ht.joined = qfalse;

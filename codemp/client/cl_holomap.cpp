@@ -213,7 +213,12 @@ static std::string HM_Base64( const std::vector<unsigned char> &in ) {
 }
 
 // a slice this game has a picture of: sent to C1B3R, once a session
+// the minimap's: this game's own charts only, none offered to C1B3R or asked of it
+static qboolean hmLocal;
+
 static void HM_Offer( const hmMap_t *info, int slice, const hmFrame_t *f, const char *path ) {
+	if ( hmLocal )
+		return;
 	const std::string key = va( "%s|%i", HM_Key( info->map, f ), slice );
 	hmOffer_t o;
 
@@ -752,7 +757,7 @@ qboolean CL_HoloMap_Want( const char *map, float sliceZ, const float *frame, hol
 		return qtrue;
 	}
 	if ( info->failed )
-		return HM_RemoteWant( map, sliceZ, &f, out );
+		return hmLocal ? qfalse : HM_RemoteWant( map, sliceZ, &f, out );
 	Q_strncpyz( key, HM_Key( map, &f ), sizeof( key ) );
 	out->originX = f.on ? f.x : info->originX;
 	out->originY = f.on ? f.y : info->originY;
@@ -841,4 +846,13 @@ int CL_HoloMap_List( char names[][MAX_QPATH], int max ) {
 	}
 	FS_FreeFileList( list );
 	return count;
+}
+
+qboolean CL_HoloMap_WantLocal( const char *map, float sliceZ, holoMapView_t *out ) {
+	qboolean ok;
+
+	hmLocal = qtrue;
+	ok = CL_HoloMap_Want( map, sliceZ, NULL, out );
+	hmLocal = qfalse;
+	return ok;
 }

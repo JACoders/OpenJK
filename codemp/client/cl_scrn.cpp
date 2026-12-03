@@ -496,6 +496,7 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			CL_Instruments_DrawNotes();
 			CL_HoloCall_Draw();
 			CL_Telepathy_Draw();
+			CL_Minimap_Draw();
 			CL_ChatBox_Draw();
 			CL_HoloTable_DrawWorldText();
 			CL_HoloTable_DrawHud();
