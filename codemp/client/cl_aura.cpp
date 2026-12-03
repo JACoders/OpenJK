@@ -760,7 +760,7 @@ static void AU_Draw( const refEntity_t *body, const vec3_t center, int who, cons
 	for ( int i = 0; i < AU_PUFFS; i++ ) {
 		const float seed = i * 1.7f + who * 0.37f;
 		const float angle = i * ( 2.0f * M_PI / AU_PUFFS ) * 2.0f + t * ( 0.35f + 0.08f * ( i % 4 ) );
-		const float spread = ( 8.0f + 26.0f * s ) * ( 0.5f + 0.5f * sinf( t * 0.6f + seed ) );
+		const float spread = ( 6.0f + 14.0f * s ) * ( 0.5f + 0.5f * sinf( t * 0.6f + seed ) );
 		const float height = -22.0f + 62.0f * ( i + 0.5f ) / AU_PUFFS;
 
 		memset( &e, 0, sizeof( e ) );
@@ -769,10 +769,10 @@ static void AU_Draw( const refEntity_t *body, const vec3_t center, int who, cons
 		e.origin[0] = center[0] + cosf( angle ) * spread;
 		e.origin[1] = center[1] + sinf( angle ) * spread;
 		e.origin[2] = center[2] + height + 6.0f * sinf( t * 0.8f + seed * 2.0f );
-		e.radius = ( 16.0f + 24.0f * s ) * ( 0.8f + 0.4f * ( 0.5f + 0.5f * sinf( seed * 3.1f ) ) );
+		e.radius = ( 10.0f + 12.0f * s ) * ( 0.8f + 0.4f * ( 0.5f + 0.5f * sinf( seed * 3.1f ) ) );
 		e.rotation = fmodf( t * ( 20.0f + 7.0f * i ) + seed * 60.0f, 360.0f );
 		e.renderfx = fx;
-		AU_Color( e.shaderRGBA, c, auShadow ? 0.85f + 0.1f * sinf( t * 1.3f + seed ) : 0.5f + 0.15f * sinf( t * 1.3f + seed ) );
+		AU_Color( e.shaderRGBA, c, auShadow ? 0.5f + 0.08f * sinf( t * 1.3f + seed ) : 0.22f + 0.07f * sinf( t * 1.3f + seed ) );
 		re->AddRefEntityToScene( &e );
 	}
 }
@@ -948,9 +948,13 @@ const refEntity_t *CL_Aura_Entity( const refEntity_t *ent ) {
 	if ( au.numDrawn < AU_MAX_BODIES )
 		au.drawn[au.numDrawn++] = who;
 	{
-		const int look = own ? ( au.selfSense > 0 ? au.selfSense : sense > 0 ? sense : AU_SenseLevel() ) : sense;
+		int look = own ? ( au.selfSense > 0 ? au.selfSense : sense > 0 ? sense : AU_SenseLevel() ) : sense;
+		const qboolean inSight = (qboolean)( own || AU_InSight( center ) );
 
-		AU_Draw( ent, center, who, &b, look, (qboolean)( !own && look >= 3 && !AU_InSight( center ) ) );
+		// Sense 1-2: in sight, their outline as Sense 3's; the cloud only for one behind a wall
+		if ( look < 3 && inSight )
+			look = 3;
+		AU_Draw( ent, center, who, &b, look, (qboolean)( !own && look >= 3 && !inSight ) );
 	}
 	return fromShell ? NULL : ent;
 }
