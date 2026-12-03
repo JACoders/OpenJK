@@ -2648,7 +2648,7 @@ sun's place, the clouds' drift and the lightning, for the sky's passes
 */
 static void RP_UploadTable( VkImage image, const void *bytes, size_t size, uint32_t width, uint32_t height );
 
-static const char *rpSkyKinds[] = { "planet", "gas", "moon", "sun", "station", "nebula", "fleet", "ringed" };
+static const char *rpSkyKinds[] = { "planet", "gas", "moon", "sun", "station", "nebula", "fleet", "ringed", "rainbow" };
 
 static void RP_SkyScene( void ) {
 	static float table[RP_MAX_SKYOBJ * 4 * 4];

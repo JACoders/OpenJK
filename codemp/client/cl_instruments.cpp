@@ -66,7 +66,10 @@ typedef enum {
 	IN_MARIMBA,
 	IN_HORN,
 	IN_DRUMS,
-	IN_KAZOO,		// last: other games know the instruments by their place ('a' up), and skip one past theirs
+	IN_KAZOO,		// these last: other games know the instruments by their place ('a' up), and skip one past theirs
+	IN_GUITAR,
+	IN_BANJO,
+	IN_VIOLIN,
 	IN_NUM
 } inInstrument_t;
 
@@ -87,6 +90,9 @@ static const inDef_t inDefs[IN_NUM] = {
 	{ "horn",		"Horn",		1.0f,	0.65f },
 	{ "drums",		"Drums",	1.2f,	0.9f },
 	{ "kazoo",		"Kazoo",	1.0f,	0.6f },
+	{ "guitar",		"Guitar",	2.0f,	0.85f },
+	{ "banjo",		"Banjo",	1.2f,	0.85f },
+	{ "violin",		"Violin",	1.4f,	0.6f },
 };
 
 // the drum kit, a sound to each of the twelve keys of an octave
@@ -333,6 +339,74 @@ static void IN_Render( int instrument, int note, float *out, int n ) {
 			for ( int h = 1; h <= 14 && f * h < IN_RATE * 0.45f; h++ )
 				v += sinf( phase * h ) / h * ( h <= bright ? 1.0f : expf( bright - h ) );
 			out[i] = v * env * 0.6f;
+		}
+		break;
+	}
+
+	case IN_GUITAR: {
+		// a steel string's pluck, between the harp's and the lute's, and the big body's warm ring
+		IN_Pluck( out, n, f, 0.5f, 0.9978f );
+		float lp1 = 0.0f, bp1 = 0.0f, lp2 = 0.0f, bp2 = 0.0f;
+		const float g1 = 2.0f * sinf( IN_PI * 105.0f * dt ), g2 = 2.0f * sinf( IN_PI * 240.0f * dt );
+
+		for ( int i = 0; i < n; i++ ) {
+			float hp = out[i] - lp1 - 0.4f * bp1;
+
+			bp1 += g1 * hp;
+			lp1 += g1 * bp1;
+			hp = out[i] - lp2 - 0.5f * bp2;
+			bp2 += g2 * hp;
+			lp2 += g2 * bp2;
+			out[i] = out[i] * 0.85f + bp1 * 0.12f + bp2 * 0.2f;
+		}
+		break;
+	}
+
+	case IN_BANJO: {
+		// a bright, quick twang, and the drum head it sits on ringing high and hollow
+		IN_Pluck( out, n, f, 0.97f, 0.9925f );
+		float lp = 0.0f, bp = 0.0f, prev = 0.0f;
+		const float g = 2.0f * sinf( IN_PI * 420.0f * dt );
+
+		for ( int i = 0; i < n; i++ ) {
+			const float hp = out[i] - lp - 0.15f * bp;
+			const float edge = out[i] - prev;
+
+			prev = out[i];
+			bp += g * hp;
+			lp += g * bp;
+			out[i] = out[i] * 0.7f + bp * 0.18f + edge * 0.9f;
+		}
+		break;
+	}
+
+	case IN_VIOLIN: {
+		// a bowed string: a sawtooth swelling in under the bow's hiss, vibrato coming in late, through
+		// the body's three resonances
+		float phase = 0.0f, lp1 = 0.0f, bp1 = 0.0f, lp2 = 0.0f, bp2 = 0.0f, lp3 = 0.0f, bp3 = 0.0f, bow = 0.0f;
+		const float len = n * dt;
+		const float g1 = 2.0f * sinf( IN_PI * 290.0f * dt ), g2 = 2.0f * sinf( IN_PI * 1100.0f * dt ), g3 = 2.0f * sinf( IN_PI * 2900.0f * dt );
+
+		for ( int i = 0; i < n; i++ ) {
+			const float t = i * dt;
+			const float env = Q_min( 1.0f, t / 0.12f ) * ( t > len - 0.25f ? Q_max( 0.0f, ( len - t ) / 0.25f ) : 1.0f );
+			const float vib = 1.0f + 0.006f * sinf( 2.0f * IN_PI * 6.0f * t ) * Q_min( 1.0f, Q_max( 0.0f, ( t - 0.2f ) / 0.3f ) );
+			float x, hp;
+
+			phase += f * vib * dt;
+			phase -= floorf( phase );
+			bow += ( IN_Noise() - bow ) * 0.3f;
+			x = ( phase * 2.0f - 1.0f ) + bow * 0.12f;
+			hp = x - lp1 - 0.5f * bp1;
+			bp1 += g1 * hp;
+			lp1 += g1 * bp1;
+			hp = x - lp2 - 0.6f * bp2;
+			bp2 += g2 * hp;
+			lp2 += g2 * bp2;
+			hp = x - lp3 - 0.7f * bp3;
+			bp3 += g3 * hp;
+			lp3 += g3 * bp3;
+			out[i] = env * ( 0.3f * x + 0.5f * bp1 + 0.35f * bp2 + 0.25f * bp3 );
 		}
 		break;
 	}
@@ -618,12 +692,15 @@ static int IN_FromProgram( int program ) {
 	if ( program < 12 ) return IN_CHIMES;		// celesta, glockenspiel, music box, vibraphone
 	if ( program < 16 ) return IN_MARIMBA;		// marimba, xylophone, bells, dulcimer
 	if ( program < 24 ) return IN_KEYS;			// organs
-	if ( program < 40 ) return IN_LUTE;			// guitars, basses
-	if ( program < 56 ) return IN_HARP;			// strings, harp, ensembles
+	if ( program < 32 ) return IN_GUITAR;		// guitars
+	if ( program < 40 ) return IN_LUTE;			// basses
+	if ( program < 46 ) return IN_VIOLIN;		// violin, viola, cello, contrabass, tremolo strings
+	if ( program < 56 ) return IN_HARP;			// pizzicato, harp, timpani, ensembles
 	if ( program < 64 ) return IN_HORN;			// brass
 	if ( program < 80 ) return IN_FLUTE;		// reeds, pipes
 	if ( program < 104 ) return IN_KEYS;		// synths
-	if ( program < 112 ) return IN_LUTE;		// sitar, banjo, shamisen, koto...
+	if ( program == 105 ) return IN_BANJO;
+	if ( program < 112 ) return IN_LUTE;		// sitar, shamisen, koto...
 	if ( program < 120 ) return IN_MARIMBA;		// percussive
 	return IN_CHIMES;
 }
@@ -1170,9 +1247,10 @@ The panel
 
 #define IN_X		20.0f
 #define IN_W		600.0f
-#define IN_Y		286.0f
-#define IN_H		188.0f
-#define IN_KEY_Y	( IN_Y + 96.0f )
+#define IN_Y		266.0f
+#define IN_H		208.0f
+#define IN_KEY_Y	( IN_Y + 116.0f )
+#define IN_PER_ROW	6			// instrument buttons a row
 #define IN_KEY_H	84.0f
 
 static const float inPanel[4] = { 0.04f, 0.05f, 0.07f, 0.88f };
@@ -1391,12 +1469,14 @@ void CL_Instruments_Draw( void ) {
 	}
 	// the instruments
 	for ( int i = 0; i < IN_NUM; i++ ) {
+		const float bx = x + 100 + ( i % IN_PER_ROW ) * 66, by = y + ( i / IN_PER_ROW ) * 20;
+
 		if ( IN_Carried( i ) != 1 )
-			IN_Text( x + 100 + i * 51, y + 1, 49, inDefs[i].title, inDim, in.font, 0.5f, qtrue );
-		else if ( IN_Button( x + 100 + i * 51, y - 2, 49, inDefs[i].title, (qboolean)( in.instrument == i ) ) )
+			IN_Text( bx, by + 1, 62, inDefs[i].title, inDim, in.font, 0.5f, qtrue );
+		else if ( IN_Button( bx, by - 2, 62, inDefs[i].title, (qboolean)( in.instrument == i ) ) )
 			in.instrument = i;
 	}
-	y += 24;
+	y += 24 + ( ( IN_NUM - 1 ) / IN_PER_ROW ) * 20;
 	// the octave, the volume, and who hears it
 	IN_Text( x, y + 3, 60, "Octave", inText, in.font, 0.55f, qfalse );
 	if ( IN_Button( x + 50, y, 20, "-", qfalse ) )
@@ -1570,7 +1650,7 @@ static void IN_Instrument_f( void ) {
 		return;
 	}
 	Com_Printf( "usage: instrument                     the instrument's keyboard, or it put away\n" );
-	Com_Printf( "       instrument <harp|lute|keys|flute|chimes|marimba|horn|drums|kazoo>   that one, on its keyboard\n" );
+	Com_Printf( "       instrument <harp|lute|keys|flute|chimes|marimba|horn|drums|kazoo|guitar|banjo|violin>   that one, on its keyboard\n" );
 	Com_Printf( "       instrument note <0-127> [velocity]   a note played (60 is middle C), for binds\n" );
 	Com_Printf( "       instrument midi <file>         a MIDI file from midi/ played; instrument stop ends it\n" );
 	Com_Printf( "       instrument list                the MIDI files there\n" );

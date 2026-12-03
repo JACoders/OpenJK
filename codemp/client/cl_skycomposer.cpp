@@ -64,6 +64,7 @@ static const struct {
 	{ "station",	"Station",		5.0f,	{ 0.6f, 0.62f, 0.65f },	0.0f,	"a battle station: plates, a trench, a dish" },
 	{ "nebula",		"Nebula",		30.0f,	{ 0.5f, 0.2f, 0.6f },	0.0f,	"coloured gas across the stars" },
 	{ "fleet",		"Fleet",		6.0f,	{ 0.55f, 0.57f, 0.6f },	0.0f,	"a few ships, engines lit (rings: more ships)" },
+	{ "rainbow",	"Rainbow",		42.0f,	{ 1.0f, 1.0f, 1.0f },	0.0f,	"a rainbow's arc (its size the arc's radius; rings: a second bow)" },
 	{ "model",		"Model",		6.0f,	{ 1.0f, 1.0f, 1.0f },	0.0f,	"a model of your choice (.md3): a ship, a construct" },
 };
 
@@ -327,6 +328,13 @@ static int SC_Add( int k, float size, float yaw, float pitch, const char *model 
 	o.seed = (float)( rand() % 100 );
 	o.tilt = 20.0f;
 	o.rings = scKinds[k].rings;
+	if ( !Q_stricmp( scKinds[k].kind, "rainbow" ) ) {
+		// its middle just under the horizon where you look: the arc rises before you, as a rainbow
+		// does opposite the sun
+		o.pitch = Q_min( pitch, -5.0f );
+		o.seed = o.tilt = 0.0f;
+		o.rings = 1.0f;
+	}
 	if ( !Q_stricmp( scKinds[k].kind, "model" ) ) {
 		o.seed = o.tilt = 0.0f;
 		if ( model )
@@ -459,7 +467,7 @@ static void SC_Cmd_f( void ) {
 		float yaw, pitch;
 
 		if ( k < 0 || ( a == 4 && !Cmd_Argv( 3 )[0] ) ) {
-			Com_Printf( "usage: " SC_CMD " add <kind> [size [yaw pitch]]: kinds are planet, gas, ringed, moon, sun, station, nebula, fleet\n"
+			Com_Printf( "usage: " SC_CMD " add <kind> [size [yaw pitch]]: kinds are planet, gas, ringed, moon, sun, station, nebula, fleet, rainbow\n"
 				"       " SC_CMD " add model <path> [size [yaw pitch]]\n" );
 			return;
 		}

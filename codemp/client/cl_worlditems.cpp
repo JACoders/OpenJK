@@ -225,7 +225,7 @@ static const char *wtTechs[] = { "Night", "Thermal" };
 #define WT_NUM_GEARS	( (int)ARRAY_LEN( wtGears ) )
 #define WT_NUM_TECHS	( (int)ARRAY_LEN( wtTechs ) )
 // an instrument item's instrument, as C1B3R keeps it (lower case); the first: none, its name says
-static const char *wtInstruments[] = { "(by its name)", "Harp", "Lute", "Keys", "Flute", "Chimes", "Marimba", "Horn", "Drums", "Kazoo" };
+static const char *wtInstruments[] = { "(by its name)", "Harp", "Lute", "Keys", "Flute", "Chimes", "Marimba", "Horn", "Drums", "Kazoo", "Guitar", "Banjo", "Violin" };
 #define WT_NUM_INSTRUMENTS	( (int)ARRAY_LEN( wtInstruments ) )
 static std::string WE_InstrumentField( void );
 enum { WE_DRAG_NONE = -1, WE_DRAG_GIZMO = 1 };

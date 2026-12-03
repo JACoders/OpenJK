@@ -44,6 +44,7 @@ layout(location = 0) out vec4 out_color;
 #define OBJ_NEBULA		5
 #define OBJ_FLEET		6
 #define OBJ_RINGED		7
+#define OBJ_RAINBOW		8
 
 const float CLOUD_HEIGHT = 2600.0;
 
@@ -139,8 +140,42 @@ vec3 SphereSurface( Obj o, vec3 n )
 }
 
 // the object over the sky behind it (bg), seen along d; the sky as it was where it isn't
+// a rainbow's colours across its band: t 0 its inside (violet) to 1 its outside (red)
+vec3 Spectrum( float t )
+{
+	const float h = 0.78 * ( 1.0 - clamp( t, 0.0, 1.0 ) );
+	return clamp( abs( fract( h + vec3( 0.0, 2.0 / 3.0, 1.0 / 3.0 ) ) * 6.0 - 3.0 ) - 1.0, 0.0, 1.0 );
+}
+
+// a rainbow: a band round its middle at its size's angle, red outside, and with rings (extra) a
+// fainter second bow further out, its colours the other way round; fading into the horizon, faint
+// at night. Its colour tints it (white: as it is) and says how strong
+vec3 DrawRainbow( Obj o, vec3 d, vec3 sun, vec3 bg )
+{
+	const float a = acos( clamp( dot( d, o.dir ), -1.0, 1.0 ) ) / o.size;
+	const float width = 0.075;
+	const float strength = max( max( o.color.r, o.color.g ), o.color.b );
+	const vec3 tint = o.color / max( strength, 1e-3 );
+	const float fade = smoothstep( -0.02, 0.12, d.z ) * ( 0.25 + 0.75 * SkyDay( sun ) ) * strength;
+	vec3 c = bg;
+	float t = ( a - ( 1.0 - width ) ) / width;
+	if ( t > 0.0 && t < 1.0 )
+		c += Spectrum( t ) * tint * sin( t * 3.14159 ) * 0.35 * fade;
+	// the sky inside a rainbow is a little brighter
+	if ( a < 1.0 - width )
+		c += vec3( 0.025 ) * smoothstep( 0.6, 1.0 - width, a ) * fade;
+	if ( o.extra > 0.0 ) {
+		t = ( a - 1.24 ) / ( width * 1.3 );
+		if ( t > 0.0 && t < 1.0 )
+			c += Spectrum( 1.0 - t ) * tint * sin( t * 3.14159 ) * 0.14 * fade;
+	}
+	return c;
+}
+
 vec3 DrawObject( Obj o, vec3 d, vec3 sun, vec3 bg )
 {
+	if ( o.kind == OBJ_RAINBOW )
+		return DrawRainbow( o, d, sun, bg );
 	vec3 r, u;
 	Frame( o.dir, r, u );
 	const float cosA = dot( d, o.dir );

@@ -85,7 +85,7 @@ static const char *invTechs[] = { "Night", "Thermal" };
 #define INV_NUM_GEARS	( (int)ARRAY_LEN( invGears ) )
 #define INV_NUM_TECHS	( (int)ARRAY_LEN( invTechs ) )
 // an instrument item's instrument, as C1B3R keeps it (lower case); the first: none, its name says
-static const char *invInstruments[] = { "(by its name)", "Harp", "Lute", "Keys", "Flute", "Chimes", "Marimba", "Horn", "Drums", "Kazoo" };
+static const char *invInstruments[] = { "(by its name)", "Harp", "Lute", "Keys", "Flute", "Chimes", "Marimba", "Horn", "Drums", "Kazoo", "Guitar", "Banjo", "Violin" };
 #define INV_NUM_INSTRUMENTS	( (int)ARRAY_LEN( invInstruments ) )
 #define INV_NUM_KINDS	( (int)ARRAY_LEN( invKinds ) )
 
