@@ -1074,6 +1074,15 @@ const void	*RB_DrawSurfs( const void *data ) {
 	// draw main system development information (surface outlines, etc)
 	R_DebugGraphics();
 
+	// OpenJK-rpmod: the weather (rain, snow...) here, in the main pass, against the world's depth: after the
+	// post passes, where TaystJK drew it, it had none, and drops outside showed through walls near them
+	if ( !( backEnd.refdef.rdflags & ( RDF_NOWORLDMODEL | RDF_SKYBOXPORTAL ) ) && !vk_rpmod_fsr_drawing_window() ) {
+		if ( tess.shader && tess.numIndexes )
+			RB_EndSurface();
+		RB_RenderWorldEffects();
+		backEnd.rpWeatherDrawn = qtrue;
+	}
+
 	if ( cmd->refdef.switchRenderPass ) {
 		vk_end_render_pass();
 		vk_begin_main_render_pass();
@@ -1235,6 +1244,11 @@ const void	*RB_WorldEffects( const void *data )
 	if ( tess.shader && tess.numIndexes )
 		RB_EndSurface();
 
+	// OpenJK-rpmod: drawn already, in the view's main pass
+	if ( backEnd.rpWeatherDrawn ) {
+		backEnd.rpWeatherDrawn = qfalse;
+		return (const void *)(cmd + 1);
+	}
 	RB_RenderWorldEffects();
 
 	if ( tess.shader )
