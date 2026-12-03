@@ -502,6 +502,10 @@ static rhResult_t RH_Run( const char *text ) {
 		CL_HoloCall_Hook( argv + 1, argc - 1, message );
 		return RH_DROP;
 	}
+	if ( !Q_stricmp( argv[0], "mind" ) ) {
+		CL_Telepathy_Hook( argv + 1, argc - 1, message );
+		return RH_DROP;
+	}
 	if ( !Q_stricmp( argv[0], "music" ) ) {
 		CL_Instruments_Hook( argv + 1, argc - 1, message );
 		return RH_DROP;

@@ -225,6 +225,17 @@ static int AU_SenseLevel( void ) {
 	return Com_Clampi( 1, 3, v );
 }
 
+// your Sense level, on or not, 0 none (AU_SenseLevel is at least 1, for auras): for telepathy's reach
+int CL_Aura_SenseLevel( void ) {
+	const int fp = AU_ForcepowersSense();
+
+	if ( cls.state != CA_ACTIVE || fp == 0 )
+		return 0;
+	if ( fp < 0 && !cl.snap.ps.fd.forcePowerLevel[FP_SEE] && au.sense <= 0 )
+		return 0;
+	return AU_SenseLevel();
+}
+
 // your Sense on now: its level; 0 off
 static int AU_SenseOn( void ) {
 	if ( cls.state != CA_ACTIVE || !( cl.snap.ps.fd.forcePowersActive & ( 1 << FP_SEE ) ) )

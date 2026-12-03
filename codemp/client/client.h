@@ -823,6 +823,11 @@ qboolean CL_HoloCall_Active( void );
 qboolean CL_HoloCall_Has( const char *account );	// in our call
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
 void CL_HoloCall_ServerChat( void );
+void CL_Telepathy_Init( void );
+void CL_Telepathy_Frame( void );
+void CL_Telepathy_Draw( void );
+void CL_Telepathy_Disconnect( void );
+void CL_Telepathy_Hook( char **argv, int argc, const char *message );	// cmd:mind/...
 
 // cl_vision.cpp: visions (Force Sight, night, thermal, colour blindness), and the screen filter's owners
 enum { SF_VISION, SF_CINEMATIC, SF_PHOTO, SF_NUM_OWNERS };		// lowest to highest: the highest with one is drawn
@@ -845,7 +850,8 @@ void CL_Aura_View( const refdef_t *fd );			// the main view rendered: where it's
 qboolean CL_Aura_Fits( const char *alignment, int r, int g, int b );	// an aura's colour suits the alignment
 void CL_Aura_OwnColor( const char *alignment, float rgb[3] );		// the alignment's own aura colour
 qboolean CL_Aura_BodyColor( const refEntity_t *ent, float rgb[3], qboolean *dark );	// a body's aura colour (Force Sight's glow); qfalse none
-qboolean CL_Aura_FlatNormals( const refEntity_t *body );	// a model without normals: a push along them does nothing
+qboolean CL_Aura_FlatNormals( const refEntity_t *body );
+int CL_Aura_SenseLevel( void );					// your Force Sense level (RPMod's), on or not	// a model without normals: a push along them does nothing
 
 // cl_holotable.cpp: the Holo Table, a map to plan on together, and displays in the world
 void CL_HoloTable_Init( void );

@@ -868,6 +868,7 @@ void CL_Disconnect( qboolean showMainMenu ) {
 	CL_Datapad_Disconnect();
 	CL_Instruments_Disconnect();
 	CL_HoloCall_Disconnect();
+	CL_Telepathy_Disconnect();
 	CL_SkyComposer_Disconnect();
 	CL_PhotoMode_Close();
 	CL_Inventory_Disconnect();
@@ -2432,6 +2433,7 @@ void CL_Frame ( int msec ) {
 	CL_Arcade_Frame();
 	CL_Instruments_Frame();
 	CL_HoloCall_Frame();
+	CL_Telepathy_Frame();
 	CL_HoloTable_Frame();
 	CL_Vision_Frame();
 	CL_Dice_Frame();
@@ -3021,6 +3023,7 @@ void CL_Init( void ) {
 	CL_SpecialMoves_Init ();
 	CL_Instruments_Init();
 	CL_HoloCall_Init();
+	CL_Telepathy_Init();
 	CL_HoloTable_Init();
 	CL_Vision_Init();
 	CL_Aura_Init();
