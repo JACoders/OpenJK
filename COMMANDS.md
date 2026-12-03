@@ -352,4 +352,4 @@ The console commands, keys and settings this client adds. What each feature does
 - `cl_chatSplit 1` a chat too long for the server is sent in parts; `cl_chatSplitLength`, `cl_chatSplitMark`, `cl_chatSplitDelay`, `cl_chatSplitCommands`
 - `cl_chatCapital 1` chat and each sentence in it start with a capital; `cl_chatCapitalEmotes 1` each emote's first letter too; `cl_chatCapitalCommands` the commands it works in
 - `cl_consoleTildeKey 0` the key under Esc is an ordinary key (`/con_keybind` sets the console's own)
-- `cg_saberlight 1` blades light what's around them, pulsing; `2` only your own
+- `cg_saberlight 1` blades light what's around them, pulsing; `2` only your own; `cg_saberlightPulse base|ep1|ep2|ep3|ep4|ep5|ep6` how that light pulses: the slow pulse (base), or as the films' blades flickered

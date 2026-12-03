@@ -807,6 +807,7 @@ Lightsabers light up what's around them in their own color, pulsing as they hum.
 
 - `cg_saberlight 1` every blade lights the walls, the floor and the people near it; *2* only your own; *0* off (the default)
 - In the blade's own color, RGB blades too, pulsing gently and following the blade along its length, so a long blade lights along all of it
+- **Pulse styles** (`cg_saberlightPulse`): **base** the slow pulse (the default), or as the films' blades flickered: **ep1** steady with a subtle flicker, **ep2** a flicker barely seen, **ep3** steady, no flicker, **ep4** a fast, hard flicker, **ep5** a fast flicker, **ep6** subtle but quicker than base. Each blade flickers on its own. From a player's idea
 - It takes the place of the game's own steady saber light
 - On your screen only, nothing is sent: you see everyone's blades light up, whatever client they use
 - Needs dynamic lights on (`r_dynamiclight 1`)

@@ -24,7 +24,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // light at the middle of a blade is left out while this one is on, and gives it its colour: the
 // blade's, an RGB one too.
 //
-//	cg_saberlight	0 off (the default), 1 every blade, 2 only your own
+//	cg_saberlight		0 off (the default), 1 every blade, 2 only your own
+//	cg_saberlightPulse	how the light pulses: base (the slow pulse, the default), or as the films' blades
+//						flickered: ep1 to ep6 (slPulses). From a player's idea
 
 #include "client.h"
 
@@ -37,7 +39,32 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define SL_SIZE				3.0f	// how far it reaches, times the game's own
 #define SL_GAME_LIGHT_NEAR	2.0f	// the game's light this close to a blade's middle is the blade's
 
-static cvar_t *cg_saberlight;
+static cvar_t *cg_saberlight, *cg_saberlightPulse;
+
+// how the light pulses: base's slow swell (SL_STYLE), or the films' blades as they were seen. Each is
+// a steady level, a slow swell under it (depth, Hz) and a flicker over it (depth, its new value this
+// often), every blade its own; the flicker runs smoothly from value to value, but for the originals'
+// hard, fast one
+typedef struct {
+	const char	*name;
+	const char	*title;
+	qboolean	style;				// base's light style
+	float		level;				// the light, at its brightest
+	float		swell, swellHz;
+	float		flicker;			// how deep, 0 none
+	int			flickerMs;
+	qboolean	hard;				// jumps, not glides
+} slPulse_t;
+
+static const slPulse_t slPulses[] = {
+	{ "base", "the slow pulse",                          qtrue,  1.0f,  0.0f,  0.0f, 0.04f, 0,  qfalse },
+	{ "ep1",  "Episode I: steady, a subtle flicker",     qfalse, 0.97f, 0.0f,  0.0f, 0.07f, 45, qfalse },
+	{ "ep2",  "Episode II: a flicker barely seen",       qfalse, 0.98f, 0.0f,  0.0f, 0.03f, 60, qfalse },
+	{ "ep3",  "Episode III: steady, no flicker",         qfalse, 1.0f,  0.0f,  0.0f, 0.0f,  0,  qfalse },
+	{ "ep4",  "Episode IV: a fast, hard flicker",        qfalse, 1.0f,  0.0f,  0.0f, 0.3f,  35, qtrue },
+	{ "ep5",  "Episode V: a fast flicker",               qfalse, 1.0f,  0.0f,  0.0f, 0.22f, 40, qtrue },
+	{ "ep6",  "Episode VI: subtle, quicker than base",   qfalse, 1.0f,  0.08f, 4.0f, 0.06f, 50, qfalse },
+};
 
 typedef struct {
 	vec3_t		base, dir;
@@ -75,6 +102,8 @@ static struct {
 
 void CL_SaberLight_Init( void ) {
 	cg_saberlight = Cvar_Get( "cg_saberlight", "0", CVAR_ARCHIVE_ND, "Lightsabers light what's around them, pulsing: 0 off, 1 every blade, 2 only your own" );
+	cg_saberlightPulse = Cvar_Get( "cg_saberlightPulse", "base", CVAR_ARCHIVE_ND, "How the saber light pulses: base (the slow pulse), or as the films' blades flickered: "
+		"ep1 (steady, subtle flicker), ep2 (barely seen), ep3 (none), ep4 (fast, hard), ep5 (fast), ep6 (subtle, quicker)" );
 }
 
 void CL_SaberLight_Shutdown( void ) {
@@ -168,6 +197,52 @@ static float SL_Pulse( int phase ) {
 	return a + ( b - a ) * frac;
 }
 
+// a blade's noise at a step: 0 .. 1, the same for the same blade and step
+static float SL_Noise( int blade, int step ) {
+	unsigned int h = (unsigned int)step * 374761393u + (unsigned int)blade * 668265263u;
+
+	h = ( h ^ ( h >> 13 ) ) * 1274126177u;
+	return ( ( h ^ ( h >> 16 ) ) & 0xffff ) / 65535.0f;
+}
+
+static const slPulse_t *SL_PulseStyle( void ) {
+	const char *want = cg_saberlightPulse ? cg_saberlightPulse->string : "";
+
+	for ( int i = 0; i < (int)ARRAY_LEN( slPulses ); i++ ) {
+		// ep4, or 4, or episode4
+		if ( !Q_stricmp( want, slPulses[i].name ) || ( i && atoi( want ) == i && Q_isanumber( want ) )
+			|| ( i && !Q_stricmpn( want, "episode", 7 ) && atoi( want + 7 ) == i ) )
+			return &slPulses[i];
+	}
+	return &slPulses[0];
+}
+
+// a blade's light now, 0 dark .. 1 full, as the pulse style has it
+static float SL_Light( int blade ) {
+	const slPulse_t *p = SL_PulseStyle();
+	const float t = Q_max( 0, cls.realtime ) * 0.001f;
+	float light = p->style ? SL_Pulse( blade * 7 ) : p->level;
+
+	if ( p->swell > 0.0f )
+		light -= p->swell * 0.5f * ( 1.0f + sinf( ( t * p->swellHz + blade * 0.37f ) * 2.0f * M_PI ) );
+	if ( p->flicker > 0.0f ) {
+		float n;
+
+		if ( p->flickerMs <= 0 ) {
+			// base: a little every frame, as it was
+			n = Q_flrand( 0.0f, 1.0f );
+		} else {
+			const float pos = Q_max( 0, cls.realtime ) / (float)p->flickerMs;
+			const int step = (int)pos;
+			const float a = SL_Noise( blade, step ), b = SL_Noise( blade, step + 1 );
+
+			n = p->hard ? a : a + ( b - a ) * ( pos - step );
+		}
+		light *= 1.0f - p->flicker + p->flicker * n;
+	}
+	return Com_Clamp( 0.0f, 1.0f, light );
+}
+
 // before the scene's drawn: the game's lights but a blade's, then each blade's own along it
 void CL_SaberLight_RenderScene( void ) {
 	int budget = SL_MAX_LIGHTS, perBlade;
@@ -196,8 +271,8 @@ void CL_SaberLight_RenderScene( void ) {
 	for ( int j = 0; j < sl.numBlades && budget > 0; j++ ) {
 		const slBlade_t *bl = &sl.blades[j];
 		const int n = Q_min( budget, bl->length > 40.0f ? perBlade : bl->length > 16.0f ? Q_min( 2, perBlade ) : 1 );
-		// the blades out of step with each other, and a little flicker as a blade has
-		const float pulse = SL_Pulse( j * 7 ) * ( 0.96f + 0.04f * Q_flrand( 0.0f, 1.0f ) );
+		// the blades out of step with each other, each flickering as its pulse style has it
+		const float pulse = SL_Light( j );
 		const float bright = SL_BRIGHT * pulse * ( n > 1 ? 1.4f / n : 1.0f );
 		const float radius = bl->length * 1.4f * SL_SIZE * ( n > 1 ? 0.8f : 1.0f );
 
