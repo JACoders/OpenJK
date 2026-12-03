@@ -823,6 +823,15 @@ qboolean CL_HoloCall_Active( void );
 qboolean CL_HoloCall_Has( const char *account );	// in our call
 float CL_HoloCall_DrawBar( float x, float y, float w );	// on the datapad's Chat
 void CL_HoloCall_ServerChat( void );
+void CL_ChatBox_Init( void );
+void CL_ChatBox_Shutdown( void );
+void CL_ChatBox_Draw( void );
+void CL_ChatBox_ServerCommand( void );					// a chat line: kept in the box, taken from the cgame
+qboolean CL_ChatBox_On( void );						// cl_chatBox, in game
+qboolean CL_ChatBox_Key( int key );					// typing in it: qtrue taken
+void CL_ChatBox_MouseEvent( int dx, int dy );
+qboolean CL_ChatLog_Classify( char *line, int size, int *kind );	// a chat line as the console shows it, its kind
+int CL_ChatRange_Take( qboolean *hide );			// chat range's word on the line: left out, or how faded
 void CL_Telepathy_Init( void );
 void CL_Telepathy_Frame( void );
 void CL_Telepathy_Draw( void );

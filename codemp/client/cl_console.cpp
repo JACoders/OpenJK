@@ -2120,7 +2120,8 @@ void Con_DrawNotify (void)
 	}
 
 	// draw the chat line
-	if ( Key_GetCatcher( ) & KEYCATCH_MESSAGE )
+	// the chat box draws the line typed in itself
+	if ( ( Key_GetCatcher( ) & KEYCATCH_MESSAGE ) && !CL_ChatBox_On() )
 	{
 		if (chat_team)
 		{

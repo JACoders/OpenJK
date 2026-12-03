@@ -266,6 +266,8 @@ static const struct {
 		"cvarFloatList { \"Off\" 0 \"On\" 1 }" },
 	{ "cl_escMenu", "Esc Menu:", "The menu Esc opens in game: Modern, KOTOR's look, or the game's own",
 		"cvarFloatList { \"Classic\" 0 \"Modern\" 1 \"KOTOR\" 2 }" },
+	{ "cl_chatBox", "Chat Box:", "Chat in an MMO-style box in place of the game's lines: tabs, scrollback, typed in it, moved and sized with the mouse",
+		"cvarFloatList { \"Off\" 0 \"On\" 1 }" },
 };
 
 // the Sound page's volumes, a typed percentage beside each slider: its menu item, the volume, the copy

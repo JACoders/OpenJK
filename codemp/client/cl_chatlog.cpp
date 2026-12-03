@@ -178,6 +178,16 @@ static qboolean CL_ChatLine( char *line, int size, ckKind_t *kind ) {
 	return qtrue;
 }
 
+// for the chat box: the line as the console shows it, and its kind (ckKind_t's order); qfalse not chat
+qboolean CL_ChatLog_Classify( char *line, int size, int *kind ) {
+	ckKind_t k;
+
+	if ( !CL_ChatLine( line, size, &k ) )
+		return qfalse;
+	*kind = (int)k;
+	return qtrue;
+}
+
 /*
 ===============================================================================
 

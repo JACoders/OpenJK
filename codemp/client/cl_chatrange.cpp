@@ -382,6 +382,17 @@ void CL_ChatRange_ServerCommand( void ) {
 	cr.frame = cls.framecount;
 }
 
+// the chat box takes the line from the cgame: what was decided for it (left out, or how faded), and
+// nothing waits for the cgame's print
+int CL_ChatRange_Take( qboolean *hide ) {
+	const qboolean mine = (qboolean)( cr.text[0] && cr.frame == cls.framecount );
+	const int fade = mine && !cr.hide ? cr.fade : 0;
+
+	*hide = (qboolean)( mine && cr.hide );
+	cr.text[0] = '\0';
+	return fade;
+}
+
 // what the cgame prints goes to the console, the line of a chat from far away faded or left out
 void CL_ChatRange_CgamePrint( const char *text ) {
 	char plain[MAX_STRING_CHARS];

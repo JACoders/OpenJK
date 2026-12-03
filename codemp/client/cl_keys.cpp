@@ -554,6 +554,9 @@ static int		fieldSelAnchor;
 
 // con_modernInput: the selection, Ctrl with the arrows, Ctrl+A/X; off, the fields are as they were
 static qboolean Field_Modern( void ) {
+	// the chat box's line always selects, as a chat box should
+	if ( ( Key_GetCatcher() & ( KEYCATCH_MESSAGE | KEYCATCH_CONSOLE ) ) == KEYCATCH_MESSAGE && CL_ChatBox_On() )
+		return qtrue;
 	return (qboolean)( Con_ModernInput() != 0 );
 }
 
@@ -1019,6 +1022,10 @@ In game talk message
 */
 void Message_Key( int key ) {
 	char buffer[MAX_STRING_CHARS] = {0};
+
+	// the chat box's own keys: its tabs, its scrolling, the lines sent before, Enter on its channel
+	if ( key != A_ESCAPE && CL_ChatBox_Key( key ) )
+		return;
 
 	if ( key == A_ESCAPE ) {
 		Key_SetCatcher( Key_GetCatcher() & ~KEYCATCH_MESSAGE );

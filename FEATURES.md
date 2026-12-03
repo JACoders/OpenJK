@@ -29,6 +29,7 @@ Some features reach other players through C1B3R, so only those with this client 
 - [Console Selection and Find](#console-selection-and-find)
 - [Lists and Text Boxes](#lists-and-text-boxes)
 - [Chat Log](#chat-log)
+- [Chat Box](#chat-box)
 - [Datapad](#datapad)
 - [Long Chat in Parts](#long-chat-in-parts)
 - [Chat Capitals](#chat-capitals)
@@ -656,6 +657,22 @@ The chat kept in files as you play: plain text, and a page that looks like the c
 - Normal chat always goes in; each of these has a setting: **Tells** (yours say who they went to), **Team chat**, **Whispers and comms**, **OOC** `(( ))`, **Emotes** `/me`, **Admin chat** (`<Admin>`)
 - The chat is kept as it was shown: a language your character doesn't know as gibberish, NPC talk as chat. The storyteller's hidden messages and the tools' hooks never go in
 - **Open page** opens today's page in your browser, **Open folder** the folder
+
+## Chat Box
+
+An MMO-style chat box in place of the game's chat lines. From a player's idea.
+
+- `cl_chatBox 1` turns it on (or **Chat Box** on the Setup menu's OPENJK-RPMOD page); off by default, and off the game's chat is as it was
+- **While you play:** no background, just its last lines at the bottom left, fading after `cl_chatBoxFade` seconds (15)
+- **While you type** (your usual chat key: it opens in the box): a background, tabs, a scrollbar and the line you type at its bottom
+  - **Tabs:** All, Local (what's said near and emotes), OOC, Whispers (and comms), Team, Admin, Tells; Tab and Shift+Tab go through them
+  - **Sending:** Enter sends on the tab's channel: Team as team chat, OOC in `(( ))`, the rest as you'd say it; your capitals and long lines in parts apply as ever. Up and Down bring back what you sent
+  - **Scrolling:** the mouse wheel, PgUp and PgDn, or the scrollbar; a line arriving while you're scrolled up says so
+  - **Moving and sizing:** drag its tabs to move it (a click picks one), its bottom-right corner to size it; kept (`cl_chatBoxRect`)
+- **Its gear** (right of the tabs) opens its settings: its colour (blue, red, green, purple, gold, grey, black), text size, background while typing and while not, which tabs it has (All always), and **Locked in place**, so it can't be moved or sized by accident
+- **Your line** scrolls sideways when it gets long; Shift with the arrows, Ctrl+A or a drag of the mouse select in it (highlighted), Ctrl+C/X/V copy, cut and paste
+- `cl_chatBoxTime 1` puts each line's time before it; `/chatboxclear` empties it
+- The console still has every line, faded or left out by your chat range as before; the chat log keeps them too
 
 ## Datapad
 

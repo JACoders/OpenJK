@@ -1076,6 +1076,11 @@ void CL_MouseEvent( int dx, int dy, int time ) {
 	// the console down, full screen: its cursor
 	if ( Con_MouseMove( dx, dy ) )
 		return;
+	// typing in the chat box: its cursor
+	if ( ( Key_GetCatcher( ) & KEYCATCH_MESSAGE ) && CL_ChatBox_On() ) {
+		CL_ChatBox_MouseEvent( dx, dy );
+		return;
+	}
 	if (cls.cursorActive) {
 		CL_UpdateCursorPosition( dx, dy );
 	} else if (g_clAutoMapMode && cls.cgameStarted)

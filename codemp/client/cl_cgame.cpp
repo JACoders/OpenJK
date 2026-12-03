@@ -508,6 +508,8 @@ qboolean CL_GetServerCommand( int serverCommandNumber ) {
 				// HoloCall's words by the hologram's, NPC talk by the NPC's)
 				CL_ChatRange_ServerCommand();
 				CL_ChatLog_ServerCommand();
+				// the chat box (cl_chatBox) keeps it, in place of the cgame's lines
+				CL_ChatBox_ServerCommand();
 			}
 			return qtrue;
 		}
@@ -713,6 +715,8 @@ rescan:
 	CL_ChatLog_ServerCommand();
 	// during a cinematic with the HUD hidden, chat is a subtitle
 	CL_RpHooks_ChatSubtitle();
+	// the chat box (cl_chatBox) keeps it, in place of the cgame's lines
+	CL_ChatBox_ServerCommand();
 
 	// cgame can now act on the command
 	return qtrue;
