@@ -520,7 +520,7 @@ Every special move the saber has, what it does and how it's done, and a key to p
 
 Play music in game, on an instrument's keyboard or from a MIDI file, heard by those near you (an idea from a player's report, #66).
 
-- `/instrument` opens a keyboard at the bottom of the screen: pick the **Harp**, **Lute**, **Keys**, **Flute**, **Chimes**, **Marimba**, **Horn** or **Drums**, and play
+- `/instrument` opens a keyboard at the bottom of the screen: pick the **Harp**, **Lute**, **Keys**, **Flute**, **Chimes**, **Marimba**, **Horn**, **Drums** or **Kazoo**, and play
 - **Carried, to play:** you play an instrument only with one in your inventory: an item of the **instrument** kind, granted by RPMod's admins (the inventory's staff tools, or the web). Its **Instrument** field, shown when the kind is instrument, says which it plays, whatever it's called ("Grandfather's pride" can be a Horn); left at *(by its name)*, its name says ("Lute", "Old Kloo Horn"). **Play** on it in your inventory opens the keyboard on it The keyboard opens on one you carry; the others are dimmed, and a MIDI file's parts for them play on yours. Without one, `/instrument` says so
 - **Keys:** `Z S X D C V G B H N J M` play an octave and `Q 2 W 3 E R 5 T 6 Y 7 U I` the one above it, as a piano's white and black keys; hold **Shift** for an octave up, **Ctrl** for one down, or set the **Octave**; the arrows change the instrument and the octave. Keys can be clicked with the mouse too. You stay put while it's open; **Esc** closes it
 - **Drums:** a kit on the keys from C4: kick, rim, snare, clap, closed hat, low tom, open hat, mid tom, shaker, high tom, cowbell and crash, named on the keyboard

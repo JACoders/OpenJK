@@ -66,6 +66,7 @@ typedef enum {
 	IN_MARIMBA,
 	IN_HORN,
 	IN_DRUMS,
+	IN_KAZOO,		// last: other games know the instruments by their place ('a' up), and skip one past theirs
 	IN_NUM
 } inInstrument_t;
 
@@ -85,6 +86,7 @@ static const inDef_t inDefs[IN_NUM] = {
 	{ "marimba",	"Marimba",	0.9f,	0.9f },
 	{ "horn",		"Horn",		1.0f,	0.65f },
 	{ "drums",		"Drums",	1.2f,	0.9f },
+	{ "kazoo",		"Kazoo",	1.0f,	0.6f },
 };
 
 // the drum kit, a sound to each of the twelve keys of an octave
@@ -331,6 +333,35 @@ static void IN_Render( int instrument, int note, float *out, int n ) {
 			for ( int h = 1; h <= 14 && f * h < IN_RATE * 0.45f; h++ )
 				v += sinf( phase * h ) / h * ( h <= bright ? 1.0f : expf( bright - h ) );
 			out[i] = v * env * 0.6f;
+		}
+		break;
+	}
+
+	case IN_KAZOO: {
+		// a hum through a buzzing membrane: the voice (a sawtooth, scooped up into the note, a wobbling
+		// vibrato) driven hard into a buzz, the membrane's rattle beating with it, through two nasal formants
+		float phase = 0.0f, lp1 = 0.0f, bp1 = 0.0f, lp2 = 0.0f, bp2 = 0.0f;
+		const float len = n * dt;
+		const float g1 = 2.0f * sinf( IN_PI * 950.0f * dt ), g2 = 2.0f * sinf( IN_PI * 2500.0f * dt );
+
+		for ( int i = 0; i < n; i++ ) {
+			const float t = i * dt;
+			const float env = Q_min( 1.0f, t / 0.04f ) * ( t > len - 0.15f ? Q_max( 0.0f, ( len - t ) / 0.15f ) : 1.0f );
+			const float scoop = 1.0f - 0.04f * expf( -t * 20.0f );
+			const float vib = 1.0f + 0.008f * sinf( 2.0f * IN_PI * 5.5f * t ) * Q_min( 1.0f, t / 0.25f );
+			float saw, x, hp;
+
+			phase += f * scoop * vib * dt;
+			phase -= floorf( phase );
+			saw = phase * 2.0f - 1.0f;
+			x = tanhf( 3.0f * saw ) + 0.25f * IN_Noise() * ( 0.5f + 0.5f * sinf( 2.0f * IN_PI * phase ) );
+			hp = x - lp1 - 0.3f * bp1;
+			bp1 += g1 * hp;
+			lp1 += g1 * bp1;
+			hp = x - lp2 - 0.3f * bp2;
+			bp2 += g2 * hp;
+			lp2 += g2 * bp2;
+			out[i] = env * ( 0.25f * x + 0.6f * bp1 + 0.45f * bp2 );
 		}
 		break;
 	}
@@ -1539,7 +1570,7 @@ static void IN_Instrument_f( void ) {
 		return;
 	}
 	Com_Printf( "usage: instrument                     the instrument's keyboard, or it put away\n" );
-	Com_Printf( "       instrument <harp|lute|keys|flute|chimes|marimba|horn|drums>   that one, on its keyboard\n" );
+	Com_Printf( "       instrument <harp|lute|keys|flute|chimes|marimba|horn|drums|kazoo>   that one, on its keyboard\n" );
 	Com_Printf( "       instrument note <0-127> [velocity]   a note played (60 is middle C), for binds\n" );
 	Com_Printf( "       instrument midi <file>         a MIDI file from midi/ played; instrument stop ends it\n" );
 	Com_Printf( "       instrument list                the MIDI files there\n" );
