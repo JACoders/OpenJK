@@ -1254,10 +1254,16 @@ static void WT_DumpDone( void ) {
 	char why[160];
 
 	if ( wtDumpHttp.status == 200 && !strncmp( wtDumpHttp.answer, "ok", 2 ) ) {
+		// ok <count> <map edits 0|1>
+		const char *tab = strchr( wtDumpHttp.answer + 3, '\t' );
+		const qboolean edits = (qboolean)( tab && tab[1] == '1' );
+
 		if ( !strcmp( wtDumpWhat, "save" ) )
-			Com_Printf( "World: %i world thing%s kept with the dump %s\n", count, count == 1 ? "" : "s", wtDumpName );
+			Com_Printf( "World: %i world thing%s%s kept with the dump %s, for any server\n", count, count == 1 ? "" : "s",
+				edits ? " and the shared map edits" : "", wtDumpName );
 		else if ( !strcmp( wtDumpWhat, "load" ) )
-			Com_Printf( "World: the map's world things swapped for the %i kept with %s\n", count, wtDumpName );
+			Com_Printf( "World: the map's world things swapped for the %i kept with %s; %s\n", count, wtDumpName,
+				edits ? "its map edits shown to everyone" : "no map edits with it, the shared ones taken away" );
 		return;
 	}
 	Q_strncpyz( why, wtDumpHttp.answer[0] ? wtDumpHttp.answer : "C1B3R didn't answer", sizeof( why ) );
