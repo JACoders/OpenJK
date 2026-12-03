@@ -622,6 +622,7 @@ typedef enum {
 	ST_PICK_MUSIC,
 	ST_PICK_LOCK,
 	ST_PICK_TRIGGER,	// a map trigger or a door, clicked in the map editor
+	ST_PICK_WORLD,		// a world zone made in the world editor, by its story name
 	ST_PICK_CENTER_SOUND	// a typewriter centre message's sound
 } stPick_t;
 
@@ -5117,6 +5118,7 @@ static qboolean ST_PickOpen( void ) {
 	case ST_PICK_MUSIC:		return CL_MusicManager_Active();
 	case ST_PICK_LOCK:
 	case ST_PICK_TRIGGER:	return CL_MapEditor_Active();
+	case ST_PICK_WORLD:		return CL_WorldItems_StoryPicking();
 	default:				return qfalse;
 	}
 }
@@ -5573,6 +5575,24 @@ static void ST_PickFrame( void ) {
 	CL_Characters_Close();
 	if ( st.pick == ST_PICK_LOCK || st.pick == ST_PICK_TRIGGER )
 		CL_MapEditor_Close();
+	// a world zone made: the step's, by its story name
+	if ( st.pick == ST_PICK_WORLD ) {
+		const char *name = CL_WorldItems_StoryPicked();
+
+		st.pick = ST_PICK_NONE;
+		if ( ST_Open() && st.pickStep >= 0 && st.pickStep < st.numSteps && ST_Watches( &st.steps[st.pickStep] ) ) {
+			ST_SelectStep( st.pickStep );
+			if ( name[0] ) {
+				Q_strncpyz( st.steps[st.pickStep].values[1], name, ST_VALUE_LEN );
+				ST_Changed();
+				ST_Message( va( S_COLOR_GREEN "Picked %s", name ) );
+			} else {
+				ST_Message( S_COLOR_YELLOW "Nothing was saved in the world editor" );
+			}
+		}
+		st.numPicked = 0;
+		return;
+	}
 	// a trigger clicked: the step's
 	if ( st.pick == ST_PICK_TRIGGER ) {
 		st.pick = ST_PICK_NONE;
@@ -6528,7 +6548,7 @@ static void ST_DrawEdit( void ) {
 	// a world thing used, or a walk-in zone: the one looked at or stood in, or from the map's story names
 	if ( ST_Watches( s ) && ( ST_TriggerUse( s ) || ST_TriggerZone( s ) ) ) {
 		const qboolean zone = ST_TriggerZone( s );
-		const float bw = ( ST_EDIT_W - 4 ) * 0.5f;
+		const float bw = ( ST_EDIT_W - 8 ) / 3.0f;
 		static char names[64][48];
 		static char choices[64 * 48 + 16];
 		static char picked[ST_VALUE_LEN];
@@ -6557,6 +6577,42 @@ static void ST_DrawEdit( void ) {
 			}
 		} else {
 			ST_Button( ST_EDIT_X + bw + 4, y, bw, zone ? "No walk-in zones here" : "No story names here", qfalse, qfalse );
+		}
+		// a new one, made now in the world editor; back here once it's closed, picked
+		static char newKind[32];
+		qboolean make;
+
+		// a world zone's is a walk-in zone; a thing used is picked: a zone, an object or a body
+		if ( zone || !CL_WorldItems_Admin() ) {
+			make = ST_Button( ST_EDIT_X + ( bw + 4 ) * 2, y, bw, "New in /world", qfalse, (qboolean)CL_WorldItems_Admin() );
+			Q_strncpyz( newKind, zone ? "walk-in zone" : "zone", sizeof( newKind ) );
+		} else {
+			Q_strncpyz( newKind, "New in /world", sizeof( newKind ) );
+			make = (qboolean)( ST_ChoiceCtl( ST_EDIT_X + ( bw + 4 ) * 2, y, bw, "New in /world|zone|object|container|body|body to search", newKind )
+				&& Q_stricmp( newKind, "New in /world" ) );
+		}
+		if ( make ) {
+			static char taken[128][48];
+			char name[48];
+			int k = 1, numTaken;
+			qboolean used;
+
+			// a free name: "zone" or "trigger" with a number no world thing here has
+			numTaken = CL_WorldItems_Stories( taken, 64, qtrue );
+			numTaken += CL_WorldItems_Stories( taken + numTaken, 64, qfalse );
+			do {
+				Com_sprintf( name, sizeof( name ), "%s%i", zone ? "zone" : "trigger", k++ );
+				used = qfalse;
+				for ( int i = 0; i < numTaken && !used; i++ )
+					used = (qboolean)!Q_stricmp( taken[i], name );
+			} while ( used );
+			st.pick = ST_PICK_WORLD;
+			st.pickStep = st.stepList.sel;
+			st.numPicked = 0;
+			CL_Storyteller_Close();
+			CL_WorldItems_NewForStory( newKind, name );
+			if ( !CL_WorldItems_StoryPicking() )
+				st.pick = ST_PICK_NONE;
 		}
 		y += ST_CTRL_H + 4;
 	}

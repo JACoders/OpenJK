@@ -1295,6 +1295,11 @@ qboolean CL_WorldItems_Admin( void );
 const char *CL_WorldItems_AimedStory( qboolean walk );	// the story name of the thing looked at (walk: the walk-in zone stood in): "" none, NULL nothing there
 qboolean CL_WorldItems_ZoneBox( const char *story, vec3_t mins, vec3_t maxs );	// a walk-in zone, by its story name
 int CL_WorldItems_Stories( char names[][48], int max, qboolean walkOnly );	// the map's story names, each once
+// the storyteller's "New in /world": the editor opened on a new zone, named; Picking while it's open,
+// then the story name it was saved under ("" none)
+void CL_WorldItems_NewForStory( const char *kind, const char *name );	// kind: walk-in zone, zone, object, container, body, body to search
+qboolean CL_WorldItems_StoryPicking( void );
+const char *CL_WorldItems_StoryPicked( void );
 void CL_WorldItems_Init( void );
 void CL_WorldItems_Shutdown( void );
 void CL_WorldItems_RendererRestarted( void );

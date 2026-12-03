@@ -1157,6 +1157,10 @@ static void WT_Said( const char *text, qboolean bad ) {
 	Com_Printf( "World: %s\n", text );
 }
 
+// opened from a storyteller step: what's saved goes back to it, by its story name
+static qboolean	weForStory;
+static char		weStoryPicked[WT_STORY_LEN];
+
 // saved: how long it stays is what was picked, shown as saved from now on
 static void WE_Saved( void ) {
 	if ( we.expiry >= 0 && we.expiry < WT_NUM_EXPIRIES ) {
@@ -1189,8 +1193,10 @@ static void WT_ActDone( void ) {
 		if ( wr.open )
 			WT_AskOpen( wr.id, qfalse );
 	} else if ( !strcmp( wtActWhat, "build" ) ) {
-		WT_Said( "Built", qfalse );
+		WT_Said( weForStory ? "Built: close the editor to go back to the story" : "Built", qfalse );
 		WE_Saved();
+		if ( weForStory && we.d.story[0] )
+			Q_strncpyz( weStoryPicked, we.d.story, sizeof( weStoryPicked ) );
 		if ( we.open && we.d.kind == WT_ITEM && we.sel == -1 ) {
 			we.picking = we.making = qfalse;
 			we.makeName[0] = we.makeDescr[0] = we.makeModel[0] = '\0';
@@ -1209,6 +1215,8 @@ static void WT_ActDone( void ) {
 	} else if ( !strcmp( wtActWhat, "edit" ) ) {
 		WT_Said( "Saved", qfalse );
 		WE_Saved();
+		if ( weForStory && we.d.story[0] )
+			Q_strncpyz( weStoryPicked, we.d.story, sizeof( weStoryPicked ) );
 		we.changed = qfalse;
 		we.expiry = -1;
 	} else if ( !strcmp( wtActWhat, "lootnew" ) ) {
@@ -1995,6 +2003,7 @@ The editor: open, picked, built, saved
 static void WE_Close( void ) {
 	if ( !we.open )
 		return;
+	weForStory = qfalse;
 	WG_PopupClose();
 	we.open = qfalse;
 	we.focus = WF_NONE;
@@ -2130,6 +2139,32 @@ static void WE_New( int kind, qboolean container, qboolean walk ) {
 }
 
 static void WE_AddVec( std::string &out, const char *name, const vec3_t v );
+
+void CL_WorldItems_NewForStory( const char *kind, const char *name ) {
+	const qboolean walk = (qboolean)!Q_stricmp( kind, "walk-in zone" );
+
+	weStoryPicked[0] = '\0';
+	WE_Open();
+	if ( !we.open )
+		return;
+	weForStory = qtrue;
+	if ( !Q_stricmp( kind, "object" ) )				WE_New( WT_OBJECT, qfalse, qfalse );
+	else if ( !Q_stricmp( kind, "container" ) )		WE_New( WT_OBJECT, qtrue, qfalse );
+	else if ( !Q_stricmp( kind, "body" ) )			WE_New( WT_BODY, qfalse, qfalse );
+	else if ( !Q_stricmp( kind, "body to search" ) )	WE_New( WT_BODY, qtrue, qfalse );
+	else											WE_New( WT_ZONE, qfalse, walk );
+	Q_strncpyz( we.d.story, name, sizeof( we.d.story ) );
+	WT_Said( walk ? "A new walk-in zone for the story: place it, size it, Save, then close the editor"
+		: va( "A new %s to use for the story: place it, Save, then close the editor", kind ), qfalse );
+}
+
+qboolean CL_WorldItems_StoryPicking( void ) {
+	return (qboolean)( we.open && weForStory );
+}
+
+const char *CL_WorldItems_StoryPicked( void ) {
+	return weStoryPicked;
+}
 
 // a new item built where it stands, for anyone to pick up: one of yours (item), or made now (item 0,
 // from the make form) (C1B3R report #40)
