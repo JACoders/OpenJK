@@ -972,7 +972,9 @@ RB_SetGL2D
 
 ================
 */
-void	RB_SetGL2D (void) {
+void	RB_SetGL2D (bool do_alpha = true) {
+	uint32_t state_flags = GLS_DEPTHTEST_DISABLE |
+		( do_alpha ? GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA : 0 );
 	backEnd.projection2D = qtrue;
 
 	// set 2D virtual screen size
@@ -984,9 +986,7 @@ void	RB_SetGL2D (void) {
 	qglMatrixMode(GL_MODELVIEW);
     qglLoadIdentity ();
 
-	GL_State( GLS_DEPTHTEST_DISABLE |
-			  GLS_SRCBLEND_SRC_ALPHA |
-			  GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
+	GL_State( state_flags );
 
 	qglDisable( GL_CULL_FACE );
 	qglDisable( GL_CLIP_PLANE0 );
@@ -1420,16 +1420,6 @@ const void	*RB_DrawBuffer( const void *data ) {
 		qglClearColor(fog->parms.color[0],  fog->parms.color[1], fog->parms.color[2], 1.0f );
 		qglClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
 	}
-	else if ( glConfigExt.doGammaCorrectionWithShaders )
-	{
-		// The fullscreen gamma pass reprocesses the whole framebuffer, so every
-		// presented frame must start from freshly drawn pixels: start from black
-		// and let the world and UI redraw cover it. Fully redrawn frames (game
-		// world, menu art) are unaffected; retained regions would otherwise
-		// accumulate brightness. Inactive unless the shader gamma path is enabled.
-		qglClearColor( 0, 0, 0, 1 );
-		qglClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
-	}
 	else if ( r_clear->integer )
 	{	// clear screen for debugging
 		int i = r_clear->integer;
@@ -1544,7 +1534,7 @@ static void RB_GammaCorrectRender()
 {
 	qglPushAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
 
-	RB_SetGL2D();
+	RB_SetGL2D(false);
 
 	// All this fixed-function texture type enabling/disabling is ludicrous :(
 	qglEnable(GL_TEXTURE_RECTANGLE_ARB);

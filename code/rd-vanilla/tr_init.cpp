@@ -253,7 +253,7 @@ void R_Splash()
 	}
 	else
 	{
-		extern void	RB_SetGL2D (void);
+		extern void	RB_SetGL2D (bool do_alpha = true);
 		RB_SetGL2D();
 
 		GL_Bind( pImage );
