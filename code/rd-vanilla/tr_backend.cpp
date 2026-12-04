@@ -972,7 +972,9 @@ RB_SetGL2D
 
 ================
 */
-void	RB_SetGL2D (void) {
+void	RB_SetGL2D (bool do_alpha = true) {
+	uint32_t state_flags = GLS_DEPTHTEST_DISABLE |
+		( do_alpha ? GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA : 0 );
 	backEnd.projection2D = qtrue;
 
 	// set 2D virtual screen size
@@ -984,9 +986,7 @@ void	RB_SetGL2D (void) {
 	qglMatrixMode(GL_MODELVIEW);
     qglLoadIdentity ();
 
-	GL_State( GLS_DEPTHTEST_DISABLE |
-			  GLS_SRCBLEND_SRC_ALPHA |
-			  GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
+	GL_State( state_flags );
 
 	qglDisable( GL_CULL_FACE );
 	qglDisable( GL_CLIP_PLANE0 );
@@ -1529,12 +1529,63 @@ RB_SwapBuffers
 =============
 */
 extern void RB_RenderWorldEffects( void );
+
+static void RB_GammaCorrectRender()
+{
+	qglPushAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
+
+	RB_SetGL2D(false);
+
+	// All this fixed-function texture type enabling/disabling is ludicrous :(
+	qglEnable(GL_TEXTURE_RECTANGLE_ARB);
+	GL_SelectTexture(0);
+	qglBindTexture(GL_TEXTURE_RECTANGLE_ARB, tr.sceneImage);
+	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE_ARB, 0, GL_RGBA, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
+
+	qglEnable(GL_TEXTURE_3D);
+	GL_SelectTexture(1);
+	qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
+
+	qglBindProgramARB(GL_VERTEX_PROGRAM_ARB, tr.gammaCorrectVtxShader);
+	qglBindProgramARB(GL_FRAGMENT_PROGRAM_ARB, tr.gammaCorrectPxShader);
+
+	qglEnable(GL_VERTEX_PROGRAM_ARB);
+	qglEnable(GL_FRAGMENT_PROGRAM_ARB);
+
+	qglBegin(GL_QUADS);
+		qglTexCoord2f(0.0f, 0.0f);
+		qglVertex2f(-1.0f, -1.0f);
+
+		qglTexCoord2f(0.0f, (float)glConfig.vidHeight);
+		qglVertex2f(-1.0f,  1.0f);
+
+		qglTexCoord2f((float)glConfig.vidWidth, (float)glConfig.vidHeight);
+		qglVertex2f( 1.0f,  1.0f);
+
+		qglTexCoord2f((float)glConfig.vidWidth, 0.0f);
+		qglVertex2f( 1.0f, -1.0f);
+	qglEnd();
+
+	qglDisable(GL_VERTEX_PROGRAM_ARB);
+	qglDisable(GL_FRAGMENT_PROGRAM_ARB);
+
+	qglDisable(GL_TEXTURE_3D);
+	GL_SelectTexture(0);
+
+	qglPopAttrib();
+}
+
 const void	*RB_SwapBuffers( const void *data ) {
 	const swapBuffersCommand_t	*cmd;
 
 	// finish any 2D drawing if needed
 	if ( tess.numIndexes ) {
 		RB_EndSurface();
+	}
+
+	if ( glConfigExt.doGammaCorrectionWithShaders )
+	{
+		RB_GammaCorrectRender();
 	}
 
 	// texture swapping test

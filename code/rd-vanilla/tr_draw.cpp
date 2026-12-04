@@ -119,7 +119,7 @@ void RE_StretchRaw (int x, int y, int w, int h, int cols, int rows, const byte *
 	}
 
 
-	extern void	RB_SetGL2D (void);
+	extern void	RB_SetGL2D (bool do_alpha = true);
 	if (!backEnd.projection2D)
 	{
 		RB_SetGL2D();
@@ -181,7 +181,7 @@ void RE_GetScreenShot(byte *buffer, int w, int h)
 	memcount = (glConfig.vidWidth * 3 + padlen) * glConfig.vidHeight;
 
 	// gamma correct
-	if(glConfig.deviceSupportsGamma)
+	if(glConfig.deviceSupportsGamma && !glConfigExt.doGammaCorrectionWithShaders)
 		R_GammaCorrect(source + offset, memcount);
 
 	// resample from source
@@ -498,7 +498,7 @@ qboolean RE_ProcessDissolve(void)
 
 		if (iDissolvePercentage <= 100)
 		{
-			extern void	RB_SetGL2D (void);
+			extern void	RB_SetGL2D (bool do_alpha = true);
 			RB_SetGL2D();
 
 //			GLdouble glD;

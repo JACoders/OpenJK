@@ -25,9 +25,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // active (after loading) gameplay
 
 #include "../game/g_local.h"
+#include "../game/objectives.h"
 #include "cg_local.h"
 #include "cg_media.h"
-#include "../game/objectives.h"
 
 void CG_DrawIconBackground(void);
 void CG_DrawMissionInformation( void );
@@ -823,10 +823,8 @@ CG_DrawDataPadHUD
 */
 void CG_DrawDataPadHUD( centity_t *cent )
 {
-	int x,y;
-
-	x = 34;
-	y = 286;
+	int x = 34;
+	int y = 286;
 
 	CG_DrawHUDLeftFrame1(x,y);
 	CG_DrawArmor(x,y);
