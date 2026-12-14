@@ -670,23 +670,32 @@ void GetAnglesForDirection( const vec3_t p1, const vec3_t p2, vec3_t out ) {
 
 void ProjectPointOnPlane( vec3_t dst, const vec3_t p, const vec3_t normal )
 {
-	float d;
-	vec3_t n;
-	float inv_denom;
+	float  d         = 0.f;
+	vec3_t n         = { 0.f, 0.f, 0.f };
+	float  inv_denom =  DotProduct( normal, normal );
 
-	inv_denom =  DotProduct( normal, normal );
-	assert( Q_fabs(inv_denom) != 0.0f );
-	inv_denom = 1.0f / inv_denom;
+	if ( inv_denom != 0.f ) {
+		// No longer useful
+		//assert( Q_fabs(inv_denom) != 0.0f );
+		inv_denom = 1.0f / inv_denom;
 
-	d = DotProduct( normal, p ) * inv_denom;
+		d = DotProduct( normal, p ) * inv_denom;
 
-	n[0] = normal[0] * inv_denom;
-	n[1] = normal[1] * inv_denom;
-	n[2] = normal[2] * inv_denom;
+		n[0] = normal[0] * inv_denom;
+		n[1] = normal[1] * inv_denom;
+		n[2] = normal[2] * inv_denom;
 
-	dst[0] = p[0] - d * n[0];
-	dst[1] = p[1] - d * n[1];
-	dst[2] = p[2] - d * n[2];
+		dst[0] = p[0] - d * n[0];
+		dst[1] = p[1] - d * n[1];
+		dst[2] = p[2] - d * n[2];
+
+		return;
+	}
+
+	// With a 0x0x0 normal dst is just p
+	dst[0] = p[0];
+	dst[1] = p[1];
+	dst[2] = p[2];
 }
 
 qboolean G_FindClosestPointOnLineSegment( const vec3_t start, const vec3_t end, const vec3_t from, vec3_t result )
