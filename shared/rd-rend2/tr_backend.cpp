@@ -1060,10 +1060,7 @@ static void RB_BindUniformBlocks(
 	for (size_t i = 0; i < numBindings; ++i)
 	{
 		const UniformBlockBinding& binding = bindings[i];
-		if (binding.offset < 0)
-			RB_BindUniformBlock(binding.ubo, binding.block, 0);
-		else
-			RB_BindUniformBlock(binding.ubo, binding.block, binding.offset);
+		RB_BindUniformBlock(binding.ubo, binding.block, binding.offset);
 	}
 }
 
