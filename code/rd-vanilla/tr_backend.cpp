@@ -1521,36 +1521,29 @@ void RB_ShowImages( void ) {
 	//ri.Printf( PRINT_ALL, "%i msec to draw all images\n", end - start );
 }
 
-
-/*
-=============
-RB_SwapBuffers
-
-=============
-*/
-extern void RB_RenderWorldEffects( void );
-
 static void RB_GammaCorrectRender()
 {
+	// Store blend, culling, depth, viewport, etc. state on the stack
+	// and save the current glState for restoring everything later
+	glstate_t oldState = glState;
 	qglPushAttrib(GL_ALL_ATTRIB_BITS);
 
 	if (!backEnd.projection2D) {
 		qglViewport(0, 0, glConfig.vidWidth, glConfig.vidHeight);
 		qglScissor(0, 0, glConfig.vidWidth, glConfig.vidHeight);
-		qglDisable(GL_CULL_FACE);
 		qglDisable(GL_CLIP_PLANE0);
 	}
-	qglDisable(GL_DEPTH_TEST);
-	qglDisable(GL_BLEND);
+	GL_State(GLS_DEPTHTEST_DISABLE);
+	GL_Cull(CT_TWO_SIDED);
 
 	// All this fixed-function texture type enabling/disabling is ludicrous :(
 	qglEnable(GL_TEXTURE_RECTANGLE_ARB);
-	GL_SelectTexture(0);
+	qglActiveTextureARB(GL_TEXTURE0_ARB);
 	qglBindTexture(GL_TEXTURE_RECTANGLE_ARB, tr.sceneImage);
 	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE_ARB, 0, GL_RGBA, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
 
 	qglEnable(GL_TEXTURE_3D);
-	GL_SelectTexture(1);
+	qglActiveTextureARB(GL_TEXTURE1_ARB);
 	qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
 
 	qglBindProgramARB(GL_VERTEX_PROGRAM_ARB, tr.gammaCorrectVtxShader);
@@ -1565,21 +1558,27 @@ static void RB_GammaCorrectRender()
 		qglVertex2f(-1.0f, -3.0f);
 
 		qglTexCoord2f(0.0f, (float)glConfig.vidHeight);
-		qglVertex2f(-1.0f,  1.0f);
+		qglVertex2f(-1.0f, 1.0f);
 
 		qglTexCoord2f(2.0f * (float)glConfig.vidWidth, (float)glConfig.vidHeight);
-		qglVertex2f( 3.0f,  1.0f);
+		qglVertex2f(3.0f, 1.0f);
 	qglEnd();
 
 	qglDisable(GL_VERTEX_PROGRAM_ARB);
 	qglDisable(GL_FRAGMENT_PROGRAM_ARB);
 
-	qglDisable(GL_TEXTURE_3D);
-	GL_SelectTexture(0);
-
+	// Restore previous state
 	qglPopAttrib();
+	glState = oldState;
 }
 
+
+/*
+=============
+RB_SwapBuffers
+
+=============
+*/
 const void	*RB_SwapBuffers( const void *data ) {
 	const swapBuffersCommand_t	*cmd;
 
@@ -1631,6 +1630,7 @@ const void	*RB_SwapBuffers( const void *data ) {
 	return (const void *)(cmd + 1);
 }
 
+extern void RB_RenderWorldEffects(void);
 const void	*RB_WorldEffects( const void *data )
 {
 	const setModeCommand_t	*cmd;
