@@ -403,8 +403,9 @@ void RE_BeginFrame( stereoFrame_t stereoFrame ) {
 	//
 	// gamma stuff
 	//
-	if ( r_gamma->modified ) {
+	if ( r_gamma->modified || r_gammaShaders->modified ) {
 		r_gamma->modified = qfalse;
+		r_gammaShaders->modified = qfalse;
 
 		R_IssuePendingRenderCommands();
 		R_SetColorMappings();

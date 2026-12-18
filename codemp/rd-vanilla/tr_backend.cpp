@@ -1825,18 +1825,27 @@ void RB_ShowImages( void ) {
 
 static void RB_GammaCorrectRender()
 {
-	qglPushAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
+	// Store blend, culling, depth, viewport, etc. state on the stack
+	// and save the current glState for restoring everything later
+	glstate_t oldState = glState;
+	qglPushAttrib(GL_ALL_ATTRIB_BITS);
 
-	RB_SetGL2D();
+	if (!backEnd.projection2D) {
+		qglViewport(0, 0, glConfig.vidWidth, glConfig.vidHeight);
+		qglScissor(0, 0, glConfig.vidWidth, glConfig.vidHeight);
+		qglDisable(GL_CLIP_PLANE0);
+	}
+	GL_State(GLS_DEPTHTEST_DISABLE);
+	GL_Cull(CT_TWO_SIDED);
 
 	// All this fixed-function texture type enabling/disabling is ludicrous :(
 	qglEnable(GL_TEXTURE_RECTANGLE_ARB);
-	GL_SelectTexture(0);
+	qglActiveTextureARB(GL_TEXTURE0_ARB);
 	qglBindTexture(GL_TEXTURE_RECTANGLE_ARB, tr.sceneImage);
 	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE_ARB, 0, GL_RGBA, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
 
 	qglEnable(GL_TEXTURE_3D);
-	GL_SelectTexture(1);
+	qglActiveTextureARB(GL_TEXTURE1_ARB);
 	qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
 
 	qglBindProgramARB(GL_VERTEX_PROGRAM_ARB, tr.gammaCorrectVtxShader);
@@ -1845,27 +1854,24 @@ static void RB_GammaCorrectRender()
 	qglEnable(GL_VERTEX_PROGRAM_ARB);
 	qglEnable(GL_FRAGMENT_PROGRAM_ARB);
 
-	qglBegin(GL_QUADS);
-		qglTexCoord2f(0.0f, 0.0f);
-		qglVertex2f(-1.0f, -1.0f);
+	qglBegin(GL_TRIANGLES);
+		qglColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+		qglTexCoord2f(0.0f, -(float)glConfig.vidHeight);
+		qglVertex2f(-1.0f, -3.0f);
 
 		qglTexCoord2f(0.0f, (float)glConfig.vidHeight);
-		qglVertex2f(-1.0f,  1.0f);
+		qglVertex2f(-1.0f, 1.0f);
 
-		qglTexCoord2f((float)glConfig.vidWidth, (float)glConfig.vidHeight);
-		qglVertex2f( 1.0f,  1.0f);
-
-		qglTexCoord2f((float)glConfig.vidWidth, 0.0f);
-		qglVertex2f( 1.0f, -1.0f);
+		qglTexCoord2f(2.0f * (float)glConfig.vidWidth, (float)glConfig.vidHeight);
+		qglVertex2f(3.0f, 1.0f);
 	qglEnd();
 
 	qglDisable(GL_VERTEX_PROGRAM_ARB);
 	qglDisable(GL_FRAGMENT_PROGRAM_ARB);
 
-	qglDisable(GL_TEXTURE_3D);
-	GL_SelectTexture(0);
-
+	// Restore previous state
 	qglPopAttrib();
+	glState = oldState;
 }
 
 
