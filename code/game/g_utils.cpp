@@ -752,6 +752,8 @@ void G_InitGentity( gentity_t *e, qboolean bFreeG2 )
 	//Navigational setups
 	e->waypoint				= WAYPOINT_NONE;
 	e->lastWaypoint			= WAYPOINT_NONE;
+
+	e->count = 0;
 }
 
 /*
