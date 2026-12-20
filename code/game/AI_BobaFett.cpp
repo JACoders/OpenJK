@@ -107,6 +107,23 @@ extern void CG_DrawEdge( vec3_t start, vec3_t end, int type );
 ////////////////////////////////////////////////////////////////////////////////////////
 extern cvar_t*		g_bobaDebug;
 
+////////////////////////////////////////////////////////////////////////////////////////
+// Spawn Counter
+//
+// NPC->count holds the number of times Boba has been driven away. It is used as a
+// Q_irand() bound in Boba_Fire() and Boba_TacticsSelect(), and irand() asserts
+// (max - min) < QRAND_MAX. Boba_Fire() doubles the count and adds 3, so the value
+// has to be clamped to keep that expression valid.
+////////////////////////////////////////////////////////////////////////////////////////
+static const int BOBA_MAX_SPAWN_COUNT = (QRAND_MAX - 4) / 2;
+
+static int Boba_GetSpawnCount()
+{
+	return NPC->count < 0 ? 0
+	     : NPC->count > BOBA_MAX_SPAWN_COUNT ? BOBA_MAX_SPAWN_COUNT
+	     : NPC->count;
+}
+
 
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -424,10 +441,9 @@ void Boba_FlyStart( gentity_t *self )
 		G_SoundOnEnt( self, CHAN_ITEM, "sound/chars/boba/bf_blast-off.wav" );
 		//jet loop sound
 		self->s.loopSound = G_SoundIndex( "sound/chars/boba/bf_jetpack_lp.wav" );
-		if ( self->NPC )
-		{
-			self->count = Q3_INFINITE; // SEEKER shot ammo count
-		}
+		// NOTE: Do not touch self->count here. It is Boba's "times driven away"
+		// counter (see Boba_GetSpawnCount()). The old seeker-ammo sentinel
+		// Q3_INFINITE exceeded QRAND_MAX and tripped the assert() in irand().
 	}
 }
 
@@ -456,7 +472,6 @@ void Boba_FlyStop( gentity_t *self )
 	self->s.loopSound = 0;
 	if ( self->NPC )
 	{
-		self->count = 0; // SEEKER shot ammo count
 		TIMER_Set( self, "jetRecharge", Q_irand( 1000, 5000 ) );
 		TIMER_Set( self, "jumpChaseDebounce", Q_irand( 500, 2000 ) );
 	}
@@ -680,7 +695,7 @@ void	Boba_Fire()
 
 			if (TIMER_Done(NPC, "nextBlasterAltFireDecide"))
 			{
- 			 	if (Q_irand(0, (NPC->count*2)+3)>2)
+				if (Q_irand(0, (Boba_GetSpawnCount()*2)+3)>2)
 				{
 			 		TIMER_Set(NPC, "nextBlasterAltFireDecide", Q_irand(3000, 8000));
 					if (!(NPCInfo->scriptFlags&SCF_ALT_FIRE))
@@ -783,6 +798,7 @@ void	Boba_TacticsSelect()
 	//------------------------------------------
 	TIMER_Set(NPC, "Boba_TacticsSelect", Q_irand(8000, 15000));
 	int		nextState = NPCInfo->localState;
+	int		spawnCount = Boba_GetSpawnCount();
 
 
 	// Get Some Data That Will Help With The Selection Of The Next Tactic
@@ -824,7 +840,7 @@ void	Boba_TacticsSelect()
 		// At First, Boba will prefer to use his blaster against the player, but
 		//  the more times he is driven away (NPC->count), he will be less likely to
 		//  choose the blaster, and more likely to go for the missile launcher
-		nextState = (!enemyInRocketRange || Q_irand(0, NPC->count)<1)?(BTS_RIFLE):(BTS_MISSILE);
+		nextState = (!enemyInRocketRange || Q_irand(0, spawnCount)<1)?(BTS_RIFLE):(BTS_MISSILE);
 	}
 
 	// Hmmm...  Havn't Seen The Player In A While, We Might Want To Try Something Sneaky
@@ -834,7 +850,7 @@ void	Boba_TacticsSelect()
 		bool	SnipePointsNear = false;		 // TODO
 		bool	AmbushPointNear = false;		 // TODO
 
-		if (Q_irand(0, NPC->count)>0)
+		if (Q_irand(0, spawnCount)>0)
 		{
 			int		SniperPoint = NPC_FindCombatPoint(NPC->currentOrigin, 0, NPC->currentOrigin, CP_SNIPE|CP_CLEAR|CP_HAS_ROUTE|CP_TRYFAR|CP_HORZ_DIST_COLL, 0, -1);
 			if (SniperPoint!=-1)
@@ -860,7 +876,7 @@ void	Boba_TacticsSelect()
 		}
 		else
 		{
-			nextState = (!enemyInRocketRange || Q_irand(0, NPC->count)<1)?(BTS_RIFLE):(BTS_MISSILE);
+			nextState = (!enemyInRocketRange || Q_irand(0, spawnCount)<1)?(BTS_RIFLE):(BTS_MISSILE);
 		}
 	}
 
@@ -995,7 +1011,12 @@ bool	Boba_Respawn()
 		NPCInfo->surrenderTime = 0;
 		NPC->health = NPC->max_health;
 		NPC->svFlags &=~SVF_NOCLIENT;
-		NPC->count ++;										// This is the number of times spawned
+		NPC->count++;										// This is the number of times spawned
+		if ( NPC->count > BOBA_MAX_SPAWN_COUNT )
+		{
+			// overflow and reset
+			NPC->count = 0;
+		}
 		G_SetOrigin(NPC, level.combatPoints[cp].origin);
 
 		AverageEnemyDirectionSamples = 0;
