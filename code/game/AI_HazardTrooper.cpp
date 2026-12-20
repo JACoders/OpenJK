@@ -1335,7 +1335,7 @@ int			Trooper_CanHitTarget(gentity_t* actor, gentity_t* target, CTroop& troop, f
 ////////////////////////////////////////////////////////////////////////////////////////
 void		Trooper_Think(gentity_t* actor)
 {
-	gentity_t* target = (actor->NPC->troop)?(mTroops[actor->NPC->troop].TrackingTarget()):(0);
+	gentity_t* target = (actor->NPC->troop && mTroops.is_used(actor->NPC->troop)) ? mTroops[actor->NPC->troop].TrackingTarget() : nullptr;
 	if (target)
 	{
 		G_SetEnemy(actor, target);
@@ -1569,10 +1569,13 @@ void NPC_LeaveTroop(gentity_t* actor)
 {
 	assert(actor->NPC->troop);
 	int wasInTroop = actor->NPC->troop;
-	mTroops[actor->NPC->troop].RemoveActor(actor);
-	if (mTroops[wasInTroop].Empty())
+	if (mTroops.is_used(wasInTroop))
 	{
-		mTroops.free(wasInTroop);
+		mTroops[wasInTroop].RemoveActor(actor);
+		if (mTroops[wasInTroop].Empty())
+		{
+			mTroops.free(wasInTroop);
+		}
 	}
 }
 
