@@ -56,6 +56,7 @@ extern qboolean InFront( vec3_t spot, vec3_t from, vec3_t fromAngles, float thre
 extern void WP_ForcePowerDrain( gentity_t *self, forcePowers_t forcePower, int overrideAmt );
 extern qboolean ValidAnimFileIndex ( int index );
 extern qboolean PM_ControlledByPlayer( void );
+extern qboolean PM_CanDoThirdPersonMoves( void );
 extern qboolean PM_DroidMelee( int npc_class );
 extern qboolean PM_PainAnim( int anim );
 extern qboolean PM_JumpingAnim( int anim );
@@ -2363,8 +2364,8 @@ saberMoveName_t PM_AttackForEnemyPos( qboolean allowFB, qboolean allowStabDown )
 			}
 			//this is the default only if they're *right* in front...
 			if ( (pm->ps->clientNum&&!PM_ControlledByPlayer())
-				|| ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && cg.renderingThirdPerson && !cg.zoomMode) )
-			{//NPC or player not in 1st person
+				|| ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && PM_CanDoThirdPersonMoves()) )
+			{//NPC or player with a visible body
 				if ( PM_CheckFlipOverAttackMove( qtrue ) )
 				{//enemy must be close and in front
 					return PM_SaberFlipOverAttackMove();
@@ -2444,7 +2445,7 @@ saberMoveName_t PM_AttackForEnemyPos( qboolean allowFB, qboolean allowStabDown )
 					else if ( pm->ps->saberAnimLevel != SS_FAST
 						&& pm->ps->saberAnimLevel != SS_STAFF )
 					{//higher level back spin-attacks
-						if ( (pm->ps->clientNum&&!PM_ControlledByPlayer()) || ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && cg.renderingThirdPerson && !cg.zoomMode) )
+						if ( (pm->ps->clientNum&&!PM_ControlledByPlayer()) || ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && PM_CanDoThirdPersonMoves()) )
 						{
 							if ( (pm->ps->pm_flags&PMF_DUCKED) || pm->cmd.upmove < 0 )
 							{
@@ -3648,8 +3649,8 @@ saberMoveName_t PM_SaberAttackForMovement( int forwardmove, int rightmove, int c
 			{
 				return stabDownMove;
 			}
-			if ( ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && cg.renderingThirdPerson && !cg.zoomMode) )//player in third person, not zoomed in
-			{//player in thirdperson, not zoomed in
+			if ( ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && PM_CanDoThirdPersonMoves()) )//player with a visible body, not zoomed in
+			{//player in third person or first-person saber/melee, not zoomed in
 				//flip-over attack logic
 				if ( !noSpecials && PM_CheckFlipOverAttackMove( qfalse ) )
 				{//flip over-forward down-attack
@@ -3754,8 +3755,8 @@ saberMoveName_t PM_SaberAttackForMovement( int forwardmove, int rightmove, int c
 				}
 			}
 			else if ( (pm->ps->clientNum&&!PM_ControlledByPlayer()) //NPC
-				|| ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && cg.renderingThirdPerson && !cg.zoomMode) )//player in third person, not zooomed
-			{//NPC or player in third person, not zoomed
+				|| ((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && PM_CanDoThirdPersonMoves()) )//player with a visible body, not zoomed
+			{//NPC or player in third person or first-person saber/melee, not zoomed
 				if ( PM_CheckBackflipAttackMove() )
 				{
 					return PM_SaberBackflipAttackMove();//backflip attack

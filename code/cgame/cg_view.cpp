@@ -809,14 +809,13 @@ static void CG_OffsetThirdPersonView( void )
 
 	if ( !cg.renderingThirdPerson && (cg.snap->ps.weapon == WP_SABER||cg.snap->ps.weapon == WP_MELEE) )
 	{// First person saber
-		// FIXME: use something network-friendly
-		vec3_t	org, viewDir;
+		// Put the camera between the eyes. The head bone is updated after the
+		// view is calculated, so carry the local eye offset over to the current
+		// player origin to avoid a one-frame trailing camera while moving.
+		vec3_t	org;
 		VectorCopy( cg_entities[0].gent->client->renderInfo.eyePoint, org );
-		float blend = 1.0f - fabs(cg.refdefViewAngles[PITCH])/90.0f;
-		AngleVectors( cg.refdefViewAngles, viewDir, NULL, NULL );
-		VectorMA( org, -8, viewDir, org );
-		VectorScale( org, 1.0f - blend, org );
-		VectorMA( org, blend, cg.refdef.vieworg, cg.refdef.vieworg );
+		VectorSubtract( org, cg_entities[0].lerpOrigin, org );
+		VectorAdd( cg.predicted_player_state.origin, org, cg.refdef.vieworg );
 		return;
 	}
 	// The next thing to do is to see if we need to calculate a new camera target location.
@@ -1059,7 +1058,7 @@ extern qboolean PM_InForceGetUp( playerState_t *ps );
 extern qboolean PM_InGetUp( playerState_t *ps );
 extern qboolean PM_InKnockDown( playerState_t *ps );
 extern int PM_AnimLength( int index, animNumber_t anim );
-static void CG_OffsetFirstPersonView( qboolean firstPersonSaber ) {
+static void CG_OffsetFirstPersonView() {
 	float			*origin;
 	float			*angles;
 	float			bob;
@@ -1174,26 +1173,23 @@ static void CG_OffsetFirstPersonView( qboolean firstPersonSaber ) {
 
 //===================================
 
-	if ( !firstPersonSaber )//First person saber
+	// add view height
+	if ( cg.snap->ps.viewEntity > 0 && cg.snap->ps.viewEntity < ENTITYNUM_WORLD )
 	{
-		// add view height
-		if ( cg.snap->ps.viewEntity > 0 && cg.snap->ps.viewEntity < ENTITYNUM_WORLD )
+		if ( g_entities[cg.snap->ps.viewEntity].inuse &&
+			g_entities[cg.snap->ps.viewEntity].client &&
+			g_entities[cg.snap->ps.viewEntity].client->ps.viewheight )
 		{
-			if ( g_entities[cg.snap->ps.viewEntity].inuse &&
-				g_entities[cg.snap->ps.viewEntity].client &&
-				g_entities[cg.snap->ps.viewEntity].client->ps.viewheight )
-			{
-				origin[2] += g_entities[cg.snap->ps.viewEntity].client->ps.viewheight;
-			}
-			else
-			{
-				origin[2] += 4;//???
-			}
+			origin[2] += g_entities[cg.snap->ps.viewEntity].client->ps.viewheight;
 		}
 		else
 		{
-			origin[2] += cg.predicted_player_state.viewheight;
+			origin[2] += 4;//???
 		}
+	}
+	else
+	{
+		origin[2] += cg.predicted_player_state.viewheight;
 	}
 
 	// smooth out duck height changes
@@ -1681,11 +1677,7 @@ static qboolean CG_CalcViewValues( void ) {
 		{
 			if ( cg.snap->ps.weapon == WP_SABER||cg.snap->ps.weapon == WP_MELEE )
 			{
-				vec3_t dir;
-				CG_OffsetFirstPersonView( qtrue );
-				cg.refdef.vieworg[2] += 32;
-				AngleVectors( cg.refdefViewAngles, dir, NULL, NULL );
-				VectorMA( cg.refdef.vieworg, -2, dir, cg.refdef.vieworg );
+				CG_OffsetFirstPersonView();
 			}
 		}
 		CG_OffsetThirdPersonView();
@@ -1694,7 +1686,7 @@ static qboolean CG_CalcViewValues( void ) {
 	else
 	{
 		// offset for local bobbing and kicks
-		CG_OffsetFirstPersonView( qfalse );
+		CG_OffsetFirstPersonView();
 		centity_t	*playerCent = &cg_entities[0];
 		if ( playerCent && playerCent->gent && playerCent->gent->client )
 		{
@@ -2091,8 +2083,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView ) {
 		cg_thirdPerson.integer
 		|| (cg.snap->ps.stats[STAT_HEALTH] <= 0)
 		|| (cg.snap->ps.eFlags&EF_HELD_BY_SAND_CREATURE)
-		|| ((g_entities[0].client&&g_entities[0].client->NPC_class==CLASS_ATST)
-		|| (cg.snap->ps.weapon == WP_SABER || cg.snap->ps.weapon == WP_MELEE) ));
+		|| (g_entities[0].client&&g_entities[0].client->NPC_class==CLASS_ATST));
 
 	if ( cg.zoomMode )
 	{

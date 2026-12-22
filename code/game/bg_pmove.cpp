@@ -206,6 +206,24 @@ qboolean PM_ControlledByPlayer( void )
 	return G_ControlledByPlayer( pm->gent );
 }
 
+qboolean PM_CanDoThirdPersonMoves( void )
+{
+	if ( cg.zoomMode )
+	{
+		return qfalse;
+	}
+
+	// First-person saber/melee still renders the player's body, so keep the
+	// acrobatics and special saber moves available in that view as well.
+	if ( (pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer())
+		&& (pm->ps->weapon == WP_SABER||pm->ps->weapon == WP_MELEE) )
+	{
+		return qtrue;
+	}
+
+	return (qboolean)cg.renderingThirdPerson;
+}
+
 qboolean BG_UnrestrainedPitchRoll( playerState_t *ps, Vehicle_t *pVeh )
 {
 /*
@@ -1269,8 +1287,7 @@ static qboolean PM_CheckJump( void )
 								pm->ps->legsAnim != BOTH_ALORA_FLIP_1 &&
 								pm->ps->legsAnim != BOTH_ALORA_FLIP_2 &&
 								pm->ps->legsAnim != BOTH_ALORA_FLIP_3
-								&& cg.renderingThirdPerson//third person only
-								&& !cg.zoomMode //not zoomed in
+								&& PM_CanDoThirdPersonMoves()//third person or first-person saber/melee, not zoomed in
 								&& !(pm->ps->saber[0].saberFlags&SFL_NO_FLIPS)//okay to do flips with this saber
 								&& (!pm->ps->dualSabers || !(pm->ps->saber[1].saberFlags&SFL_NO_FLIPS) )//okay to do flips with this saber
 								)
@@ -1483,7 +1500,7 @@ static qboolean PM_CheckJump( void )
 		//&& !PM_InKnockDown( pm->ps )//not in a knockdown
 		&& pm->ps->forceRageRecoveryTime < pm->cmd.serverTime	//not in a force Rage recovery period
 		&& pm->gent && WP_ForcePowerAvailable( pm->gent, FP_LEVITATION, 0 ) //have enough force power to jump
-		&& ((pm->ps->clientNum&&!PM_ControlledByPlayer())||((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && cg.renderingThirdPerson && !cg.zoomMode	&& !(pm->gent->flags&FL_LOCK_PLAYER_WEAPONS) )) )// yes this locked weapons check also includes force powers, if we need a separate check later I'll make one
+		&& ((pm->ps->clientNum&&!PM_ControlledByPlayer())||((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && PM_CanDoThirdPersonMoves() && !(pm->gent->flags&FL_LOCK_PLAYER_WEAPONS) )) )// yes this locked weapons check also includes force powers, if we need a separate check later I'll make one
 	{
 		if ( pm->gent->NPC && pm->gent->NPC->rank != RANK_CREWMAN && pm->gent->NPC->rank <= RANK_LT_JG )
 		{//reborn who are not acrobats can't do any of these acrobatics
@@ -2360,7 +2377,7 @@ static qboolean PM_CheckJump( void )
 		&& pm->ps->forceRageRecoveryTime < pm->cmd.serverTime	//not in a force Rage recovery period
 		&& pm->ps->weapon == WP_SABER
 		&& (pm->ps->weaponTime > 0||(pm->cmd.buttons&BUTTON_ATTACK))
-		&& ((pm->ps->clientNum&&!PM_ControlledByPlayer())||((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && cg.renderingThirdPerson && !cg.zoomMode)) )
+		&& ((pm->ps->clientNum&&!PM_ControlledByPlayer())||((pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && PM_CanDoThirdPersonMoves())) )
 	{//okay, we just jumped and we're in an attack
 		if ( !PM_RollingAnim( pm->ps->legsAnim )
 			&& !PM_InKnockDown( pm->ps )
@@ -3794,8 +3811,8 @@ static qboolean PM_TryRoll( void )
 			return qfalse;
 		}
 	}
-	if ( (pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && (!cg.renderingThirdPerson || cg.zoomMode) )
-	{//player can't do this in 1st person
+	if ( (pm->ps->clientNum < MAX_CLIENTS||PM_ControlledByPlayer()) && !PM_CanDoThirdPersonMoves() )
+	{//player can't do this in 1st person (unless using a visible first-person saber/melee)
 		return qfalse;
 	}
 	if ( !pm->gent )
