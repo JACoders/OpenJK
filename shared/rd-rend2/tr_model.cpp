@@ -771,9 +771,9 @@ qhandle_t RE_RegisterServerModel( const char *name ) {
 	if (!r_noServerGhoul2)
 	{ //keep it from choking when it gets to these checks in the g2 code. Registering all r_ cvars for the server would be a Bad Thing though.
 #ifndef REND2_SP
-		r_noServerGhoul2 = ri.Cvar_Get( "r_noserverghoul2", "0", 0, "");
+		r_noServerGhoul2 = ri.Cvar_Get( "r_noserverghoul2", "0", CVAR_CHEAT, "" );
 #else
-		r_noServerGhoul2 = ri.Cvar_Get("r_noghoul2", "0", 0);
+		r_noServerGhoul2 = ri.Cvar_Get( "r_noghoul2", "0", CVAR_CHEAT, "" );
 #endif
 	}
 

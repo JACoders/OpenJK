@@ -53,7 +53,7 @@ typedef struct {
 	void				(*Cmd_AddCommand)					( const char *cmd_name, xcommand_t function );
 	void				(*Cmd_RemoveCommand)				( const char *cmd_name );
 	void				(*Cvar_Set)							( const char *var_name, const char *value );
-	cvar_t *			(*Cvar_Get)							( const char *var_name, const char *value, int flags );
+	cvar_t *			(*Cvar_Get)							( const char *var_name, const char *value, uint32_t flags, const char *var_desc );
 	void				(*Cvar_SetValue)					( const char *name, float value );
 	void				(*Cvar_CheckRange)					( cvar_t *cv, float minVal, float maxVal, qboolean shouldBeIntegral );
 	void				(*Cvar_VariableStringBuffer)		( const char *var_name, char *buffer, int bufsize );
