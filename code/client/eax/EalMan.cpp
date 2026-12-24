@@ -52,7 +52,7 @@ public:
 
 	STDMETHOD(FreeDataSet)(DWORD flags) { return manager.FreeDataSet(flags); }
 
-	STDMETHOD(GetSourceID)(char *name, long *id)
+	STDMETHOD(GetSourceID)(char *name, int32_t *id)
 	{
 		int32_t value = 0;
 		const HRESULT result = manager.GetSourceID(name, value);
@@ -60,7 +60,7 @@ public:
 		return result;
 	}
 
-	STDMETHOD(GetSourceNumInstances)(long id, long *count)
+	STDMETHOD(GetSourceNumInstances)(int32_t id, int32_t *count)
 	{
 		int32_t value = 0;
 		const HRESULT result = manager.GetSourceNumInstances(id, value);
@@ -68,7 +68,7 @@ public:
 		return result;
 	}
 
-	STDMETHOD(GetSourceInstancePos)(long id, long instance, LPEMPOINT position)
+	STDMETHOD(GetSourceInstancePos)(int32_t id, int32_t instance, LPEMPOINT position)
 	{
 		EMPoint value;
 		const HRESULT result = manager.GetSourceInstancePos(id, instance, value);
@@ -76,7 +76,7 @@ public:
 		return result;
 	}
 
-	STDMETHOD(GetEnvironmentAttributes)(long id, LPEAXREVERBPROPERTIES attributes)
+	STDMETHOD(GetEnvironmentAttributes)(int32_t id, LPEAXREVERBPROPERTIES attributes)
 	{
 		EAXListenerProperties value;
 		const HRESULT result = manager.GetEnvironmentAttributes(id, value);
@@ -85,7 +85,7 @@ public:
 		return result;
 	}
 
-	STDMETHOD(GetListenerDynamicAttributes)(long geometryID, LPEMPOINT position, long *envID, DWORD flags)
+	STDMETHOD(GetListenerDynamicAttributes)(int32_t geometryID, LPEMPOINT position, int32_t *envID, DWORD flags)
 	{
 		int32_t value = 0;
 		const HRESULT result = manager.GetListenerDynamicAttributes(geometryID, ToEMPoint(position), value, flags);
@@ -93,7 +93,7 @@ public:
 		return result;
 	}
 
-	STDMETHOD(GetSourceDynamicAttributes)(long geometryID, LPEMPOINT position, int32_t *obstruction,
+	STDMETHOD(GetSourceDynamicAttributes)(int32_t geometryID, LPEMPOINT position, int32_t *obstruction,
 		float *obstructionLF, int32_t *occlusion, float *occlusionLF, float *occlusionRoom,
 		LPEMPOINT virtualPosition, DWORD flags)
 	{
@@ -104,7 +104,7 @@ public:
 		return result;
 	}
 
-	STDMETHOD(GetEnvironmentName)(long id, char *name, long nameSize)
+	STDMETHOD(GetEnvironmentName)(int32_t id, char *name, int32_t nameSize)
 	{
 		if (nameSize <= 0)
 			return EM_INVALIDID;
@@ -118,13 +118,13 @@ public:
 	}
 
 	// Jedi Academy never calls these.
-	STDMETHOD(GetDataSetSize)(unsigned long *, DWORD) { return EM_INVALIDID; }
+	STDMETHOD(GetDataSetSize)(uint32_t      *, DWORD) { return EM_INVALIDID; }
 	STDMETHOD(GetListenerAttributes)(LPLISTENERATTRIBUTES) { return EM_INVALIDID; }
-	STDMETHOD(GetSourceAttributes)(long, LPSOURCEATTRIBUTES) { return EM_INVALIDID; }
-	STDMETHOD(GetEnvironmentID)(char *, long *) { return EM_INVALIDID; }
-	STDMETHOD(GetMaterialID)(char *, long *) { return EM_INVALIDID; }
-	STDMETHOD(GetMaterialAttributes)(long, LPMATERIALATTRIBUTES) { return EM_INVALIDID; }
-	STDMETHOD(GetGeometrySetID)(char *, long *) { return EM_INVALIDID; }
+	STDMETHOD(GetSourceAttributes)(int32_t, LPSOURCEATTRIBUTES) { return EM_INVALIDID; }
+	STDMETHOD(GetEnvironmentID)(char *, int32_t *) { return EM_INVALIDID; }
+	STDMETHOD(GetMaterialID)(char *, int32_t *) { return EM_INVALIDID; }
+	STDMETHOD(GetMaterialAttributes)(int32_t, LPMATERIALATTRIBUTES) { return EM_INVALIDID; }
+	STDMETHOD(GetGeometrySetID)(char *, int32_t *) { return EM_INVALIDID; }
 
 private:
 	EalMan manager;

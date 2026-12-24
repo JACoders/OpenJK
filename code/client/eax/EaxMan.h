@@ -73,21 +73,21 @@ typedef LISTENERATTRIBUTES FAR *LPLISTENERATTRIBUTES;
 
 typedef struct _SOURCEATTRIBUTES {
  EAXSOURCEPROPERTIES eaxAttributes;
- unsigned long       ulInsideConeAngle;
- unsigned long       ulOutsideConeAngle;
- long                lConeOutsideVolume;
+ uint32_t            ulInsideConeAngle;
+ uint32_t            ulOutsideConeAngle;
+ int32_t             lConeOutsideVolume;
  float               fConeXdir;
  float               fConeYdir;
  float               fConeZdir;
  float               fMinDistance;
  float               fMaxDistance;
- long                lDupCount;
- long                lPriority;
+ int32_t             lDupCount;
+ int32_t             lPriority;
 } SOURCEATTRIBUTES;
 typedef SOURCEATTRIBUTES FAR *LPSOURCEATTRIBUTES;
 
 typedef struct _MATERIALATTRIBUTES {
- long  lLevel;
+ int32_t lLevel;
  float fLFRatio;
  float fRoomRatio;
  DWORD dwFlags;
@@ -98,7 +98,7 @@ typedef MATERIALATTRIBUTES FAR *LPMATERIALATTRIBUTES;
 #define EMMATERIAL_OCCLUDES 3
 
 typedef struct _DIFFRACTIONBOX {
- long    lSubspaceID;
+ int32_t lSubspaceID;
  EMPOINT empMin;
  EMPOINT empMax;
 } DIFFRACTIONBOX;
@@ -129,23 +129,23 @@ DECLARE_INTERFACE_(IEaxManager, IUnknown)
  STDMETHOD_(ULONG,AddRef)        (THIS) PURE;
  STDMETHOD_(ULONG,Release)       (THIS) PURE;
 
- STDMETHOD(GetDataSetSize) (THIS_ unsigned long*, DWORD) PURE;
+ STDMETHOD(GetDataSetSize) (THIS_ uint32_t*, DWORD) PURE;
  STDMETHOD(LoadDataSet) (THIS_ char*, DWORD) PURE;
  STDMETHOD(FreeDataSet) (THIS_ DWORD) PURE;
  STDMETHOD(GetListenerAttributes) (THIS_ LPLISTENERATTRIBUTES) PURE;
- STDMETHOD(GetSourceID) (THIS_ char*, long*) PURE;
- STDMETHOD(GetSourceAttributes) (THIS_ long, LPSOURCEATTRIBUTES) PURE;
- STDMETHOD(GetSourceNumInstances) (THIS_ long, long*) PURE;
- STDMETHOD(GetSourceInstancePos) (THIS_ long, long, LPEMPOINT) PURE;
- STDMETHOD(GetEnvironmentID) (THIS_ char*, long*) PURE;
- STDMETHOD(GetEnvironmentAttributes) (THIS_ long, LPEAXREVERBPROPERTIES) PURE;
- STDMETHOD(GetMaterialID) (THIS_ char*, long*) PURE;
- STDMETHOD(GetMaterialAttributes) (THIS_ long, LPMATERIALATTRIBUTES) PURE;
- STDMETHOD(GetGeometrySetID) (THIS_ char*, long*) PURE;
- STDMETHOD(GetListenerDynamicAttributes) (THIS_ long, LPEMPOINT, long*, DWORD) PURE;
- STDMETHOD(GetSourceDynamicAttributes) (THIS_ long, LPEMPOINT, int32_t*, float*, int32_t*, float*, float*, LPEMPOINT, DWORD) PURE;
-// STDMETHOD(GetSubSpaceID) (THIS_ long, LPEMPOINT, long *) PURE;
- STDMETHOD(GetEnvironmentName) (THIS_ long, char *szString, long lStrlen) PURE;
+ STDMETHOD(GetSourceID) (THIS_ char*, int32_t*) PURE;
+ STDMETHOD(GetSourceAttributes) (THIS_ int32_t, LPSOURCEATTRIBUTES) PURE;
+ STDMETHOD(GetSourceNumInstances) (THIS_ int32_t, int32_t*) PURE;
+ STDMETHOD(GetSourceInstancePos) (THIS_ int32_t, int32_t, LPEMPOINT) PURE;
+ STDMETHOD(GetEnvironmentID) (THIS_ char*, int32_t*) PURE;
+ STDMETHOD(GetEnvironmentAttributes) (THIS_ int32_t, LPEAXREVERBPROPERTIES) PURE;
+ STDMETHOD(GetMaterialID) (THIS_ char*, int32_t*) PURE;
+ STDMETHOD(GetMaterialAttributes) (THIS_ int32_t, LPMATERIALATTRIBUTES) PURE;
+ STDMETHOD(GetGeometrySetID) (THIS_ char*, int32_t*) PURE;
+ STDMETHOD(GetListenerDynamicAttributes) (THIS_ int32_t, LPEMPOINT, int32_t*, DWORD) PURE;
+ STDMETHOD(GetSourceDynamicAttributes) (THIS_ int32_t, LPEMPOINT, int32_t*, float*, int32_t*, float*, float*, LPEMPOINT, DWORD) PURE;
+// STDMETHOD(GetSubSpaceID) (THIS_ int32_t, LPEMPOINT, int32_t *) PURE;
+ STDMETHOD(GetEnvironmentName) (THIS_ int32_t, char *szString, int32_t lStrlen) PURE;
 };
 
 #if !defined(__cplusplus) || defined(CINTERFACE)

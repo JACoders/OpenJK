@@ -33,6 +33,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "snd_mp3.h"
 #include "snd_music.h"
 #include "client.h"
+#include "sys/sys_loadlib.h"
 #define __STDC_FORMAT_MACROS
 #include <inttypes.h>
 
@@ -284,12 +285,24 @@ bool					s_bInWater;				// Underwater effect currently active
 int						s_EnvironmentID;		// EAGLE ID of current environment
 
 LPEAXMANAGER			s_lpEAXManager;			// Pointer to EAXManager object
+// Creative's DLL is 32-bit Windows only; others need a library with the same interface
+#if defined(_WIN64)
+#define EXTERNAL_EAXMAN	"EaxMan64.dll"
+#elif defined(_WIN32)
+#define EXTERNAL_EAXMAN	"EaxMan.dll"
+#elif defined(__APPLE__)
+#define EXTERNAL_EAXMAN	"EaxMan.dylib"
+#else
+#define EXTERNAL_EAXMAN	"EaxMan.so"
+#endif
+static cvar_t			*s_externalEaxMan;		// Use EXTERNAL_EAXMAN instead of the built-in EalMan
+static void				*s_hEAXManInst;			// Handle of the external EAX Manager library
 EAXSet					s_eaxSet;				// EAXSet() function
 EAXGet					s_eaxGet;				// EAXGet() function
 EAXREVERBPROPERTIES		s_eaxLPCur;				// Current EAX Parameters
 LPENVTABLE				s_lpEnvTable=NULL;		// Stores information about each environment zone
 long					s_lLastEnvUpdate;		// Time of last EAX update
-long					s_lNumEnvironments;		// Number of environment zones
+int32_t					s_lNumEnvironments;		// Number of environment zones
 long					s_NumFXSlots;			// Number of EAX 4.0 FX Slots
 FXSLOTINFO				s_FXSlotInfo[EAX_MAX_FXSLOTS];	// Stores information about the EAX 4.0 FX Slots
 
@@ -529,6 +542,7 @@ void S_Init( void ) {
 	Cmd_AddCommand("s_dynamic", S_SetDynamicMusic_f, "Change dynamic music state" );
 
 #ifdef USE_OPENAL
+	s_externalEaxMan = Cvar_Get("s_externalEaxMan", "0", CVAR_ARCHIVE_ND|CVAR_LATCH|CVAR_PROTECTED, "Load " EXTERNAL_EAXMAN " from the game folder instead of using the built-in EalMan");
 	cvar_t *cv = Cvar_Get("s_UseOpenAL" , "0",CVAR_ARCHIVE|CVAR_LATCH);
 	s_UseOpenAL = !!(cv->integer);
 
@@ -5384,6 +5398,35 @@ qboolean SND_RegisterAudio_LevelLoadEnd(qboolean bDeleteEverythingNotUsedThisLev
 \****************************************************************************************************/
 
 /*
+	Create the EAX Manager: the external DLL if requested, otherwise EalMan
+*/
+static bool CreateEAXManager()
+{
+	if (s_externalEaxMan->integer)
+	{
+		s_hEAXManInst = Sys_LoadDll(EXTERNAL_EAXMAN, qfalse);
+		if (s_hEAXManInst)
+		{
+			LPEAXMANAGERCREATE create = (LPEAXMANAGERCREATE)Sys_LoadFunction(s_hEAXManInst, "EaxManagerCreate");
+			if (create && create(&s_lpEAXManager) == EM_OK)
+			{
+				Com_Printf("Using external EAX Manager (" EXTERNAL_EAXMAN ")\n");
+				return true;
+			}
+			Sys_UnloadLibrary(s_hEAXManInst);
+			s_hEAXManInst = NULL;
+		}
+		Com_Printf(S_COLOR_YELLOW "Failed to load " EXTERNAL_EAXMAN ", using EalMan instead\n");
+	}
+
+	if (EaxManagerCreate(&s_lpEAXManager) != EM_OK)
+		return false;
+
+	Com_Printf("Using EalMan EAX Manager\n");
+	return true;
+}
+
+/*
 	Initialize the EAX Manager
 */
 void InitEAXManager()
@@ -5425,10 +5468,8 @@ void InitEAXManager()
 	// If we have detected EAX support, initialize the EAX Manager.
 	if (s_bEAX)
 	{
-		if (EaxManagerCreate(&s_lpEAXManager)==EM_OK)
+		if (CreateEAXManager())
 		{
-			Com_Printf("Using EalMan EAX Manager\n");
-
 			// Configure our EAX 4.0 Effect Slots
 			s_NumFXSlots = 0;
 			for (i = 0; i < EAX_MAX_FXSLOTS; i++)
@@ -5498,6 +5539,12 @@ void ReleaseEAXManager()
 		s_lpEAXManager->Release();
 		s_lpEAXManager = NULL;
 	}
+
+	if (s_hEAXManInst)
+	{
+		Sys_UnloadLibrary(s_hEAXManInst);
+		s_hEAXManInst = NULL;
+	}
 }
 
 /*
@@ -5507,11 +5554,12 @@ bool LoadEALFile(char *szEALFilename)
 {
 	char		*ealData = NULL;
 	HRESULT		hr;
-	long		i, j, lID, lEnvID;
+	long		i, j;
+	int32_t		lID, lEnvID;
 	EMPOINT		EMPoint;
 	char		szAperture[128];
 	char		szFullEALFilename[MAX_QPATH];
-	long		lNumInst, lNumInstA, lNumInstB;
+	int32_t		lNumInst, lNumInstA, lNumInstB;
 	bool		bLoaded = false;
 	bool		bValid = true;
 	int			result;
@@ -5815,7 +5863,8 @@ void UpdateEAXListener()
 	EMPOINT ListPos, ListOri;
 	EMPOINT EMAperture;
 	EMPOINT EMSourcePoint;
-	long lID, lSourceID, lApertureNum;
+	int32_t lID, lSourceID;
+	long lApertureNum;
 	int i, j, k;
 	float flDistance, flNearest;
 	EAXREVERBPROPERTIES Reverb;
@@ -6272,7 +6321,7 @@ void UpdateEAXBuffer(channel_t *ch)
 	EAXOBSTRUCTIONPROPERTIES eaxOBProp;
 	EAXOCCLUSIONPROPERTIES eaxOCProp;
 	int i;
-	long lSourceID;
+	int32_t lSourceID;
 
 	// If EAX Manager is not initialized, or there is no EAX support, or the listener
 	// is underwater, return
