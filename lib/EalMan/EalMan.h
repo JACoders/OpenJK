@@ -18,11 +18,13 @@ private:
 
     /* file size in bytes */
     size_t   m_fileSize{};
+    /* API guard */
+    bool     m_empty{true};
 
     int32_t getIndexIDfromBSP(
         int32_t&        idx,
         const EMPoint   pos
-    ) const;
+    ) const noexcept;
 
     int32_t computeDiffraction(
         const EMPoint&   listener,
@@ -31,7 +33,7 @@ private:
         const uint32_t   boxSide,
         const EMPoint&   boxMin,
         const EMPoint&   boxMax
-        ) const;
+        ) const noexcept;
 
     template <typename T>
     int32_t ReadArrayData(
@@ -60,13 +62,15 @@ private:
             );
 
     int32_t EalObstacleAttributes(
-            std::istream&   file,
-            uint32_t&       bytesRead
+            std::istream&                                           file,
+            std::bitset<static_cast<uint32_t>(FourCCreq::COUNT)>&   reqFourCC,
+            uint32_t&                                               bytesRead
             );
 
     int32_t EalSourceAttributes(
-            std::istream&   file,
-            uint32_t&       bytesRead
+            std::istream&                                           file,
+            std::bitset<static_cast<uint32_t>(FourCCreq::COUNT)>&   reqFourCC,
+            uint32_t&                                               bytesRead
             );
 
     int32_t EalGeometryAttributes(
@@ -113,7 +117,7 @@ private:
             const std::string&          name,
             int32_t&                    id,
             std::vector<std::string>&   dataset
-            ) const;
+            ) const noexcept;
 
     template <typename T>
     int32_t GetAttributes(
@@ -121,21 +125,21 @@ private:
             const int32_t     length,
             T&                attributes,
             std::vector<T>&   dataset
-            ) const;
+            ) const noexcept;
 
     int32_t ParseDataSet(
             std::istream&   file
             );
 
-    inline bool isGDFMdataPlausible() const;
-    inline bool isDEFLdataPlausible() const;
-    inline bool isDEFEdataPlausible() const;
-    inline bool isDEFSdataPlausible() const;
-    inline bool isDEFMdataPlausible() const;
-    bool isLISPdataPlausible() const;
-    bool isMATAdataPlausible() const;
-    bool isSRCAdataPlausible() const;
-    bool isGEMAdataPlausible() const;
+    inline bool isGDFMdataPlausible() const noexcept;
+    inline bool isDEFLdataPlausible() const noexcept;
+    inline bool isDEFEdataPlausible() const noexcept;
+    inline bool isDEFSdataPlausible() const noexcept;
+    inline bool isDEFMdataPlausible() const noexcept;
+    bool isLISPdataPlausible() const noexcept;
+    bool isMATAdataPlausible() const noexcept;
+    bool isSRCAdataPlausible() const noexcept;
+    bool isGEMAdataPlausible() const noexcept;
     bool hasInfiniteLoop() const;
 
 public:
@@ -147,12 +151,12 @@ public:
      *
      * @param sizeDataSet [out] Size in bytes of currently loaded dataset.
      * @param flags [in] Flags, reserved for future use.
-     * @return EM_OK
+     * @return EM_OK, EM_INSTANCENOTFOUND
      */
     int32_t GetDataSetSize(
             uint32_t&        sizeDataSet,
             const uint32_t   flags
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief method loads an eal file into EalManager and sets it up for usage
@@ -190,47 +194,47 @@ public:
      * @brief gets the listener attributes from the loaded eal dataset
      *
      * @param lstAttributes [out] Listener attribute structure, use this structure to set DirectSound3D Listener properties
-     * @return EM_OK
+     * @return EM_OK, EM_INSTANCENOTFOUND
      */
     int32_t GetListenerAttributes(
             ListenerAttributes&   lstAttributes
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief returns the ID for a source given its name
      *
      * @param srcName [in] name of source to get ID for
      * @param srcID [out] ID to use for source
-     * @return EM_OK, EM_IDNOTFOUND
+     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND
      */
     int32_t GetSourceID(
             const std::string&   srcName,
             int32_t&             srcID
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief gets the attributes for a source given its ID
      *
      * @param srcID [in] ID to use for source
      * @param srcAttributes [out] Source attribute structure; Use this structure to set DirectSound3D Buffer properties
-     * @return EM_OK, EM_INVALIDID
+     * @return EM_OK, EM_INVALIDID, EM_INSTANCENOTFOUND
      */
     int32_t GetSourceAttributes(
             const int32_t       srcID,
             SourceAttributes&   srcAttributes
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief gets the number of instances for a source ID
      *
      * @param srcID [in] ID to use for source
      * @param srcInstances [out] Number of instances of the source placed in this geometry set
-     * @return EM_OK, EM_INVALIDID
+     * @return EM_OK, EM_INVALIDID, EM_INSTANCENOTFOUND
      */
     int32_t GetSourceNumInstances(
             const int32_t   srcID,
             int32_t&        srcInstances
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief gets the 3D position of an instance for a source ID
@@ -244,67 +248,67 @@ public:
             const int32_t   srcID,
             const int32_t   srcInstance,
             EMPoint&        posInstance
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief returns the ID for an environment given its name
      *
      * @param envName [in] name of environment to get ID for
      * @param envID [out] ID to use for environment
-     * @return EM_OK, EM_IDNOTFOUND
+     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND
      */
     int32_t GetEnvironmentID(
             const std::string&   envName,
             int32_t&             envID
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief gets the attributes for an environment given its ID
      *
      * @param envID [in] ID to use for environment
      * @param envAttributes [out] Environment attribute structure; Use this structure to set DirectSound3D EAXListener properties
-     * @return EM_OK, EM_INVALIDID
+     * @return EM_OK, EM_INVALIDID, EM_INSTANCENOTFOUND
      */
     int32_t GetEnvironmentAttributes(
             const int32_t            envID,
             EAXListenerProperties&   envAttributes
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief returns the ID for a material given its name
      *
      * @param matName [in] name of material to get ID for
      * @param matID [out] ID to use for material
-     * @return EM_OK, EM_IDNOTFOUND
+     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND
      */
     int32_t GetMaterialID(
             const std::string&   matName,
             int32_t&             matID
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief gets the attributes for a material given its ID
      *
      * @param matID [in] ID to use for material
      * @param matAttributes [out] Material attribute structure; Use this structure to set DirectSound3D EAXBuffer properties
-     * @return EM_OK, EM_INVALIDID
+     * @return EM_OK, EM_INVALIDID, EM_INSTANCENOTFOUND
      */
     int32_t GetMaterialAttributes(
             const int32_t         matID,
             MaterialAttributes&   matAttributes
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief returns the ID for a geometry set given its name, because a single eal dataset can contain multiple geometry sets
      *
      * @param geomName [in] name of geometry set to get ID for
      * @param geomID [out] ID to use for geometry set
-     * @return EM_OK, EM_IDNOTFOUND
+     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND
      */
     int32_t GetGeometrySetID(
             const std::string&   geomName,
             int32_t&             geomID
-            ) const;
+            ) const noexcept;
 
     /**
      * @brief returns the ID for the environment in which the listener is currently located
@@ -313,14 +317,14 @@ public:
      * @param lstPos [in] Current position of 3D listener
      * @param envID [out] ID to use for current environment
      * @param flags [in] Flags to use while getting attributes - EMFLAG_LOCKPOSITION saves the lstPos for subsequent use in GetSourceDynamicAttributes()
-     * @return EM_OK, EM_IDNOTFOUND
+     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND
      */
     int32_t GetListenerDynamicAttributes(
             const int32_t    geomID,
             const EMPoint&   lstPos,
             int32_t&         envID,
             const uint32_t   flags
-            );
+            ) noexcept;
 
     /**
      * @brief returns the attributes that change dynamically for a source, given a geometry set and its position
@@ -334,7 +338,7 @@ public:
      * @param srcOcclusionRM [out] Source occlusion room ratio attribute; Use this value to set DirectSound3D Buffer properties
      * @param virtPos [out] Virtual position to use for positioning sound (currently not implemented)
      * @param flags [in] Flags (currently unused)
-     * @return EM_OK, EM_IDNOTFOUND
+     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND
      */
     int32_t GetSourceDynamicAttributes(
             const int32_t    geomID,
@@ -346,7 +350,7 @@ public:
             float&           srcOcclusionRM,
             EMPoint&         virtPos,
             const uint32_t   flags
-            );
+            ) noexcept;
 
 #if EAXMANVERSION == 3
     /**
@@ -355,7 +359,7 @@ public:
      * @param srcID [in] environment ID, whose name is to be searched for
      * @param envName [out] environment name
      * @param maxNameSize [in] maximum name size (currently unused)
-     * @return EM_OK, EM_INVALIDID
+     * @return EM_OK, EM_INVALIDID, EM_INSTANCENOTFOUND
      */
     int32_t GetEnvironmentName(
             const int32_t    envID,

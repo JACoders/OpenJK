@@ -13,7 +13,7 @@
 
 inline static uint32_t to_u32_le(
     const std::array<char, 4>&   a
-    )
+    ) noexcept
 {
     return (uint32_t(static_cast<uint8_t>(a[0]))       ) |
            (uint32_t(static_cast<uint8_t>(a[1])) <<  8 ) |
@@ -28,7 +28,7 @@ inline static float scalarProduct(
     float   bX,
     float   bY,
     float   bZ
-    )
+    ) noexcept
 {
     return (aX * bX + aY * bY + aZ * bZ);
 }
@@ -37,7 +37,7 @@ inline static bool isInFront(
     const EMPoint   point,
     const EMPoint   base,
     const EMPoint   normal
-    )
+    ) noexcept
 {
     /*
      * EaxMan.dll selects Front if scalarProduct >= 0 and Back otherwise
@@ -61,15 +61,13 @@ static bool getIntersectionPoint(
     const EMPoint   coordPlaneBase,
     const EMPoint   vecPlaneNormal,
     EMPoint&        intersection
-    )
+    ) noexcept
 {
     intersection = {};
     float denominator =
               (coordPointB.fX - coordPointA.fX) * vecPlaneNormal.fX
             + (coordPointB.fY - coordPointA.fY) * vecPlaneNormal.fY
             + (coordPointB.fZ - coordPointA.fZ) * vecPlaneNormal.fZ;
-
-    if (std::fpclassify(denominator) == FP_ZERO) { return false; }
 
     float partB = (
             (
@@ -79,6 +77,8 @@ static bool getIntersectionPoint(
             ) / ( denominator )
         );
     float partA = 1.0f - partB;
+
+    if (!std::isfinite(partB)) { return false; }
 
     intersection.fX = partA * coordPointA.fX + partB * coordPointB.fX;
     intersection.fY = partA * coordPointA.fY + partB * coordPointB.fY;
@@ -91,7 +91,7 @@ static bool isIntersectInsideDiffbox(
     const uint32_t   boxSide,
     const EMPoint&   dbMin,
     const EMPoint&   dbMax
-    )
+    ) noexcept
 {
     switch (boxSide)
     {
@@ -141,11 +141,13 @@ static bool isIntersectInsideDiffbox(
 
 static void normalize(
     EMPoint&   v
-    )
+    ) noexcept
 {
     float len = sqrtf(scalarProduct(v.fX, v.fY, v.fZ, v.fX, v.fY, v.fZ));
 
-    if (std::fpclassify(len) != FP_ZERO)
+    if (std::isfinite(len)
+        && std::fpclassify(len) != FP_ZERO
+        )
     {
         v.fX /= len;
         v.fY /= len;
@@ -156,7 +158,7 @@ static void normalize(
 static bool compareStringCaseInvariant(
     const std::string&   left,
     const std::string&   right
-    )
+    ) noexcept
 {
     if (left.size() != right.size()) { return false; }
 
@@ -172,7 +174,7 @@ static bool compareStringCaseInvariant(
 int32_t EalMan::getIndexIDfromBSP(
     int32_t&        idx,
     const EMPoint   pos
-    ) const
+    ) const noexcept
 {
     SplitNode node{};
     uint32_t child = m_data->gemaStartID;
@@ -202,7 +204,7 @@ int32_t EalMan::computeDiffraction(
     const uint32_t   boxSide,
     const EMPoint&   boxMin,
     const EMPoint&   boxMax
-    ) const
+    ) const noexcept
 {
     EMPoint edgePoint = intersection;
 
@@ -296,6 +298,10 @@ int32_t EalMan::computeDiffraction(
         if (angle < anglemax)
         {
             float a = static_cast<float>(m_data->gdfm.MaxAttenuation) * angle / anglemax;
+            if (!std::isfinite(a)
+                || a < static_cast<float>(INT32_MIN)
+                || a >= static_cast<float>(INT32_MAX)
+                ) { return INT32_MIN; }
             return static_cast<int32_t>(a);
         }
     }
@@ -381,7 +387,7 @@ int32_t EalMan::ReadArrayData(
 
     dest.resize(count);
     if (!file.read(reinterpret_cast<char*>(dest.data()), dest.size() * sizeof(T))) { return toInt(EalError::FileInvalid); }
-    bytesRead += static_cast<uint32_t>(dest.size()) * sizeof(T);
+    bytesRead += static_cast<uint32_t>(dest.size() * sizeof(T));
     return toInt(EalError::OK);
 }
 /*
@@ -461,9 +467,9 @@ int32_t EalMan::EalList(
     if (to_u32_le(fourCC) == static_cast<uint32_t>(FourCC::ENVP))
     { return EalEnvironmentAttributes(file, reqFourCC, bytesRead); }
     if (to_u32_le(fourCC) == static_cast<uint32_t>(FourCC::MATP))
-    { return EalObstacleAttributes(file, bytesRead); }
+    { return EalObstacleAttributes(file, reqFourCC, bytesRead); }
     if (to_u32_le(fourCC) == static_cast<uint32_t>(FourCC::SRCP))
-    { return EalSourceAttributes(file, bytesRead); }
+    { return EalSourceAttributes(file, reqFourCC, bytesRead); }
     if (to_u32_le(fourCC) == static_cast<uint32_t>(FourCC::GEMP))
     { return EalGeometryAttributes(file, reqFourCC, bytesRead); }
 
@@ -505,6 +511,7 @@ int32_t EalMan::ReadNamsChunk(
         if (nams.fourCC != FourCC::NAMS) { return toInt(EalError::FileInvalid); }
     }
 
+    dest.clear(); // reading other data replaces existing ones, so names should not append but replace as well
     dest.reserve(dest.size() + count);
     for (uint32_t i = 0; i < count; i++)
     {
@@ -586,6 +593,7 @@ int32_t EalMan::ReadGemaChunk(
         || readNumber(file, nrLeaves, bytesRead) != toInt(EalError::OK))
     { return toInt(EalError::FileInvalid); }
 
+    if (nrEnvs >= static_cast<uint32_t>(INT16_MAX) ) { return toInt(EalError::FileInvalid); } // envMatrix squares this number; INT16_MAX (not UINT16_MAX) because each entry has 4 bytes
     const uint32_t envMatrixSize = (nrEnvs + 1) * (nrEnvs + 1);
 
     if (nrSrcs > 0) // sources are optional
@@ -645,9 +653,11 @@ int32_t EalMan::GetID(
     const std::string&          name,
     int32_t&                    id,
     std::vector<std::string>&   dataset
-    ) const
+    ) const noexcept
 {
     id = {};
+    if (name.size() < 1 || name.size() > 32) { return toInt(EalError::IdNotFound); }
+
     if (!dataset.empty())
     {
 #ifdef CASESENSITIVE
@@ -674,7 +684,7 @@ int32_t EalMan::GetAttributes(
     const int32_t     length,
     T&                attributes,
     std::vector<T>&   dataset
-    ) const
+    ) const noexcept
 {
     attributes = {};
     if (id < 0 || id >= length) { return toInt(EalError::InvalidId); }
@@ -692,62 +702,123 @@ int32_t EalMan::EalEnvironmentAttributes(
 {
     uint32_t nums{};
     const int32_t res = ReadNumsChunk(file, nums, bytesRead);
-    if (res != toInt(EalError::OK))
-    { return res; }
-    m_data->nrEnvironments = nums;
-    if (m_data->nrEnvironments > 0)
-    {
-        if (ReadNamsChunk(file, m_data->nrEnvironments, m_data->envNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
-        reqFourCC.set(static_cast<uint32_t>(FourCCreq::ENVP_NAMS));
+    if (res != toInt(EalError::OK)) { return res; }
+    if (nums > (static_cast<uint32_t>(m_fileSize) - bytesRead) / (32 + sizeof(EAXListenerProperties))) { return toInt(EalError::FileInvalid); }
 
-        if (ReadDataChunk(file, m_data->nrEnvironments, FourCC::LISP, m_data->environments, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
-        reqFourCC.set(static_cast<uint32_t>(FourCCreq::ENVP_LISP));
-        if (!isLISPdataPlausible()) { return toInt(EalError::FileInvalid); }
+    /* gema chunk data plausibility relies on a known and fixed nrEnvironments, so this can't be changed after the gema chunk was parsed */
+    if (!reqFourCC.test(static_cast<uint32_t>(FourCCreq::GEMP_GEMA)))
+    {
+        m_data->nrEnvironments = nums;
+        if (m_data->nrEnvironments > 0)
+        {
+            if (ReadNamsChunk(file, m_data->nrEnvironments, m_data->envNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+            reqFourCC.set(static_cast<uint32_t>(FourCCreq::ENVP_NAMS));
+
+            if (ReadDataChunk(file, m_data->nrEnvironments, FourCC::LISP, m_data->environments, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+            reqFourCC.set(static_cast<uint32_t>(FourCCreq::ENVP_LISP));
+            if (!isLISPdataPlausible()) { return toInt(EalError::FileInvalid); }
+        }
     }
+    else // skip this chunk
+    {
+        /* NAMS chunk: 8 bytes chunk + 32 bytes each string */
+        const uint32_t namsSize = 8 + nums * 32;
+        file.ignore(static_cast<std::streamsize>(namsSize));
+        bytesRead += namsSize;
+        /* LISP chunk: 8 bytes chunk + EAXListenerProperties array */
+        const uint32_t lispSize = 8 + nums * sizeof(EAXListenerProperties);
+        file.ignore(static_cast<std::streamsize>(lispSize));
+        bytesRead += lispSize;
+    }
+
     return toInt(EalError::OK);
 }
 
 int32_t EalMan::EalObstacleAttributes(
-    std::istream&   file,
-    uint32_t&       bytesRead
+    std::istream&                                           file,
+    std::bitset<static_cast<uint32_t>(FourCCreq::COUNT)>&   reqFourCC,
+    uint32_t&                                               bytesRead
     )
 {
     uint32_t nums{};
     const int32_t res = ReadNumsChunk(file, nums, bytesRead);
-    if (res != toInt(EalError::OK))
-    { return res; }
-    m_data->nrObstacles = nums;
-    if (m_data->nrObstacles > 0)
-    {
-        if (ReadNamsChunk(file, m_data->nrObstacles, m_data->obsNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+    if (res != toInt(EalError::OK)) { return res; }
+    if (nums > (static_cast<uint32_t>(m_fileSize) - bytesRead) / (32 + sizeof(MaterialAttributes))) { return toInt(EalError::FileInvalid); }
 
-        if (ReadDataChunk(file, m_data->nrObstacles, FourCC::MATA, m_data->obstacles, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
-        if (!isMATAdataPlausible()) { return toInt(EalError::FileInvalid); }
+    /* gema chunk data plausibility relies on a known and fixed nrObstacles, so this can't be changed after the gema chunk was parsed */
+    if (!reqFourCC.test(static_cast<uint32_t>(FourCCreq::GEMP_GEMA)))
+    {
+        m_data->nrObstacles = nums;
+        if (m_data->nrObstacles > 0)
+        {
+            if (ReadNamsChunk(file, m_data->nrObstacles, m_data->obsNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+
+            if (ReadDataChunk(file, m_data->nrObstacles, FourCC::MATA, m_data->obstacles, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+            if (!isMATAdataPlausible()) { return toInt(EalError::FileInvalid); }
+        }
+        reqFourCC.set(static_cast<uint32_t>(FourCCreq::MATP_NAMS));
+        reqFourCC.set(static_cast<uint32_t>(FourCCreq::MATP_MATA));
     }
+    else // skip this chunk
+    {
+        /* NAMS chunk: 8 bytes chunk + 32 bytes each string */
+        const uint32_t namsSize = 8 + nums * 32;
+        file.ignore(static_cast<std::streamsize>(namsSize));
+        bytesRead += namsSize;
+        /* MATA chunk: 8 bytes chunk + MaterialAttributes array */
+        const uint32_t mataSize = 8 + nums * sizeof(MaterialAttributes);
+        file.ignore(static_cast<std::streamsize>(mataSize));
+        bytesRead += mataSize;
+    }
+
     return toInt(EalError::OK);
 }
 
 int32_t EalMan::EalSourceAttributes(
-    std::istream&   file,
-    uint32_t&       bytesRead
+    std::istream&                                           file,
+    std::bitset<static_cast<uint32_t>(FourCCreq::COUNT)>&   reqFourCC,
+    uint32_t&                                               bytesRead
     )
 {
     uint32_t nums{};
     const int32_t res = ReadNumsChunk(file, nums, bytesRead);
-    if (res != toInt(EalError::OK))
-    { return res; }
-    m_data->nrSources = nums;
-    if (m_data->nrSources > 0)
+    if (res != toInt(EalError::OK)) { return res; }
+    if (nums > (static_cast<uint32_t>(m_fileSize) - bytesRead) / (32 + sizeof(SourceAttributes))) { return toInt(EalError::FileInvalid); }
+
+    /* gema chunk data plausibility relies on a known and fixed nrSources, so this can't be changed after the gema chunk was parsed */
+    if (!reqFourCC.test(static_cast<uint32_t>(FourCCreq::GEMP_GEMA)))
     {
-        if (ReadNamsChunk(file, m_data->nrSources, m_data->srcNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+        m_data->nrSources = nums;
+        if (m_data->nrSources > 0)
+        {
+            if (ReadNamsChunk(file, m_data->nrSources, m_data->srcNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
 
-        //if (ReadFilsChunk(file, count, m_data->srcFileNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
-        file.ignore(8 + static_cast<std::streamsize>(m_data->nrSources) * 260); // 8 bytes chunk + 260 bytes each string
-		bytesRead += 8 + m_data->nrSources * 260;
+            //if (ReadFilsChunk(file, count, m_data->srcFileNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+            file.ignore(8 + static_cast<std::streamsize>(m_data->nrSources) * 260); // 8 bytes chunk + 260 bytes each string
+		    bytesRead += 8 + m_data->nrSources * 260;
 
-        if (ReadDataChunk(file, m_data->nrSources, FourCC::SRCA, m_data->sources, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
-        if (!isSRCAdataPlausible()) { return toInt(EalError::FileInvalid); }
+            if (ReadDataChunk(file, m_data->nrSources, FourCC::SRCA, m_data->sources, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
+            if (!isSRCAdataPlausible()) { return toInt(EalError::FileInvalid); }
+        }
+        reqFourCC.set(static_cast<uint32_t>(FourCCreq::SRCP_NAMS));
+        reqFourCC.set(static_cast<uint32_t>(FourCCreq::SRCP_SRCA));
     }
+    else // skip this chunk
+    {
+        /* NAMS chunk: 8 bytes chunk + 32 bytes each string */
+        const uint32_t namsSize = 8 + nums * 32;
+        file.ignore(static_cast<std::streamsize>(namsSize));
+        bytesRead += namsSize;
+        /* FILS chunk: 8 bytes chunk + 260 bytes each string */
+        const uint32_t filsSize = 8 + nums * 260;
+        file.ignore(static_cast<std::streamsize>(filsSize));
+        bytesRead += filsSize;
+        /* SRCA chunk: 8 bytes chunk + SourceAttributes array */
+        const uint32_t srcaSize = 8 + nums * sizeof(SourceAttributes);
+        file.ignore(static_cast<std::streamsize>(srcaSize));
+        bytesRead += srcaSize;
+    }
+
     return toInt(EalError::OK);
 }
 
@@ -757,10 +828,17 @@ int32_t EalMan::EalGeometryAttributes(
     uint32_t&                                               bytesRead
     )
 {
+    /* gema chunk data plausibility relies on a known and fixed constants of other chunks, therefore they must be parsed already */
+    if (!reqFourCC.test(static_cast<uint32_t>(FourCCreq::ENVP_LISP))
+        || !reqFourCC.test(static_cast<uint32_t>(FourCCreq::SRCP_SRCA))
+        || !reqFourCC.test(static_cast<uint32_t>(FourCCreq::MATP_MATA))
+        )
+    { return toInt(EalError::FileInvalid); }
+
     uint32_t nums{};
     const int32_t res = ReadNumsChunk(file, nums, bytesRead);
-    if (res != toInt(EalError::OK))
-    { return res; }
+    if (res != toInt(EalError::OK)) { return res; }
+    if (nums > (static_cast<uint32_t>(m_fileSize) - bytesRead) / 32) { return toInt(EalError::FileInvalid); }
     if (nums > 0)
     {
         if (ReadNamsChunk(file, nums, m_data->geoNames, bytesRead) != toInt(EalError::OK)) { return toInt(EalError::FileInvalid); }
@@ -776,19 +854,19 @@ int32_t EalMan::EalGeometryAttributes(
     return toInt(EalError::OK);
 }
 
-inline bool EalMan::isGDFMdataPlausible() const
+inline bool EalMan::isGDFMdataPlausible() const noexcept
 {
     return std::isfinite(m_data->gdfm.LFRatio);
 }
 
-inline bool EalMan::isDEFLdataPlausible() const
+inline bool EalMan::isDEFLdataPlausible() const noexcept
 {
     return std::isfinite(m_data->defListener.fDistanceFactor)
             && std::isfinite(m_data->defListener.fRolloffFactor)
             && std::isfinite(m_data->defListener.fDopplerFactor);
 }
 
-inline bool EalMan::isDEFEdataPlausible() const
+inline bool EalMan::isDEFEdataPlausible() const noexcept
 {
 #if EAXMANVERSION == 3
     return std::isfinite(m_data->defEnvironment.flEnvironmentSize)
@@ -824,7 +902,7 @@ inline bool EalMan::isDEFEdataPlausible() const
 #endif
 }
 
-inline bool EalMan::isDEFSdataPlausible() const
+inline bool EalMan::isDEFSdataPlausible() const noexcept
 {
 #if EAXMANVERSION == 3
     return std::isfinite(m_data->defSource.fConeXdir)
@@ -856,13 +934,13 @@ inline bool EalMan::isDEFSdataPlausible() const
 }
 
 
-inline bool EalMan::isDEFMdataPlausible() const
+inline bool EalMan::isDEFMdataPlausible() const noexcept
 {
     return std::isfinite(m_data->defObstacle.fLFRatio)
             && std::isfinite(m_data->defObstacle.fRoomRatio);
 }
 
-bool EalMan::isLISPdataPlausible() const
+bool EalMan::isLISPdataPlausible() const noexcept
 {
     bool plausible{true};
     for (const EAXListenerProperties& lp : m_data->environments)
@@ -907,7 +985,7 @@ bool EalMan::isLISPdataPlausible() const
     return plausible;
 }
 
-bool EalMan::isMATAdataPlausible() const
+bool EalMan::isMATAdataPlausible() const noexcept
 {
     bool plausible{true};
     for (const MaterialAttributes& ma : m_data->obstacles)
@@ -920,7 +998,7 @@ bool EalMan::isMATAdataPlausible() const
     return plausible;
 }
 
-bool EalMan::isSRCAdataPlausible() const
+bool EalMan::isSRCAdataPlausible() const noexcept
 {
     bool plausible{true};
     for (const SourceAttributes& sa : m_data->sources)
@@ -960,7 +1038,7 @@ bool EalMan::isSRCAdataPlausible() const
     return plausible;
 }
 
-bool EalMan::isGEMAdataPlausible() const
+bool EalMan::isGEMAdataPlausible() const noexcept
 {
     bool plausible{true};
     plausible = plausible
@@ -1040,7 +1118,7 @@ bool EalMan::isGEMAdataPlausible() const
     for (const Zone& zone : m_data->gemaBSPouterNodes)
     {
         plausible = plausible
-                && (zone.indexEnvID >= static_cast<int32_t>(EMFLAG_IDNONE))
+                && (zone.indexEnvID >= static_cast<int32_t>(EMFLAG_IDDEFAULT))
                 && (zone.indexEnvID < static_cast<int32_t>(m_data->gemaNrEnvIDs))
                 ;
     }
@@ -1119,8 +1197,14 @@ EalMan::~EalMan() = default;
 int32_t EalMan::GetDataSetSize(
     uint32_t&        sizeDataSet,
     const uint32_t   /* flags */
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        sizeDataSet = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     size_t memsize = sizeof(EalData);
 
     memsize += m_data->envNames.capacity() * sizeof(std::string);
@@ -1141,7 +1225,7 @@ int32_t EalMan::GetDataSetSize(
     memsize += m_data->geomFileNames.capacity() * sizeof(std::string);
     for (auto& s : m_data->geomFileNames) { memsize += s.capacity(); }
     */
-    memsize += m_data->environments.capacity() * sizeof(ListenerAttributes);
+    memsize += m_data->environments.capacity() * sizeof(EAXListenerProperties);
     memsize += m_data->obstacles.capacity() * sizeof(MaterialAttributes);
     memsize += m_data->sources.capacity() * sizeof(SourceAttributes);
 
@@ -1170,7 +1254,9 @@ int32_t EalMan::LoadDataSet(
     std::ifstream file(filename, std::ios::binary);
     if (!file.is_open()) { return toInt(EalError::FileNotFound); }
 
-    return ParseDataSet(file);
+    const int32_t res = ParseDataSet(file);
+    if (res != toInt(EalError::OK)) { FreeDataSet(0); }
+    return res;
 }
 
 int32_t EalMan::LoadDataSetFromMemory(
@@ -1181,7 +1267,12 @@ int32_t EalMan::LoadDataSetFromMemory(
 
     if (file)
     {
-        if (file.good()) { return ParseDataSet(file); }
+        if (file.good())
+        {
+            const int32_t res = ParseDataSet(file);
+            if (res != toInt(EalError::OK)) { FreeDataSet(0); }
+            return res;
+        }
         else { return toInt(EalError::FileInvalid); }
     }
     else { return toInt(EalError::FileNotFound); }
@@ -1256,6 +1347,7 @@ int32_t EalMan::ParseDataSet(
     /* if (bytesRead != mainChunk.length) { return toInt(EalError::FileInvalid); } */ // test disabled because "DM-Morbias][.eal" has wrong chunk sizes in its data and would fail here
     if (!reqFourCC.all()) { return toInt(EalError::FileInvalid); } // at least one required Chunk could not be parsed
 
+    m_empty = false;
     return toInt(EalError::OK);
 }
 
@@ -1267,14 +1359,21 @@ int32_t EalMan::FreeDataSet(
     m_listenerPosition = {};
     m_listenerEnvIDIndex= {};
     m_fileSize = {};
+    m_empty = true;
 
     return toInt(EalError::OK);
 }
 
 int32_t EalMan::GetListenerAttributes(
     ListenerAttributes&   lstAttributes
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        lstAttributes = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     lstAttributes = m_data->defListener;
     return toInt(EalError::OK);
 }
@@ -1282,18 +1381,28 @@ int32_t EalMan::GetListenerAttributes(
 int32_t EalMan::GetSourceID(
     const std::string&   srcName,
     int32_t&             srcID
-    ) const
+    ) const noexcept
 {
-    srcID = {};
-    if (srcName.size() < 1) { return toInt(EalError::IdNotFound); }
+    if (m_empty)
+    {
+        srcID = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     return GetID(srcName, srcID, m_data->srcNames);
 }
 
 int32_t EalMan::GetSourceAttributes(
     const int32_t       srcID,
     SourceAttributes&   srcAttributes
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        srcAttributes = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     if (srcID == static_cast<int32_t>(EMFLAG_IDDEFAULT))
     {
         srcAttributes = m_data->defSource;
@@ -1305,8 +1414,14 @@ int32_t EalMan::GetSourceAttributes(
 int32_t EalMan::GetSourceNumInstances(
     const int32_t   srcID,
     int32_t&        srcInstances
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        srcInstances = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     srcInstances = {};
     if (srcID < 0 || static_cast<uint32_t>(srcID) >= m_data->nrSources) { return toInt(EalError::InvalidId); }
 
@@ -1319,9 +1434,11 @@ int32_t EalMan::GetSourceInstancePos(
     const int32_t   srcID,
     const int32_t   srcInstance,
     EMPoint&        posInstance
-    ) const
+    ) const noexcept
 {
     posInstance = {};
+    if (m_empty) { return toInt(EalError::InstanceNotFound); }
+
     int32_t srcInst{};
     if (GetSourceNumInstances(srcID, srcInst) != toInt(EalError::OK)) { return toInt(EalError::InvalidId); } // already checks if srcID is valid
     if (srcInstance < 0 || srcInstance >= srcInst) { return toInt(EalError::InstanceNotFound); }
@@ -1345,16 +1462,28 @@ int32_t EalMan::GetSourceInstancePos(
 int32_t EalMan::GetEnvironmentID(
     const std::string&   envName,
     int32_t&             envID
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        envID = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     return GetID(envName, envID, m_data->envNames);
 }
 
 int32_t EalMan::GetEnvironmentAttributes(
     const int32_t            envID,
     EAXListenerProperties&   envAttributes
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        envAttributes = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     if (envID == static_cast<int32_t>(EMFLAG_IDDEFAULT))
     {
         envAttributes = m_data->defEnvironment;
@@ -1366,16 +1495,28 @@ int32_t EalMan::GetEnvironmentAttributes(
 int32_t EalMan::GetMaterialID(
     const std::string&   matName,
     int32_t&             matID
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        matID = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     return GetID(matName, matID, m_data->obsNames);
 }
 
 int32_t EalMan::GetMaterialAttributes(
     const int32_t         matID,
     MaterialAttributes&   matAttributes
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        matAttributes = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     if (matID == static_cast<int32_t>(EMFLAG_IDDEFAULT))
     {
         matAttributes = m_data->defObstacle;
@@ -1387,8 +1528,14 @@ int32_t EalMan::GetMaterialAttributes(
 int32_t EalMan::GetGeometrySetID(
     const std::string&   geomName,
     int32_t&             geomID
-    ) const
+    ) const noexcept
 {
+    if (m_empty)
+    {
+        geomID = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     return GetID(geomName, geomID, m_data->geoNames);
 }
 
@@ -1397,9 +1544,10 @@ int32_t EalMan::GetListenerDynamicAttributes(
     const EMPoint&   lstPos,
     int32_t&         envID,
     const uint32_t   flags
-    )
+    ) noexcept
 {
     envID = {};
+    if (m_empty) { return toInt(EalError::InstanceNotFound); }
     //int32_t length = (int32_t)m_data->geoNames.size();
     //if (geomID < 0 || geomID >= length) { return toInt(EalError::IdNotFound); } // all UT .eal files only have a single geometry set, so the selection is skipped for now
     if (geomID != 0
@@ -1407,9 +1555,9 @@ int32_t EalMan::GetListenerDynamicAttributes(
             || m_data->gemaNrOuterNodes == 0)
     { return toInt(EalError::IdNotFound); }
 
-    if (lstPos.fX < -32768.0f || lstPos.fX > +32768.0f
-            || lstPos.fY < -32768.0f || lstPos.fY > +32768.0f
-            || lstPos.fZ < -32768.0f || lstPos.fZ > +32768.0f)
+    if (!std::isfinite(lstPos.fX) || lstPos.fX < -32768.0f || lstPos.fX > +32768.0f
+            || !std::isfinite(lstPos.fY) || lstPos.fY < -32768.0f || lstPos.fY > +32768.0f
+            || !std::isfinite(lstPos.fZ) || lstPos.fZ < -32768.0f || lstPos.fZ > +32768.0f)
     { return toInt(EalError::IdNotFound); }
 
     int32_t idxEnvID{};
@@ -1444,7 +1592,7 @@ int32_t EalMan::GetSourceDynamicAttributes(
     float&           srcOcclusionRM,
     EMPoint&         virtPos,
     const uint32_t   flags
-    )
+    ) noexcept
 {
     // defaults
     srcObstruction = {0};
@@ -1454,15 +1602,16 @@ int32_t EalMan::GetSourceDynamicAttributes(
     srcOcclusionRM = {0.5f};
     virtPos = srcPos; // not implemented in EAX Manager either
 
+    if (m_empty) { return toInt(EalError::InstanceNotFound); }
     /* int32_t length = static_cast<int32_t>(m_data->geoNames.size()); */ // UT .eal files only have 1 geometry, so skip this
     /* if (geomID < 0 || geomID >= length ) { return toInt(EalError::IdNotFound); } */
     if (geomID != 0
             || m_data->gemaNrEnvIDs == 0)
     { return toInt(EalError::IdNotFound); }
 
-    if (srcPos.fX < -32768.0f || srcPos.fX > +32768.0f
-            || srcPos.fY < -32768.0f || srcPos.fY > +32768.0f
-            || srcPos.fZ < -32768.0f || srcPos.fZ > +32768.0f)
+    if (!std::isfinite(srcPos.fX) || srcPos.fX < -32768.0f || srcPos.fX > +32768.0f
+            || !std::isfinite(srcPos.fY) || srcPos.fY < -32768.0f || srcPos.fY > +32768.0f
+            || !std::isfinite(srcPos.fZ) || srcPos.fZ < -32768.0f || srcPos.fZ > +32768.0f)
     { return toInt(EalError::IdNotFound); }
 
     int32_t src_EnvIDIndex = static_cast<int32_t>(EMFLAG_IDDEFAULT);
@@ -1700,6 +1849,12 @@ int32_t EalMan::GetEnvironmentName(
     const uint32_t   /* maxNameSize */
     ) const
 {
+    if (m_empty)
+    {
+        envName = {};
+        return toInt(EalError::InstanceNotFound);
+    }
+
     if (envID < 0 || static_cast<uint32_t>(envID) >= m_data->nrEnvironments) { return toInt(EalError::InvalidId); }
     envName = m_data->envNames[envID];
     return toInt(EalError::OK);
