@@ -616,6 +616,9 @@ void RB_UpdateVBOs(unsigned int attribBits)
 	{
 		R_NewFrameSync();
 		RE_BeginFrame(tr.refdef.stereoFrame);
+		currentFrame = backEndData->currentFrame;
+		frameVbo = currentFrame->dynamicVbo;
+		frameIbo = currentFrame->dynamicIbo;
 	}
 	
 	// update the default VBO
