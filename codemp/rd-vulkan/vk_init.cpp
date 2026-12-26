@@ -535,12 +535,18 @@ void vk_initialize( void )
 		vk.msaaActive = qtrue;
 
 	// MSAA
-	vkMaxSamples = MIN( props.limits.sampledImageColorSampleCounts, props.limits.sampledImageDepthSampleCounts);
+	vkMaxSamples = props.limits.framebufferColorSampleCounts &
+		props.limits.framebufferDepthSampleCounts &
+		props.limits.sampledImageColorSampleCounts &
+		props.limits.sampledImageDepthSampleCounts;
+	if ( vkMaxSamples == 0 ) {
+		vkMaxSamples = VK_SAMPLE_COUNT_1_BIT;
+	}
 
 	if ( vk.msaaActive ) {
 		VkSampleCountFlags mask = vkMaxSamples;
 		vkSamples = MAX( log2pad( r_ext_multisample->integer, 1 ), VK_SAMPLE_COUNT_2_BIT );
-		while ( vkSamples > mask )
+		while ( vkSamples > VK_SAMPLE_COUNT_1_BIT && !( vkSamples & mask ) )
 			vkSamples >>= 1;
 	}
 	else {
@@ -568,7 +574,9 @@ void vk_initialize( void )
 		vk.refractionActive = qtrue;
 
 	// Screenmap
-	vk.screenMapSamples = MIN(vkMaxSamples, VK_SAMPLE_COUNT_4_BIT);
+	vk.screenMapSamples = VK_SAMPLE_COUNT_4_BIT;
+	while ( vk.screenMapSamples > VK_SAMPLE_COUNT_1_BIT && !( vk.screenMapSamples & vkMaxSamples ) )
+		vk.screenMapSamples >>= 1;
 	vk.screenMapWidth = (float)glConfig.vidWidth / 16.0;
 	vk.screenMapHeight = (float)glConfig.vidHeight / 16.0;	
 

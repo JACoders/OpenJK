@@ -384,7 +384,7 @@ void ResampleTexture( unsigned *in, int inwidth, int inheight, unsigned *out,
     if (outwidth > 2048)
         ri.Error(ERR_DROP, "ResampleTexture: max width");
 
-    fracstep = inwidth * 0x10000 / outwidth;
+    fracstep = (unsigned)( (uint64_t)(unsigned)inwidth * 0x10000ULL / (unsigned)outwidth );
 
     frac = fracstep >> 2;
     for (i = 0; i < outwidth; i++) {

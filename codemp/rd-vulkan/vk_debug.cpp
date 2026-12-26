@@ -182,6 +182,9 @@ Draws triangle outlines for debugging
 void DrawTris( const shaderCommands_t *pInput){
     uint32_t pipeline;
 
+	if ( !vk.fillModeNonSolid )
+		return;
+
 	if (tess.numIndexes == 0)
 		return;
 

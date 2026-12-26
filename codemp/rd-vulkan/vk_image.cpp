@@ -218,8 +218,8 @@ void vk_texture_mode( const char *string, const qboolean init ) {
 		// Queued file images enter the pool before their GPU creation/commit.
 		// They own no sampler yet. Their eventual descriptor assignment uses
 		// the current global filter settings, including resident-cache reuse.
-		if (img->descriptor_set == VK_NULL_HANDLE) {
-			ri.Printf(PRINT_DEVELOPER, "Vulkan: defer sampler refresh for pending image %s (no descriptor)\n", img->imgName);
+		if (img->descriptor_set == VK_NULL_HANDLE || img->view == VK_NULL_HANDLE) {
+			ri.Printf(PRINT_DEVELOPER, "Vulkan: defer sampler refresh for pending image %s (no descriptor or view)\n", img->imgName);
 			continue;
 		}
 		// Destroying the sampler cache invalidates non-mip descriptors too,
@@ -1273,6 +1273,10 @@ static void vk_assign_image_descriptor(image_t *image, int mip_levels) {
 
 void vk_create_image( image_t *image, int width, int height, int mip_levels ) {
 	VkFormat format = (VkFormat)image->internalFormat;
+
+	if ( image->handle || image->view ) {
+		vk_wait_idle();
+	}
 
 	if ( image->handle ) {
 		qvkDestroyImage( vk.device, image->handle, NULL );

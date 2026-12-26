@@ -928,6 +928,7 @@ typedef struct {
 	qboolean fragmentStores;
 	qboolean dedicatedAllocation;
 	qboolean debugMarkers;
+	qboolean fillModeNonSolid;
 	qboolean wideLines;
 	qboolean clearAttachment;		// requires VK_IMAGE_USAGE_TRANSFER_DST_BIT
 	qboolean swapchainTransferDst;	// optional splash transfer destination

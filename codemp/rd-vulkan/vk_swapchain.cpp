@@ -207,6 +207,10 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
         desc.imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (!vk.fboActive)
         desc.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    // Quake3e uses this condition, but JKA uses splash blitting. use vk.swapchainTransferDst instead
+	//if ( !vk.fboActive && vk.clearAttachment ) {
+	//	desc.imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	//}
 
     desc.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     desc.queueFamilyIndexCount = 0;
@@ -217,6 +221,18 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
     if (!supportedAlpha)
         ri.Error(ERR_FATAL, "Vulkan: surface advertises no composite-alpha mode");
     desc.compositeAlpha = static_cast<VkCompositeAlphaFlagBitsKHR>(supportedAlpha & (~supportedAlpha + 1));
+#ifdef __APPLE__
+	// On macOS, an opaque fullscreen CAMetalLayer enters Direct-to-Display scanout,
+	// which can starve the 3-drawable pool under IMMEDIATE presentation at high
+	// framerates and cause periodic VBlank stalls in nextDrawable. Using a non-opaque
+	// composite alpha keeps presentation composited over the opaque NSWindow backing.
+	if ( present_mode == VK_PRESENT_MODE_IMMEDIATE_KHR ) {
+		if ( surface_caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR )
+			desc.compositeAlpha = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+		else if ( surface_caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR )
+			desc.compositeAlpha = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
+	}
+#endif
     desc.presentMode = present_mode;
     desc.clipped = VK_TRUE;
     desc.oldSwapchain = VK_NULL_HANDLE;

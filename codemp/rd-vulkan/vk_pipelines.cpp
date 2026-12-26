@@ -1225,10 +1225,14 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
     rasterization_state.flags = 0;
     rasterization_state.depthClampEnable = VK_FALSE;
     rasterization_state.rasterizerDiscardEnable = VK_FALSE;
-	if ( def->shader_type == TYPE_DOT )
+	if ( !vk.fillModeNonSolid ) {
+		// Point and line lists use their primitive topology.
+		rasterization_state.polygonMode = VK_POLYGON_MODE_FILL;
+	} else if ( def->shader_type == TYPE_DOT ) {
 	    rasterization_state.polygonMode = VK_POLYGON_MODE_POINT;
-	else
+    } else {
 	    rasterization_state.polygonMode = ( def->state_bits & GLS_POLYMODE_LINE ) ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
+    }
 
     switch ( def->face_culling )
     {
@@ -1523,7 +1527,7 @@ static void vk_create_post_process_pipeline( int program_index, uint32_t width, 
     vertex_input_state.vertexBindingDescriptionCount = 0;
     vertex_input_state.pVertexBindingDescriptions = NULL;
     vertex_input_state.vertexAttributeDescriptionCount = 0;
-    vertex_input_state.pVertexBindingDescriptions = NULL;
+    vertex_input_state.pVertexAttributeDescriptions = NULL;
 
     // vertex shader
     shader_stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -1763,7 +1767,7 @@ static void vk_create_blur_pipeline( char *name, int program_index, uint32_t ind
     vertex_input_state.vertexBindingDescriptionCount = 0;
     vertex_input_state.pVertexBindingDescriptions = NULL;
     vertex_input_state.vertexAttributeDescriptionCount = 0;
-    vertex_input_state.pVertexBindingDescriptions = NULL;
+    vertex_input_state.pVertexAttributeDescriptions = NULL;
 
     // vertex shader
     shader_stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -2217,69 +2221,71 @@ void vk_alloc_persistent_pipelines( void )
     }
 
     // debug pipelines
-    state_bits = GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE;
+    if ( vk.fillModeNonSolid ) {
+        state_bits = GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE;
 
-    vk_debug("Create tris debug pipeline \n");
-    {
-        Com_Memset(&def, 0, sizeof(def));
-        def.state_bits = state_bits;
-        def.shader_type = TYPE_COLOR_WHITE;
-        def.face_culling = CT_FRONT_SIDED;
-        vk.std_pipeline.tris_debug_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
-    }
+        vk_debug("Create tris debug pipeline \n");
+        {
+            Com_Memset(&def, 0, sizeof(def));
+            def.state_bits = state_bits;
+            def.shader_type = TYPE_COLOR_WHITE;
+            def.face_culling = CT_FRONT_SIDED;
+            vk.std_pipeline.tris_debug_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        }
 
-    vk_debug("Create tris mirror debug pipeline \n");
-    {
-        Com_Memset(&def, 0, sizeof(def));
-        def.state_bits = state_bits;
-        def.shader_type = TYPE_COLOR_WHITE;
-        def.face_culling = CT_BACK_SIDED;
-        vk.std_pipeline.tris_mirror_debug_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
-    }
+        vk_debug("Create tris mirror debug pipeline \n");
+        {
+            Com_Memset(&def, 0, sizeof(def));
+            def.state_bits = state_bits;
+            def.shader_type = TYPE_COLOR_WHITE;
+            def.face_culling = CT_BACK_SIDED;
+            vk.std_pipeline.tris_mirror_debug_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        }
 
-    vk_debug("Create tris green debug pipeline \n");
-    {
-        Com_Memset(&def, 0, sizeof(def));
-        def.state_bits = state_bits;
-        def.shader_type = TYPE_COLOR_GREEN;
-        def.face_culling = CT_FRONT_SIDED;
-        vk.std_pipeline.tris_debug_green_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
-    }
+        vk_debug("Create tris green debug pipeline \n");
+        {
+            Com_Memset(&def, 0, sizeof(def));
+            def.state_bits = state_bits;
+            def.shader_type = TYPE_COLOR_GREEN;
+            def.face_culling = CT_FRONT_SIDED;
+            vk.std_pipeline.tris_debug_green_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        }
 
-    vk_debug("Create tris mirror green debug pipeline \n");
-    {
-        Com_Memset(&def, 0, sizeof(def));
-        def.state_bits = state_bits;
-        def.shader_type = TYPE_COLOR_GREEN;
-        def.face_culling = CT_BACK_SIDED;
-        vk.std_pipeline.tris_mirror_debug_green_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
-    }
+        vk_debug("Create tris mirror green debug pipeline \n");
+        {
+            Com_Memset(&def, 0, sizeof(def));
+            def.state_bits = state_bits;
+            def.shader_type = TYPE_COLOR_GREEN;
+            def.face_culling = CT_BACK_SIDED;
+            vk.std_pipeline.tris_mirror_debug_green_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        }
 
-    vk_debug("Create tris red debug pipeline \n");
-    {
-        Com_Memset(&def, 0, sizeof(def));
-        def.state_bits = state_bits;
-        def.shader_type = TYPE_COLOR_RED;
-        def.face_culling = CT_FRONT_SIDED;
-        vk.std_pipeline.tris_debug_red_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
-    }
+        vk_debug("Create tris red debug pipeline \n");
+        {
+            Com_Memset(&def, 0, sizeof(def));
+            def.state_bits = state_bits;
+            def.shader_type = TYPE_COLOR_RED;
+            def.face_culling = CT_FRONT_SIDED;
+            vk.std_pipeline.tris_debug_red_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        }
 
-    vk_debug("Create tris mirror red debug pipeline \n");
-    {
-        Com_Memset(&def, 0, sizeof(def));
-        def.state_bits = state_bits;
-        def.shader_type = TYPE_COLOR_RED;
-        def.face_culling = CT_BACK_SIDED;
-        vk.std_pipeline.tris_mirror_debug_red_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
-    }
+        vk_debug("Create tris mirror red debug pipeline \n");
+        {
+            Com_Memset(&def, 0, sizeof(def));
+            def.state_bits = state_bits;
+            def.shader_type = TYPE_COLOR_RED;
+            def.face_culling = CT_BACK_SIDED;
+            vk.std_pipeline.tris_mirror_debug_red_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        }
 
-    vk_debug("Create normals debug pipeline \n");
-    {
-        Com_Memset(&def, 0, sizeof(def));
-        def.state_bits = GLS_DEPTHMASK_TRUE;
-        def.shader_type = TYPE_SINGLE_TEXTURE;
-        def.primitives = LINE_LIST;
-        vk.std_pipeline.normals_debug_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        vk_debug("Create normals debug pipeline \n");
+        {
+            Com_Memset(&def, 0, sizeof(def));
+            def.state_bits = GLS_DEPTHMASK_TRUE;
+            def.shader_type = TYPE_SINGLE_TEXTURE;
+            def.primitives = LINE_LIST;
+            vk.std_pipeline.normals_debug_pipeline = vk_find_pipeline_ext(0, &def, qfalse);
+        }
     }
 
 

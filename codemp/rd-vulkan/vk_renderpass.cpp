@@ -708,7 +708,11 @@ void vk_begin_render_pass( VkRenderPass renderPass, VkFramebuffer frameBuffer,
 #endif
 
         //render_pass_begin_info.clearValueCount = ARRAY_LEN(clear_values);
-        render_pass_begin_info.clearValueCount = vk.msaaActive ? 3 : 2;
+		if ( vk.renderPassIndex == RENDER_PASS_SCREENMAP ) {
+			render_pass_begin_info.clearValueCount = ( vk.screenMapSamples > VK_SAMPLE_COUNT_1_BIT ) ? 3 : 2;
+		} else {
+			render_pass_begin_info.clearValueCount = vk.msaaActive ? 3 : 2;
+		}
         render_pass_begin_info.pClearValues = clear_values;
 
         vk_world.dirty_depth_attachment = 0;

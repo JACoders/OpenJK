@@ -4760,6 +4760,15 @@ static void FixRenderCommandList( int newShader ) {
 						drawSurf->sort += (1u << QSORT_SHADERNUM_SHIFT);
 					}
 				}
+#ifdef USE_PMLIGHT
+				for ( i = 0; i < ds_cmd->refdef.numLitSurfs; i++ ) {
+					litSurf_t *litSurf = &ds_cmd->refdef.litSurfs[i];
+					sortedIndex = (( litSurf->sort >> QSORT_SHADERNUM_SHIFT ) & SHADERNUM_MASK);
+					if ( sortedIndex >= newShader ) {
+						litSurf->sort += (1u << QSORT_SHADERNUM_SHIFT);
+					}
+				}
+#endif
 				curCmd = (const void *)(ds_cmd + 1);
 				break;
 			}

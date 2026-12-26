@@ -424,7 +424,6 @@ _retry:
 
 	if ( vk.cmd->swapchain_image_acquired && vk.swapchain_images_inited[ vk.cmd->swapchain_image_index ] == qfalse ) {
 		// perform initial swapchain image layout transition
-		vk.swapchain_images_inited[ vk.cmd->swapchain_image_index ] = qtrue;
 		vk_record_image_layout_transition( vk.cmd->command_buffer, vk.swapchain_images[ vk.cmd->swapchain_image_index ],
 			VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, vk.initSwapchainLayout,
 			VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0 );
@@ -533,6 +532,21 @@ static void vk_resize_geometry_buffer( void )
     //VK_CHECK(qvkResetCommandBuffer(vk.cmd->command_buffer, 0);
 
     vk_wait_idle();
+
+	vk.renderPassIndex = RENDER_PASS_MAIN;
+#ifdef USE_UPLOAD_QUEUE
+	vk_wait_staging_buffer();
+	if ( vk.image_uploaded != VK_NULL_HANDLE ) {
+		VkSemaphoreCreateInfo desc;
+		qvkDestroySemaphore( vk.device, vk.image_uploaded2, NULL );
+		desc.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+		desc.pNext = NULL;
+		desc.flags = 0;
+		VK_CHECK( qvkCreateSemaphore( vk.device, &desc, NULL, &vk.image_uploaded2 ) );
+		vk.image_uploaded = VK_NULL_HANDLE;
+	}
+	vk.rendering_finished = VK_NULL_HANDLE;
+#endif
 
     vk_release_geometry_buffers();
 
@@ -742,6 +756,7 @@ void vk_end_frame( void )
     }
 
     vk_frame_check_result(qvkQueueSubmit( vk.queue, 1, &submit_info, vk.cmd->rendering_finished_fence ), "vkQueueSubmit");
+    vk.swapchain_images_inited[ vk.cmd->swapchain_image_index ] = qtrue;
     vk.cmd->waitForFence = qtrue;
 
     // presentation may take undefined time to complete, we can't measure it in a reliable way

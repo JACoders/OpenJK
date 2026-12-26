@@ -753,11 +753,6 @@ static qboolean vk_create_device( VkPhysicalDevice physical_device, int device_i
 
 		qvkGetPhysicalDeviceFeatures(physical_device, &device_features);
 
-		if (device_features.fillModeNonSolid == VK_FALSE) {
-			ri.Printf(PRINT_ERROR, "...fillModeNonSolid feature is not supported\n");
-			return qfalse;
-		}
-
 		queue_desc.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
 		queue_desc.pNext = NULL;
 		queue_desc.flags = 0;
@@ -766,7 +761,11 @@ static qboolean vk_create_device( VkPhysicalDevice physical_device, int device_i
 		queue_desc.pQueuePriorities = &priority;
 
 		Com_Memset(&features, 0, sizeof(features));
-		features.fillModeNonSolid = VK_TRUE;
+		features.fillModeNonSolid = device_features.fillModeNonSolid;
+		vk.fillModeNonSolid = (qboolean)(device_features.fillModeNonSolid != VK_FALSE);
+		if ( !vk.fillModeNonSolid ) {
+			ri.Printf( PRINT_ALL, "...triangle wireframe debug rendering disabled\n" );
+		}
 
 #ifdef _DEBUG
 		if ( device_features.shaderInt64 ) {
