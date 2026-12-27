@@ -814,7 +814,7 @@ void vk_clean_staging_buffer( void )
 }
 
 #ifdef USE_UPLOAD_QUEUE
-static qboolean vk_wait_staging_buffer( void )
+qboolean vk_wait_staging_buffer( void )
 {
 	if ( vk.aux_fence_wait ) {
 		VkResult res = qvkWaitForFences( vk.device, 1, &vk.aux_fence, VK_TRUE, 5 * 1000000000ULL );

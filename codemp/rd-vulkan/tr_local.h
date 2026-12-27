@@ -2634,6 +2634,9 @@ void		vk_upload_image_data( image_t *image, int x, int y, int width, int height,
 void		vk_generate_image_upload_data( image_t *image, byte *data, Image_Upload_Data *upload_data );
 void		vk_create_image( image_t *image, int width, int height, int mip_levels );
 void		vk_clean_staging_buffer( void );
+#ifdef USE_UPLOAD_QUEUE
+qboolean	vk_wait_staging_buffer( void );
+#endif
 
 // ghoul2
 void		RB_TransformBones( const trRefEntity_t *ent, const trRefdef_t *refdef );
