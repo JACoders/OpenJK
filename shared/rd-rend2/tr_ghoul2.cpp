@@ -3734,6 +3734,21 @@ void RB_SurfaceGhoul( CRenderableSurface *surf )
 #ifdef _G2_GORE
 	}
 #endif
+
+	if (r_shadows->integer >= 4 && tr.world && r_pshadowSelfShadowing->integer)
+	{
+		for (int i = 0; i < tr.refdef.num_pshadows; i++)
+		{
+			pshadow_t *shadow = tr.refdef.pshadows + i;
+			trRefEntity_t *shadowEnt = &tr.refdef.entities[shadow->entityNums[0]];
+			if (shadowEnt == backEnd.currentEntity)
+			{
+				tess.pshadowBits |= 1 << i;
+				break;
+			}
+		}
+	}
+
 	int i, mergeForward, mergeBack;
 	GLvoid *firstIndexOffset, *lastIndexOffset;
 

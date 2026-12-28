@@ -2398,7 +2398,25 @@ static void RB_UpdateLightsConstants(gpuFrame_t *frame, const trRefdef_t *refdef
 		VectorCopy(dlight->color, lightData->color);
 		lightData->radius = dlight->radius;
 	}
-	// TODO: Add pshadow data
+	
+	lightsBlock.numShadows = MIN(refdef->num_pshadows, MAX_DRAWN_PSHADOWS);
+	for (int i = 0; i < lightsBlock.numShadows; i++)
+	{
+		const pshadow_t *pshadow = refdef->pshadows + i;
+		LightsBlock::Shadow *shadowData = lightsBlock.shadows + i;
+
+		memcpy(shadowData->shadowVP, pshadow->viewProjectionMatrix, sizeof(shadowData->shadowVP));
+		VectorCopy(pshadow->lightOrigin, shadowData->origin);
+		vec3_t ambient, direct, direction = {};
+		R_LightForPoint(
+			shadowData->origin,
+			ambient,
+			direct,
+			direction
+		);
+		VectorScale(direct, 1.f / 255.f, shadowData->color);
+		shadowData->radius = pshadow->lightRadius;
+	}
 
 	tr.lightsUboOffset = RB_AppendConstantsData(
 		frame, &lightsBlock, sizeof(lightsBlock));

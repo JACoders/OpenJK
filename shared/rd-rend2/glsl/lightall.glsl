@@ -402,13 +402,23 @@ struct Light
 	float radius;
 };
 
+struct PShadow
+{
+	mat4 viewProjectionMatrix;
+	vec4 origin;
+	vec3 color;
+	float radius;
+};
+
 layout(std140) uniform Lights
 {
 	uniform mat4 u_ShadowMvp;
 	uniform mat4 u_ShadowMvp2;
 	uniform mat4 u_ShadowMvp3;
 	int u_NumLights;
+	int u_NumShadows;
 	Light u_Lights[32];
+	PShadow u_Shadows[32];
 };
 
 uniform int u_LightMask;
@@ -441,6 +451,11 @@ uniform sampler2D u_SSAOMap;
 
 #if defined(USE_DSHADOWS)
 uniform sampler2DArrayShadow u_ShadowMap2;
+#endif
+
+#if defined(USE_PSHADOWS)
+uniform int u_ShadowMask;
+uniform sampler2DArrayShadow u_ShadowMap3;
 #endif
 
 #if defined(USE_CUBEMAP)
@@ -857,9 +872,8 @@ float CalcLightAttenuation(float normDist)
 	return clamp(attenuation, 0.0, 1.0);
 }
 
-#if defined(USE_DSHADOWS)
 #define DEPTH_MAX_ERROR 0.0000152587890625
-
+#if defined(USE_DSHADOWS) || defined(USE_PSHADOWS)
 vec2 poissonDiscPolar[9] = vec2[9]
 (
 vec2(-0.7055767, 0.196515),    vec2(0.3524343, -0.7791386),
@@ -868,7 +882,9 @@ vec2(0.5784913, -0.002528916), vec2(0.192888, 0.4064181),
 vec2(-0.6335801, -0.5247476),  vec2(-0.5579782, 0.7491854),
 vec2(0.7320465, 0.6317794)
 );
+#endif
 
+#if defined(USE_DSHADOWS)
 // based on https://www.gamedev.net/forums/topic/687535-implementing-a-cube-map-lookup-function/5337472/
 vec3 sampleCube(in vec3 v)
 {
@@ -916,6 +932,19 @@ float pcfShadow(in sampler2DArrayShadow depthMap, in vec3 L, in float distance, 
 		vec3 lookup = sampleCube(sampleVec) + vec3(0.0, 0.0, lightId * 6.0);
 
 		shadow += texture(depthMap, vec4(lookup, distance));
+	}
+	shadow /= float(samples);
+	return shadow;
+}
+#endif
+#if defined(USE_DSHADOWS) || defined(USE_PSHADOWS)
+float pShadow(in sampler2DArrayShadow depthMap, in vec4 tc, in float offsetScale)
+{
+	const int samples = 9;
+	float shadow = 0.0;
+	for (int i = 0; i < samples; ++i)
+	{
+		shadow += texture(depthMap, tc + vec4(poissonDiscPolar[i] * offsetScale, 0.0, 0.0));
 	}
 	shadow /= float(samples);
 	return shadow;
@@ -1003,6 +1032,40 @@ vec3 CalcDynamicLightContribution(
 		L /= sqrt(sqrLightDist);
 		float NL = clamp(dot(N, L), 0.0, 1.0);
 		outLight += light.color * attenuation * NL;
+	}
+	return outLight;
+}
+#endif
+
+#if defined (USE_PSHADOWS)
+vec3 CalcPShadows(
+	in vec3 position,
+	in vec3 N )
+{
+	vec3 outLight = vec3(0.0);
+	float weight = 0.0;
+	for ( int i = 0; i < min(u_NumShadows, MAX_DLIGHTS); i++ )
+	{
+		if ( ( u_ShadowMask & ( 1 << i ) ) == 0 ) {
+			continue;
+		}
+		PShadow shadow = u_Shadows[i];
+		vec3 L = shadow.origin.xyz - position;
+		float sqrLightDist = dot(L, L);
+		float attenuation = CalcLightAttenuation(shadow.radius * shadow.radius / sqrLightDist);
+		
+		float distance = getLightDepth(L, shadow.radius);
+		vec4 shadowpos = shadow.viewProjectionMatrix * vec4(position, 1.0);
+		shadowpos.xyz = shadowpos.xyz / shadowpos.w * 0.5 + 0.5;
+
+		float lengthL = sqrt(sqrLightDist);
+		const float textureScale = 0.00000002 / 1024.0;
+		float offsetScale = clamp(pow(lengthL, 4.0) * textureScale, 1.0 / 512.0, 0.1);
+		float shadowValue = 1.0 - pShadow(u_ShadowMap3, vec4(shadowpos.xy, i, shadowpos.z), offsetScale);
+		
+		L /= lengthL;
+		float NL = clamp(dot(N, L), 0.0, 1.0);
+		outLight = max(outLight, shadow.color * attenuation * NL * shadowValue);
 	}
 	return outLight;
 }
@@ -1155,6 +1218,16 @@ void main()
     #endif
   #endif
 
+  #if defined(USE_PSHADOWS)
+	// Remove calculated pShadows from the direct lighting contribution but reserve 30% for static lighting
+	vec3 position = u_ViewOrigin - viewDir;
+  #if defined(USE_LIGHT_VECTOR)
+	lightColor = max(lightColor - CalcPShadows(position, N), vec3(0.0));
+  #else
+	lightColor = max(lightColor - CalcPShadows(position, N), lightColor * 0.30);
+  #endif
+  #endif
+
   #if defined(USE_LIGHTMAP) || defined(USE_LIGHT_VERTEX)
 	ambientColor = lightColor;
 	float surfNL = clamp(dot(vertexNormal, L), 0.0, 1.0);
@@ -1255,6 +1328,9 @@ void main()
 	lightColor = var_Color.rgb;
   #if defined(USE_LIGHTMAP)
 	lightColor *= lightmapColor.rgb;
+  #endif
+  #if defined(USE_PSHADOWS)
+	lightColor = max(lightColor - CalcPShadows(var_Position, var_Normal), lightColor * 0.30);
   #endif
 	lightColor += CalcDynamicLightContribution(var_Position, var_Normal);
 

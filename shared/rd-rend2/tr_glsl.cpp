@@ -79,6 +79,7 @@ static uniformInfo_t uniformsInfo[] =
 
 	{ "u_ShadowMap",  GLSL_INT, 1 },
 	{ "u_ShadowMap2", GLSL_INT, 1 },
+	{ "u_ShadowMap3", GLSL_INT, 1 },
 
 	{ "u_ShadowMvp",  GLSL_MAT4x4, 1 },
 	{ "u_ShadowMvp2", GLSL_MAT4x4, 1 },
@@ -108,6 +109,7 @@ static uniformInfo_t uniformsInfo[] =
 	{ "u_LightRadius",    GLSL_FLOAT, 1 },
 	{ "u_Disintegration", GLSL_VEC4, 1 },
 	{ "u_LightMask",    GLSL_INT, 1 },
+	{ "u_ShadowMask",    GLSL_INT, 1 },
 	{ "u_FogIndex",    GLSL_INT, 1 },
 
 	{ "u_FogColorMask", GLSL_VEC4, 1 },
@@ -1833,6 +1835,8 @@ static int GLSL_LoadGPUProgramLightAll(
 			}
 			if (r_dlightMode->integer >= 2)
 				Q_strcat(extradefines, sizeof(extradefines), "#define USE_DSHADOWS\n");
+			if (r_shadows->integer >= 4)
+				Q_strcat(extradefines, sizeof(extradefines), "#define USE_PSHADOWS\n");
 
 			switch (lightType)
 			{
@@ -1980,6 +1984,7 @@ static int GLSL_LoadGPUProgramLightAll(
 		GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_CUBEMAP,     TB_CUBEMAP);
 		GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_ENVBRDFMAP,  TB_ENVBRDFMAP);
 		GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SHADOWMAP2,  TB_SHADOWMAPARRAY);
+		GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SHADOWMAP3,  TB_PSHADOWMAPARRAY);
 		GLSL_SetUniformInt(&tr.lightallShader[i], UNIFORM_SSAOMAP,     TB_SSAOMAP);
 		qglUseProgram(0);
 
@@ -2079,32 +2084,6 @@ static int GLSL_LoadGPUProgramTextureColor(
 	GLSL_FinishGPUShader(&tr.textureColorShader[TEXCOLORDEF_SCREEN_TRIANGLE]);
 
 	return 2;
-}
-
-static int GLSL_LoadGPUProgramPShadow(
-	ShaderProgramBuilder& builder,
-	Allocator& scratchAlloc )
-{
-	const char *extradefines = "#define USE_PCF\n#define USE_DISCARD\n";
-
-	GLSL_LoadGPUProgramBasicWithDefinitions(
-		builder,
-		scratchAlloc,
-		&tr.pshadowShader,
-		"pshadow",
-		fallback_pshadowProgram,
-		extradefines,
-		ATTR_POSITION | ATTR_NORMAL);
-
-	GLSL_InitUniforms(&tr.pshadowShader);
-
-	qglUseProgram(tr.pshadowShader.program);
-	GLSL_SetUniformInt(&tr.pshadowShader, UNIFORM_SHADOWMAP, TB_DIFFUSEMAP);
-	qglUseProgram(0);
-
-	GLSL_FinishGPUShader(&tr.pshadowShader);
-
-	return 1;
 }
 
 static int GLSL_LoadGPUProgramVShadow(
@@ -2779,7 +2758,6 @@ void GLSL_LoadGPUShaders()
 	numEtcShaders += GLSL_LoadGPUProgramVelocityPass(builder, allocator);
 	numEtcShaders += GLSL_LoadGPUProgramRefraction(builder, allocator);
 	numEtcShaders += GLSL_LoadGPUProgramTextureColor(builder, allocator);
-	numEtcShaders += GLSL_LoadGPUProgramPShadow(builder, allocator);
 	numEtcShaders += GLSL_LoadGPUProgramVShadow(builder, allocator);
 	numEtcShaders += GLSL_LoadGPUProgramDownscale4x(builder, allocator);
 	numEtcShaders += GLSL_LoadGPUProgramBokeh(builder, allocator);
@@ -2834,7 +2812,6 @@ void GLSL_ShutdownGPUShaders(void)
 	for ( i = 0; i < LIGHTDEF_COUNT; i++)
 		GLSL_DeleteGPUShader(&tr.lightallShader[i]);
 
-	GLSL_DeleteGPUShader(&tr.pshadowShader);
 	GLSL_DeleteGPUShader(&tr.volumeShadowShader);
 	GLSL_DeleteGPUShader(&tr.down4xShader);
 	GLSL_DeleteGPUShader(&tr.bokehShader);

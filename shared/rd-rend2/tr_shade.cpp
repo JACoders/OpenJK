@@ -1022,95 +1022,6 @@ static void DrawNormals(shaderCommands_t *input) {
 	//FIXME: implement this
 }
 
-static void ProjectPshadowVBOGLSL( const shaderCommands_t *input, const VertexArraysProperties *vertexArrays ) {
-	int		l;
-	vec3_t	origin;
-	float	radius;
-
-	if ( !backEnd.refdef.num_pshadows ) {
-		return;
-	}
-
-	cullType_t cullType = RB_GetCullType(&backEnd.viewParms, backEnd.currentEntity, input->shader->cullType);
-
-	UniformDataWriter uniformDataWriter;
-	SamplerBindingsWriter samplerBindingsWriter;
-	shaderStage_t *pStage = tess.xstages[0];
-
-	vertexAttribute_t attribs[ATTR_INDEX_MAX] = {};
-	GL_VertexArraysToAttribs(attribs, ARRAY_LEN(attribs), vertexArrays);
-
-	for ( l = 0; l < backEnd.refdef.num_pshadows; l++ ) {
-		pshadow_t	*ps;
-		shaderProgram_t *sp;
-		vec4_t vector;
-
-		if ( !( tess.pshadowBits & ( 1 << l ) ) ) {
-			continue;	// this surface definately doesn't have any of this shadow
-		}
-
-		ps = &backEnd.refdef.pshadows[l];
-		VectorCopy( ps->lightOrigin, origin );
-		radius = ps->lightRadius;
-
-		sp = &tr.pshadowShader;
-
-		uniformDataWriter.Start(sp);
-
-		uniformDataWriter.SetUniformMatrix4x4(UNIFORM_MODELVIEWPROJECTIONMATRIX, glState.modelviewProjection);
-
-		VectorCopy(origin, vector);
-		vector[3] = (float)l;
-		uniformDataWriter.SetUniformVec4(UNIFORM_LIGHTORIGIN, vector);
-
-		VectorScale(ps->lightViewAxis[0], 1.0f, vector);
-		uniformDataWriter.SetUniformVec3(UNIFORM_LIGHTFORWARD, vector);
-
-		VectorScale(ps->lightViewAxis[1], 1.0f / ps->viewRadius, vector);
-		uniformDataWriter.SetUniformVec3(UNIFORM_LIGHTRIGHT, vector);
-
-		VectorScale(ps->lightViewAxis[2], 1.0f / ps->viewRadius, vector);
-		uniformDataWriter.SetUniformVec3(UNIFORM_LIGHTUP, vector);
-
-		uniformDataWriter.SetUniformFloat(UNIFORM_LIGHTRADIUS, radius);
-
-		// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
-		// where they aren't rendered
-		uint32_t stateBits = 0;
-		stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL;
-
-		samplerBindingsWriter.AddStaticImage(tr.pshadowArrayImage, TB_DIFFUSEMAP);
-
-		CaptureDrawData(input, pStage, 0, 0);
-
-		DrawItem item = {};
-		item.renderState.stateBits = stateBits;
-		item.renderState.cullType = cullType;
-		item.program = sp;
-		item.renderState.depthRange = RB_GetDepthRange(backEnd.currentEntity, input->shader);
-		item.ibo = input->externalIBO ? input->externalIBO : backEndData->currentFrame->dynamicIbo;
-
-		item.numAttributes = vertexArrays->numVertexArrays;
-		item.attributes = ojkAllocArray<vertexAttribute_t>(
-			*backEndData->perFrameMemory, vertexArrays->numVertexArrays);
-		memcpy(item.attributes, attribs, sizeof(*item.attributes)*vertexArrays->numVertexArrays);
-
-		item.uniformData = uniformDataWriter.Finish(*backEndData->perFrameMemory);
-		// FIXME: This is a bit ugly with the casting
-		item.samplerBindings = samplerBindingsWriter.Finish(
-			*backEndData->perFrameMemory, &item.numSamplerBindings);
-
-		RB_FillDrawCommand(item.draw, GL_TRIANGLES, 1, input);
-
-		uint32_t key = RB_CreateSortKey(item, 13, input->shader->sort);
-		RB_AddDrawItem(backEndData->currentPass, key, item);
-
-		backEnd.pc.c_totalIndexes += tess.numIndexes;
-
-		RB_BinTriangleCounts();
-	}
-}
-
 /*
 ===================
 RB_FogPass
@@ -1922,6 +1833,14 @@ static void RB_IterateStagesGeneric( shaderCommands_t *input, const VertexArrays
 			else
 				uniformDataWriter.SetUniformInt(UNIFORM_LIGHTMASK, 0);
 
+			if (r_shadows->integer >= 4 && tr.world)
+			{
+				uniformDataWriter.SetUniformInt(UNIFORM_SHADOWMASK, tess.pshadowBits);
+				samplerBindingsWriter.AddStaticImage(tr.pshadowArrayImage, TB_PSHADOWMAPARRAY);
+			}
+			else
+				uniformDataWriter.SetUniformInt(UNIFORM_SHADOWMASK, 0);
+
 			if ((r_lightmap->integer == 1 || r_lightmap->integer == 2) &&
 				(pStage->bundle[0].isLightmap || pStage->bundle[1].isLightmap))
 			{
@@ -2156,18 +2075,6 @@ void RB_StageIteratorGeneric( void )
 		if (input->shader != tr.volumetricFogCapShader)
 		{
 			RB_IterateStagesGeneric(input, &vertexArrays);
-		}
-
-		//
-		// pshadows!
-		//
-		if (r_shadows->integer == 4 &&
-			tess.pshadowBits &&
-			tess.shader->sort <= SS_OPAQUE &&
-			!(tess.shader->surfaceFlags & (SURF_NODLIGHT | SURF_SKY)) &&
-			tr.pshadowArrayImage)
-		{
-			ProjectPshadowVBOGLSL( input, &vertexArrays );
 		}
 
 		//

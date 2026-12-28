@@ -2348,7 +2348,7 @@ void R_SetupPshadowMaps(trRefdef_t *refdef)
 							largestScale = ent->e.modelScale[2];
 						if (!largestScale)
 							largestScale = 1;
-						radius = ent->e.radius * largestScale * 1.2;
+						radius = ent->e.radius * largestScale * 1.2f;
 					}
 				}
 				break;
@@ -2846,63 +2846,23 @@ void R_GatherFrameViews(trRefdef_t *refdef)
 					R_RotateForViewer(&tr.viewParms.world, &tr.viewParms);
 
 					{
-						float xmin, xmax, ymin, ymax, znear, zfar;
 						viewParms_t *dest = &tr.viewParms;
-						vec3_t pop;
 
-						xmin = ymin = -shadow->viewRadius;
-						xmax = ymax = shadow->viewRadius;
-						znear = 0;
-						zfar = shadow->lightRadius;
+						vec3_t lightviewBounds[2];
+						lightviewBounds[0][0] = 1.f;
+						lightviewBounds[0][1] = -shadow->viewRadius * 1.5f;
+						lightviewBounds[0][2] = -shadow->viewRadius * 1.5f;
+						lightviewBounds[1][0] = shadow->lightRadius;
+						lightviewBounds[1][1] = shadow->viewRadius * 1.5f;
+						lightviewBounds[1][2] = shadow->viewRadius * 1.5f;
 
-						dest->projectionMatrix[0] = 2 / (xmax - xmin);
-						dest->projectionMatrix[4] = 0;
-						dest->projectionMatrix[8] = (xmax + xmin) / (xmax - xmin);
-						dest->projectionMatrix[12] = 0;
-
-						dest->projectionMatrix[1] = 0;
-						dest->projectionMatrix[5] = 2 / (ymax - ymin);
-						dest->projectionMatrix[9] = (ymax + ymin) / (ymax - ymin);	// normally 0
-						dest->projectionMatrix[13] = 0;
-
-						dest->projectionMatrix[2] = 0;
-						dest->projectionMatrix[6] = 0;
-						dest->projectionMatrix[10] = 2 / (zfar - znear);
-						dest->projectionMatrix[14] = 0;
-
-						dest->projectionMatrix[3] = 0;
-						dest->projectionMatrix[7] = 0;
-						dest->projectionMatrix[11] = 0;
-						dest->projectionMatrix[15] = 1;
-
-						VectorScale(dest->ori.axis[1], 1.0f, dest->frustum[0].normal);
-						VectorMA(dest->ori.origin, -shadow->viewRadius, dest->frustum[0].normal, pop);
-						dest->frustum[0].dist = DotProduct(pop, dest->frustum[0].normal);
-
-						VectorScale(dest->ori.axis[1], -1.0f, dest->frustum[1].normal);
-						VectorMA(dest->ori.origin, -shadow->viewRadius, dest->frustum[1].normal, pop);
-						dest->frustum[1].dist = DotProduct(pop, dest->frustum[1].normal);
-
-						VectorScale(dest->ori.axis[2], 1.0f, dest->frustum[2].normal);
-						VectorMA(dest->ori.origin, -shadow->viewRadius, dest->frustum[2].normal, pop);
-						dest->frustum[2].dist = DotProduct(pop, dest->frustum[2].normal);
-
-						VectorScale(dest->ori.axis[2], -1.0f, dest->frustum[3].normal);
-						VectorMA(dest->ori.origin, -shadow->viewRadius, dest->frustum[3].normal, pop);
-						dest->frustum[3].dist = DotProduct(pop, dest->frustum[3].normal);
-
-						VectorScale(dest->ori.axis[0], -1.0f, dest->frustum[4].normal);
-						VectorMA(dest->ori.origin, -shadow->lightRadius, dest->frustum[4].normal, pop);
-						dest->frustum[4].dist = DotProduct(pop, dest->frustum[4].normal);
-
-						for (int j = 0; j < 5; j++)
-						{
-							dest->frustum[j].type = PLANE_NON_AXIAL;
-							SetPlaneSignbits(&dest->frustum[j]);
-						}
-
-						dest->flags |= VPF_FARPLANEFRUSTUM;
+						R_SetupProjectionOrtho(dest, lightviewBounds);
 					}
+
+					Matrix16Multiply(
+						tr.viewParms.projectionMatrix,
+						tr.viewParms.world.modelViewMatrix,
+						shadow->viewProjectionMatrix);
 
 					tr.viewParms.currentViewParm = tr.numCachedViewParms;
 					Com_Memcpy(&tr.cachedViewParms[tr.numCachedViewParms], &tr.viewParms, sizeof(viewParms_t));
