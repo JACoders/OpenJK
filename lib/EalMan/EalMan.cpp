@@ -263,8 +263,8 @@ int32_t EalMan::computeDiffraction(
         {
             edgePoint.fZ =
                 (intersection.fZ >= (boxMin.fZ + boxMax.fZ) * 0.5f)
-                ? boxMax.fZ
-                : boxMin.fZ;
+                ? boxMin.fZ
+                : boxMax.fZ;
         }
         break;
 
@@ -1684,31 +1684,35 @@ int32_t EalMan::GetSourceDynamicAttributes(
 
         if (m_data->gemaNrDiffBox > limit)
         {
+            const bool nearEdge = (flags & EMFLAG_NEAREDGE) != 0;
+
             for (; limit < m_data->gemaNrDiffBox; limit++)
             {
-                if (m_data->gemaDiffBox[limit].lSubspaceID != src_EnvIDIndex) { break; }
+                const DiffractionBox& dBox = m_data->gemaDiffBox[limit];
+
+                if (dBox.lSubspaceID != src_EnvIDIndex) { break; }
 
                 std::bitset<6> relLstPos;
 
-                if (m_data->gemaDiffBox[limit].empMin.fX <= m_listenerPosition.fX)
+                if (dBox.empMin.fX <= m_listenerPosition.fX)
                 {
-                    if (m_data->gemaDiffBox[limit].empMax.fX < m_listenerPosition.fX)
+                    if (dBox.empMax.fX < m_listenerPosition.fX)
                     { relLstPos.set(4); }
                 }
                 else
                 { relLstPos.set(5); }
 
-                if (m_data->gemaDiffBox[limit].empMin.fY <= m_listenerPosition.fY)
+                if (dBox.empMin.fY <= m_listenerPosition.fY)
                 {
-                    if (m_data->gemaDiffBox[limit].empMax.fY < m_listenerPosition.fY)
+                    if (dBox.empMax.fY < m_listenerPosition.fY)
                     { relLstPos.set(2); }
                 }
                 else
                 { relLstPos.set(3); }
 
-                if (m_data->gemaDiffBox[limit].empMin.fZ <= m_listenerPosition.fZ)
+                if (dBox.empMin.fZ <= m_listenerPosition.fZ)
                 {
-                    if (m_data->gemaDiffBox[limit].empMax.fZ < m_listenerPosition.fZ)
+                    if (dBox.empMax.fZ < m_listenerPosition.fZ)
                     {
                         relLstPos.set(0);
                     }
@@ -1720,25 +1724,25 @@ int32_t EalMan::GetSourceDynamicAttributes(
 
                 std::bitset<6> relSrcPos;
 
-                if (m_data->gemaDiffBox[limit].empMin.fX <= srcPos.fX)
+                if (dBox.empMin.fX <= srcPos.fX)
                 {
-                    if (m_data->gemaDiffBox[limit].empMax.fX < srcPos.fX)
+                    if (dBox.empMax.fX < srcPos.fX)
                     { relSrcPos.set(4); }
                 }
                 else
                 { relSrcPos.set(5); }
 
-                if (m_data->gemaDiffBox[limit].empMin.fY <= srcPos.fY)
+                if (dBox.empMin.fY <= srcPos.fY)
                 {
-                    if (m_data->gemaDiffBox[limit].empMax.fY < srcPos.fY)
+                    if (dBox.empMax.fY < srcPos.fY)
                     { relSrcPos.set(2); }
                 }
                 else
                 { relSrcPos.set(3); }
 
-                if (m_data->gemaDiffBox[limit].empMin.fZ <= srcPos.fZ)
+                if (dBox.empMin.fZ <= srcPos.fZ)
                 {
-                    if (m_data->gemaDiffBox[limit].empMax.fZ < srcPos.fZ)
+                    if (dBox.empMax.fZ < srcPos.fZ)
                     { relSrcPos.set(0); }
                 }
                 else
@@ -1767,37 +1771,37 @@ int32_t EalMan::GetSourceDynamicAttributes(
                     if (relSrcPos.test(5)) // X < Min.X
                     {
                         crossType[ct++] = 4;
-                        basePoint[bp++] = m_data->gemaDiffBox[limit].empMin;
+                        basePoint[bp++] = dBox.empMin;
                         vecNormal[vn++] = { -1.0f, 0.0f, 0.0f };
                     }
                     if (relSrcPos.test(4)) // X > Max.X
                     {
                         crossType[ct++] = 5;
-                        basePoint[bp++] = m_data->gemaDiffBox[limit].empMax;
+                        basePoint[bp++] = dBox.empMax;
                         vecNormal[vn++] = { 1.0f, 0.0f, 0.0f };
                     }
                     if (relSrcPos.test(3)) // Y < Min.Y
                     {
                         crossType[ct++] = 2;
-                        basePoint[bp++] = m_data->gemaDiffBox[limit].empMin;
+                        basePoint[bp++] = dBox.empMin;
                         vecNormal[vn++] = { 0.0f, -1.0f, 0.0f };
                     }
                     if (relSrcPos.test(2)) // Y > Max.Y
                     {
                         crossType[ct++] = 3;
-                        basePoint[bp++] = m_data->gemaDiffBox[limit].empMax;
+                        basePoint[bp++] = dBox.empMax;
                         vecNormal[vn++] = { 0.0f, 1.0f, 0.0f };
                     }
                     if (relSrcPos.test(1)) // Z < Min.Z
                     {
                         crossType[ct] = 0;
-                        basePoint[bp] = m_data->gemaDiffBox[limit].empMin;
+                        basePoint[bp] = dBox.empMin;
                         vecNormal[vn] = { 0.0f, 0.0f, -1.0f };
                     }
                     if (relSrcPos.test(0)) // Z > Max.Z
                     {
                         crossType[ct] = 1;
-                        basePoint[bp] = m_data->gemaDiffBox[limit].empMax;
+                        basePoint[bp] = dBox.empMax;
                         vecNormal[vn] = { 0.0f, 0.0f, 1.0f };
                     }
 
@@ -1806,9 +1810,11 @@ int32_t EalMan::GetSourceDynamicAttributes(
                     {
                         if (getIntersectionPoint(srcPos, m_listenerPosition, basePoint[k], vecNormal[k], intersect))
                         {
-                            if (isIntersectInsideDiffbox(intersect, crossType[k], m_data->gemaDiffBox[limit].empMin, m_data->gemaDiffBox[limit].empMax))
+                            if (isIntersectInsideDiffbox(intersect, crossType[k], dBox.empMin, dBox.empMax))
                             {
-                                int32_t angle = computeDiffraction(m_listenerPosition, srcPos, intersect, crossType[k], m_data->gemaDiffBox[limit].empMin, m_data->gemaDiffBox[limit].empMax);
+                                int32_t angle = computeDiffraction(m_listenerPosition, srcPos, intersect, crossType[k],
+                                                                   nearEdge ? dBox.empMax : dBox.empMin,
+                                                                   nearEdge ? dBox.empMin : dBox.empMax);
                                 if (angle < attAngle)
                                 {
                                     attAngle = angle;

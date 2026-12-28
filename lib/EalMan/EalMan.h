@@ -338,7 +338,7 @@ public:
      * @param srcOcclusionRM [out] Source occlusion room ratio attribute; Use this value to set DirectSound3D Buffer properties
      * @param virtPos [out] Virtual position to use for positioning sound (currently not implemented)
      * @param flags [in] Flags (currently unused)
-     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND
+     * @return EM_OK, EM_IDNOTFOUND, EM_INSTANCENOTFOUND, EMFLAG_NEAREDGE
      */
     int32_t GetSourceDynamicAttributes(
             const int32_t    geomID,
