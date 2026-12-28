@@ -457,7 +457,7 @@ void CG_NewClientinfo( int clientNum )
 				sizeof(	g_entities[clientNum].client->renderInfo.headModelName));
 
 	// sounds
-	cvar_t	*sex = gi.cvar( "sex", "male", 0 );
+	cvar_t	*sex = gi.cvar( "sex", "male", CVAR_TEMP, "" );
 	if ( Q_stricmp("female", sex->string ) == 0 )
 	{
 		ci->customBasicSoundDir = "kyla";

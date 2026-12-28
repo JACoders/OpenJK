@@ -280,7 +280,7 @@ void SP_CreateSnow( gentity_t *ent )
 
 	G_SpawnInt( "count", "1000", &ent->count );
 
-	cvar_t *r_weatherScale = gi.cvar( "r_weatherScale", "1", CVAR_ARCHIVE );
+	cvar_t *r_weatherScale = gi.cvar( "r_weatherScale", "1", CVAR_ARCHIVE, "" );
 
 	if ( r_weatherScale->value > 0.0f )
 	{
@@ -305,7 +305,7 @@ void SP_CreateRain( gentity_t *ent )
 
 	G_SpawnInt( "count", "500", &ent->count );
 
-	cvar_t *r_weatherScale = gi.cvar( "r_weatherScale", "1", CVAR_ARCHIVE );
+	cvar_t *r_weatherScale = gi.cvar( "r_weatherScale", "1", CVAR_ARCHIVE, "" );
 
 	if ( r_weatherScale->value > 0.0f )
 	{
