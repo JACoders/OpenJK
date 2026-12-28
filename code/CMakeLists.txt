@@ -67,15 +67,15 @@ if(BuildSPEngine OR BuildJK2SPEngine)
 		endif()
 		if(TARGET EalMan)
 			set(SPEngineLibraries ${SPEngineLibraries} EalMan)
-			set(SPEngineFiles ${SPEngineFiles} "${SPDir}/client/eax/EalMan.cpp")
+			set(SPEngineFiles ${SPEngineFiles} "${SharedDir}/eax/EalMan.cpp")
 		else()
 			message(FATAL_ERROR "OpenAL support requires BuildEalMan=ON")
 		endif()
 	endif()
 
 	set(SPEngineEAXFiles
-		"${SPDir}/client/eax/eax.h"
-		"${SPDir}/client/eax/EaxMan.h"
+		"${SharedDir}/eax/eax.h"
+		"${SharedDir}/eax/EaxMan.h"
 		)
 	source_group("eax" FILES ${SPEngineEAXFiles})
 	set(SPEngineFiles ${SPEngineFiles} ${SPEngineEAXFiles})

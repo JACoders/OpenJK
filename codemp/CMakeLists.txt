@@ -378,7 +378,7 @@ if(BuildMPEngine)
 		endif()
 		if(TARGET EalMan)
 			set(MPEngineLibraries ${MPEngineLibraries} EalMan)
-			set(MPEngineFiles ${MPEngineFiles} "${MPDir}/client/eax/EalMan.cpp")
+			set(MPEngineFiles ${MPEngineFiles} "${SharedDir}/eax/EalMan.cpp")
 		else()
 			message(FATAL_ERROR "OpenAL support requires BuildEalMan=ON")
 		endif()
@@ -415,8 +415,8 @@ if(BuildMPEngine)
 	endif()
 
 	set(MPEngineEAXFiles
-		"${MPDir}/client/eax/eax.h"
-		"${MPDir}/client/eax/EaxMan.h"
+		"${SharedDir}/eax/eax.h"
+		"${SharedDir}/eax/EaxMan.h"
 		)
 	source_group("eax" FILES ${MPEngineEAXFiles})
 	set(MPEngineFiles ${MPEngineFiles} ${MPEngineEAXFiles})
