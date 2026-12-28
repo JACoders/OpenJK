@@ -4,6 +4,9 @@
 # Including this sets JPEG_INCLUDE_DIR and JPEG_LIBRARIES the way FindJPEG and
 # lib/jpeg-9a do. The library only exists once the external build has run, so
 # every target that links it also has to depend on the libjpeg-turbo target.
+#
+# Based on fau's work on building jk2mv with libjpeg-turbo:
+# https://github.com/aufau/jk2mv-cmake-superbuild
 
 include(ExternalProject)
 
@@ -68,7 +71,6 @@ function(openjk_add_libjpeg_turbo name osxArch)
 			-DENABLE_SHARED=0
 			-DCMAKE_POSITION_INDEPENDENT_CODE=ON
 			-DWITH_CRT_DLL=1
-			-DWITH_ARITH_DEC=0
 			-DWITH_ARITH_ENC=0
 			-DWITH_TURBOJPEG=0
 			-DWITH_TOOLS=0
