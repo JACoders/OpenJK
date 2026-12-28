@@ -1647,7 +1647,7 @@ static void RB_IterateStagesGeneric( shaderCommands_t *input, const VertexArrays
 				stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
 
 			if (input->shader->useDistortion == qtrue || backEnd.currentEntity->e.renderfx & RF_DISTORTION)
-				forceRefraction = true;
+				forceRefraction = stage == 0; // Only render first stage as refraction
 
 			if ( backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA )
 			{
