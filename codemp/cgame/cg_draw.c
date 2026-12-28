@@ -7409,13 +7409,15 @@ void CG_ChatBox_AddString(char *chatStr)
 	{ //we have to break it into segments...
         int i = 0;
 		int lastLinePt = 0;
-		char s[2];
+		char s[5];
+		int advance;
 
 		chatLen = 0;
 		while (chat->string[i])
 		{
-			s[0] = chat->string[i];
-			s[1] = 0;
+			trap->R_AnyLanguage_ReadCharFromString( chat->string + i, &advance, NULL );
+			memcpy( s, chat->string + i, advance );
+			s[advance] = 0;
 			chatLen += CG_Text_Width(s, 0.65f, FONT_SMALL);
 
 			if (chatLen >= CHATBOX_CUTOFF_LEN)
@@ -7432,6 +7434,7 @@ void CG_ChatBox_AddString(char *chatStr)
 				if (chat->string[j] == ' ')
 				{
 					i = j;
+					advance = 1;
 				}
 
                 chat->lines++;
@@ -7440,7 +7443,7 @@ void CG_ChatBox_AddString(char *chatStr)
 				chatLen = 0;
 				lastLinePt = i+1;
 			}
-			i++;
+			i += advance;
 		}
 	}
 

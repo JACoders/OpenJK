@@ -501,6 +501,11 @@ static char *CopeWithDumbStringData( const char *psSentence, const char *psThisL
 	char *psNewString = (char *) Z_Malloc(iBufferSize, TAG_TEMP_WORKSPACE, qfalse);
 	Q_strncpyz(psNewString, psSentence, iBufferSize);
 
+	// the byte fixes below are for codepage text: in UTF-8 those bytes are
+	// parts of letters (most of Cyrillic, Polish a-ogonek...) and must be left alone
+	//
+	const qboolean bUTF8 = Q_UTF8_IsMultiByteText( psNewString );
+
 	// this is annoying, I have to just guess at which languages to do it for (ie NOT ASIAN/MBCS!!!) since the
 	//	string system was deliberately (and correctly) designed to not know or care whether it was doing SBCS
 	//	or MBCS languages, because it was never envisioned that I'd have to clean up other people's mess.
@@ -518,55 +523,58 @@ static char *CopeWithDumbStringData( const char *psSentence, const char *psThisL
 	{
 		char *p;
 
-	//	strXLS_Speech.Replace(va("%c",0x92),va("%c",0x27));	// "'"
-		while ((p=strchr(psNewString,0x92))!=NULL)  // "rich" (and illegal) apostrophe
+		if (!bUTF8)
 		{
-			*p = 0x27;
-		}
+		//	strXLS_Speech.Replace(va("%c",0x92),va("%c",0x27));	// "'"
+			while ((p=strchr(psNewString,0x92))!=NULL)  // "rich" (and illegal) apostrophe
+			{
+				*p = 0x27;
+			}
 
-	//	strXLS_Speech.Replace(va("%c",0x93),"\"");			// smart quotes -> '"'
-		while ((p=strchr(psNewString,0x93))!=NULL)
-		{
-			*p = '"';
-		}
+		//	strXLS_Speech.Replace(va("%c",0x93),"\"");			// smart quotes -> '"'
+			while ((p=strchr(psNewString,0x93))!=NULL)
+			{
+				*p = '"';
+			}
 
-	//	strXLS_Speech.Replace(va("%c",0x94),"\"");			// smart quotes -> '"'
-		while ((p=strchr(psNewString,0x94))!=NULL)
-		{
-			*p = '"';
-		}
+		//	strXLS_Speech.Replace(va("%c",0x94),"\"");			// smart quotes -> '"'
+			while ((p=strchr(psNewString,0x94))!=NULL)
+			{
+				*p = '"';
+			}
 
-	//	strXLS_Speech.Replace(va("%c",0x0B),".");			// full stop
-		while ((p=strchr(psNewString,0x0B))!=NULL)
-		{
-			*p = '.';
-		}
+		//	strXLS_Speech.Replace(va("%c",0x0B),".");			// full stop
+			while ((p=strchr(psNewString,0x0B))!=NULL)
+			{
+				*p = '.';
+			}
 
-	//	strXLS_Speech.Replace(va("%c",0x85),"...");			// "..."-char ->  3-char "..."
-		while ((p=strchr(psNewString,0x85))!=NULL)  // "rich" (and illegal) apostrophe
-		{
-			memmove(p+2,p,strlen(p));
-			*p++ = '.';
-			*p++ = '.';
-			*p   = '.';
-		}
+		//	strXLS_Speech.Replace(va("%c",0x85),"...");			// "..."-char ->  3-char "..."
+			while ((p=strchr(psNewString,0x85))!=NULL)  // "rich" (and illegal) apostrophe
+			{
+				memmove(p+2,p,strlen(p));
+				*p++ = '.';
+				*p++ = '.';
+				*p   = '.';
+			}
 
-	//	strXLS_Speech.Replace(va("%c",0x91),va("%c",0x27));	// "'"
-		while ((p=strchr(psNewString,0x91))!=NULL)
-		{
-			*p = 0x27;
-		}
+		//	strXLS_Speech.Replace(va("%c",0x91),va("%c",0x27));	// "'"
+			while ((p=strchr(psNewString,0x91))!=NULL)
+			{
+				*p = 0x27;
+			}
 
-	//	strXLS_Speech.Replace(va("%c",0x96),va("%c",0x2D));	// "-"
-		while ((p=strchr(psNewString,0x96))!=NULL)
-		{
-			*p = 0x2D;
-		}
+		//	strXLS_Speech.Replace(va("%c",0x96),va("%c",0x2D));	// "-"
+			while ((p=strchr(psNewString,0x96))!=NULL)
+			{
+				*p = 0x2D;
+			}
 
-	//	strXLS_Speech.Replace(va("%c",0x97),va("%c",0x2D));	// "-"
-		while ((p=strchr(psNewString,0x97))!=NULL)
-		{
-			*p = 0x2D;
+		//	strXLS_Speech.Replace(va("%c",0x97),va("%c",0x2D));	// "-"
+			while ((p=strchr(psNewString,0x97))!=NULL)
+			{
+				*p = 0x2D;
+			}
 		}
 
 		// bug fix for picky grammatical errors, replace "?." with "? "
