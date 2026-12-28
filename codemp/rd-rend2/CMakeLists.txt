@@ -218,3 +218,6 @@ add_custom_command(
 	DEPENDS
 		compact_glsl ${MPRend2GLSLFiles})
 endif()
+
+include(OpenJKFreetype)
+openjk_target_use_freetype(${MPRend2})
