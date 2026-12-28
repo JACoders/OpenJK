@@ -89,6 +89,10 @@ option(UseInternalPNG    "If set, use bundled libpng."  ${UseInternalPNGDefault}
 option(UseInternalJPEG   "If set, use bundled libjpeg." ${UseInternalJPEGDefault})
 option(UseInternalSDL2   "If set, use bundled SDL2."    ${UseInternalSDL2Default})
 
+cmake_dependent_option(UseTurboJPEG
+		"If set, download and build libjpeg-turbo instead of using the bundled libjpeg" OFF
+		"UseInternalJPEG" OFF)
+
 # This option won't appear on non-Apple platforms.
 if(APPLE)
   option(MakeApplicationBundles "Whether to build .app application bundles for engines built" ON)
@@ -390,7 +394,9 @@ set(SharedCommonSafeFiles
 # Adding all of the projects
 #
 #=============================================================================
-if(UseInternalJPEG)
+if(UseTurboJPEG)
+  include(OpenJKTurboJPEG)
+elseif(UseInternalJPEG)
   add_subdirectory(lib/jpeg-9a)
 else()
   find_package(JPEG REQUIRED)
