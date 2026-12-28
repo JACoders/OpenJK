@@ -56,6 +56,7 @@ extern "C" {
 #define EMFLAG_LOCKPOSITION 1
 #define EMFLAG_LOADFROMMEMORY 2
 #define EMFLAG_NODIFFRACTION 4
+#define EMFLAG_NEAREDGE 8 // EalMan only
 
 typedef struct _EMPOINT {
  float fX;

@@ -292,6 +292,7 @@ LPEAXMANAGER			s_lpEAXManager;			// Pointer to EAXManager object
 #define EXTERNAL_EAXMAN	"EaxMan.so"
 #endif
 static cvar_t			*s_externalEaxMan;		// Use EXTERNAL_EAXMAN instead of the built-in EalMan
+static cvar_t			*s_eaxNearEdge;			// Diffract sounds around the near edge of EAL boxes (EalMan only)
 static void				*s_hEAXManInst;			// Handle of the external EAX Manager library
 EAXSet					s_eaxSet;				// EAXSet() function
 EAXGet					s_eaxGet;				// EAXGet() function
@@ -566,6 +567,7 @@ void S_Init( void ) {
 
 #ifdef USE_OPENAL
 	s_externalEaxMan = Cvar_Get("s_externalEaxMan", "0", CVAR_ARCHIVE_ND|CVAR_LATCH|CVAR_PROTECTED, "Load " EXTERNAL_EAXMAN " from the game folder instead of using the built-in EalMan");
+	s_eaxNearEdge = Cvar_Get("s_eaxNearEdge", "1", CVAR_ARCHIVE_ND, "Bend sounds around the nearest edge of the map's EAX diffraction boxes (built-in EalMan only)");
 	cvar_t *cv = Cvar_Get("s_UseOpenAL" , "0",CVAR_ARCHIVE|CVAR_LATCH);
 	s_UseOpenAL = !!(cv->integer);
 
@@ -6443,7 +6445,8 @@ void UpdateEAXBuffer(channel_t *ch)
 	{
 		// Check for Occlusion + Obstruction
 		hr = s_lpEAXManager->GetSourceDynamicAttributes(0, &EMSourcePoint, &eaxOBProp.lObstruction, &eaxOBProp.flObstructionLFRatio,
-			&eaxOCProp.lOcclusion, &eaxOCProp.flOcclusionLFRatio, &eaxOCProp.flOcclusionRoomRatio, &EMVirtualSourcePoint, 0);
+			&eaxOCProp.lOcclusion, &eaxOCProp.flOcclusionLFRatio, &eaxOCProp.flOcclusionRoomRatio, &EMVirtualSourcePoint,
+			(s_eaxNearEdge->integer && !s_hEAXManInst) ? EMFLAG_NEAREDGE : 0);
 		if (hr == EM_OK)
 		{
 			// Set EAX effect !

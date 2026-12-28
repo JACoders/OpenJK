@@ -299,6 +299,7 @@ bool					s_bInWater;				// Underwater effect currently active
 int						s_EnvironmentID;		// EAGLE ID of current environment
 LPEAXMANAGER			s_lpEAXManager;			// Pointer to EAXManager object
 cvar_t					*s_externalEaxMan;		// Use an external EAX Manager library instead of EalMan
+cvar_t					*s_eaxNearEdge;			// Diffract sounds around the near edge of EAL boxes (EalMan only)
 void					*s_hEAXManInst;			// Handle of the external EAX Manager library
 EAXSet					s_eaxSet;				// EAXSet() function
 EAXGet					s_eaxGet;				// EAXGet() function
@@ -563,6 +564,7 @@ void S_Init( void ) {
 	cvar_t *cv = Cvar_Get("s_UseOpenAL" , "0",CVAR_ARCHIVE|CVAR_LATCH);
 	s_UseOpenAL = !!(cv->integer);
 	s_externalEaxMan = Cvar_Get("s_externalEaxMan", "0", CVAR_ARCHIVE|CVAR_LATCH);
+	s_eaxNearEdge = Cvar_Get("s_eaxNearEdge", "1", CVAR_ARCHIVE);
 
 	if (s_UseOpenAL)
 	{
@@ -6434,7 +6436,8 @@ static void UpdateEAXBuffer(channel_t *ch)
 	{
 		// Check for Occlusion + Obstruction
 		hr = s_lpEAXManager->GetSourceDynamicAttributes(0, &EMSourcePoint, &eaxOBProp.lObstruction, &eaxOBProp.flObstructionLFRatio,
-			&eaxOCProp.lOcclusion, &eaxOCProp.flOcclusionLFRatio, &eaxOCProp.flOcclusionRoomRatio, &EMVirtualSourcePoint, 0);
+			&eaxOCProp.lOcclusion, &eaxOCProp.flOcclusionLFRatio, &eaxOCProp.flOcclusionRoomRatio, &EMVirtualSourcePoint,
+			(s_eaxNearEdge->integer && !s_hEAXManInst) ? EMFLAG_NEAREDGE : 0);
 		if (hr == EM_OK)
 		{
 			// Set EAX effect !
