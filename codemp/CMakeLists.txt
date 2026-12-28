@@ -661,6 +661,7 @@ if(BuildMPDed)
 	if(WIN32)
 		set(MPDedWin32Files
 			"${MPDir}/win32/openjkded.rc"
+			"${SharedDir}/sys/win_manifest.manifest"
 			)
 		source_group("win32" FILES ${MPDedWin32Files})
 		set(MPDedFiles ${MPDedFiles} ${MPDedWin32Files})

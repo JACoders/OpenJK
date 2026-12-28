@@ -512,6 +512,7 @@ char *FS_BuildOSPath( const char *qpath ) {
 
 	Com_sprintf( temp, sizeof(temp), "/base/%s", qpath );
 	FS_ReplaceSeparators( temp );
+	Sys_TextToPath( temp, sizeof(temp) );
 	Com_sprintf( ospath[toggle], sizeof( ospath[0] ), "%s%s", fs_basepath->string, temp );
 
 	return ospath[toggle];
@@ -531,6 +532,7 @@ char *FS_BuildOSPath( const char *base, const char *game, const char *qpath ) {
 
 	Com_sprintf( temp, sizeof(temp), "/%s/%s", game, qpath );
 	FS_ReplaceSeparators( temp );
+	Sys_TextToPath( temp, sizeof(temp) );
 	Com_sprintf( ospath[toggle], sizeof( ospath[0] ), "%s%s", base, temp );
 
 	return ospath[toggle];

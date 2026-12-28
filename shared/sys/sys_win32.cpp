@@ -296,6 +296,104 @@ bool Sys_PathCmp( const char *path1, const char *path2 ) {
 /*
 ==============================================================
 
+FILE NAMES
+
+The manifest makes UTF-8 the codepage of file functions, but names in the game
+can have single codepage bytes: typed ones (see Sys_EncodeInputChar), old
+configs, pk3 and demo names from other clients. Those bytes mean what they do
+without the manifest: a character of the system's codepage.
+
+==============================================================
+*/
+
+// the codepage file functions would use without the manifest
+static UINT Sys_SystemCodepage( void ) {
+	static UINT codepage = 0;
+
+	if ( !codepage ) {
+		if ( !GetLocaleInfoA( LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
+				(LPSTR)&codepage, sizeof( codepage ) ) || !codepage ) {
+			codepage = 1252;
+		}
+	}
+	return codepage;
+}
+
+void Sys_TextToPath( char *path, int size ) {
+	char		out[MAX_OSPATH * 2];
+	const char	*in = path;
+	int			len = 0;
+
+	while ( *in > 0 ) {
+		in++;
+	}
+	if ( !*in || GetACP() != CP_UTF8 ) {
+		return;		// plain ASCII, or a Windows that ignores the manifest
+	}
+
+	const UINT codepage = Sys_SystemCodepage();
+	const bool pairs = ( codepage == 1250 || codepage == 1252 );
+
+	for ( in = path; *in; ) {
+		char	utf8[8];
+		int		advance = 1, bytes = 1;
+
+		Q_UTF8_ReadCharFromString( in, &advance );
+		if ( advance > 1 && pairs && Q_UTF8_IsCodepagePair( in ) ) {
+			advance = 1;
+		}
+		if ( advance > 1 || *in > 0 ) {
+			bytes = advance;
+			memcpy( utf8, in, bytes );
+		} else {
+			wchar_t wide[2];
+
+			if ( IsDBCSLeadByteEx( codepage, (BYTE)*in ) && in[1] ) {
+				advance = 2;
+			}
+			const int chars = MultiByteToWideChar( codepage, 0, in, advance, wide, ARRAY_LEN( wide ) );
+			bytes = WideCharToMultiByte( CP_UTF8, 0, wide, chars, utf8, sizeof( utf8 ), NULL, NULL );
+		}
+		if ( len + bytes >= (int)sizeof( out ) ) {
+			break;
+		}
+		memcpy( out + len, utf8, bytes );
+		len += bytes;
+		in += advance;
+	}
+	out[len] = '\0';
+	Q_strncpyz( path, out, size );
+}
+
+// ...and back, so that listed names are what they have always been in menus and
+// on pure servers. A name the codepage cannot hold stays UTF-8.
+static void Sys_PathToText( char *name, int size ) {
+	wchar_t	wide[MAX_OSPATH];
+	char	text[MAX_OSPATH], check[MAX_OSPATH];
+	BOOL	lossy = FALSE;
+	const char *c = name;
+
+	while ( *c > 0 ) {
+		c++;
+	}
+	if ( !*c || GetACP() != CP_UTF8 ) {
+		return;
+	}
+	if ( !MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, wide, ARRAY_LEN( wide ) )
+		|| !WideCharToMultiByte( Sys_SystemCodepage(), WC_NO_BEST_FIT_CHARS, wide, -1, text, sizeof( text ), NULL, &lossy )
+		|| lossy ) {
+		return;
+	}
+	Q_strncpyz( check, text, sizeof( check ) );
+	Sys_TextToPath( check, sizeof( check ) );
+	if ( !strcmp( check, name ) ) {
+		Q_strncpyz( name, text, size );
+	}
+}
+
+/*
+==============================================================
+
 DIRECTORY SCANNING
 
 ==============================================================
@@ -341,6 +439,7 @@ void Sys_ListFilteredFiles( const char *basedir, char *subdirs, char *filter, ch
 			break;
 		}
 		Com_sprintf( filename, sizeof(filename), "%s\\%s", subdirs, findinfo.name );
+		Sys_PathToText( filename, sizeof(filename) );
 		if (!Com_FilterPath( filter, filename, qfalse ))
 			continue;
 		psList[ *numfiles ] = CopyString( filename );
@@ -440,6 +539,7 @@ char **Sys_ListFiles( const char *directory, const char *extension, char *filter
 			if ( nfiles == MAX_FOUND_FILES - 1 ) {
 				break;
 			}
+			Sys_PathToText( findinfo.name, sizeof(findinfo.name) );
 			list[ nfiles ] = CopyString( findinfo.name );
 			nfiles++;
 		}
@@ -610,4 +710,76 @@ void Sys_Sleep( int msec )
 
 	Sleep( msec );
 #endif
+}
+
+/*
+========================================================================
+Unicode-safe LoadLibrary
+
+Engine file paths on Windows come from ANSI APIs (GetTempPath, argv, ...)
+while SDL and typed text use UTF-8. Detect which encoding the path is in,
+convert to UTF-16 and use LoadLibraryW. Error text is returned in UTF-8 so
+it prints correctly in our console/log.
+
+Fixes VM dll unpacking failing for users with non-ASCII (e.g. Cyrillic)
+Windows user names: SDL_LoadObject assumes UTF-8 and mangled such paths.
+========================================================================
+*/
+
+static char sys_libraryError[1024];
+
+extern "C" void* Sys_Win32_LoadLibrary(const char* name)
+{
+	wchar_t widePath[4096];
+	HMODULE handle;
+	UINT codePage;
+
+	sys_libraryError[0] = '\0';
+
+	if (!name || !*name)
+		return NULL;
+
+	// our own strings are UTF-8, but paths built from ANSI WinAPI results
+	// (e.g. GetTempPath with a Cyrillic user name) arrive in the ANSI codepage
+	codePage = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, NULL, 0) ? CP_UTF8 : CP_ACP;
+
+	if (!MultiByteToWideChar(codePage, 0, name, -1, widePath, ARRAY_LEN(widePath))) {
+		Com_sprintf(sys_libraryError, sizeof(sys_libraryError),
+			"Failed loading %s: path to UTF-16 conversion failed", name);
+		return NULL;
+	}
+
+	handle = LoadLibraryW(widePath);
+
+	if (!handle) {
+		DWORD lastError = GetLastError();
+		wchar_t wideMsg[512];
+		char msg[768];
+
+		Q_strncpyz(msg, "unknown error", sizeof(msg));
+		if (FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+			NULL, lastError, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+			wideMsg, ARRAY_LEN(wideMsg), NULL))
+		{
+			int len;
+
+			WideCharToMultiByte(CP_UTF8, 0, wideMsg, -1, msg, sizeof(msg), NULL, NULL);
+			msg[sizeof(msg) - 1] = '\0';
+
+			// strip trailing newline that FormatMessage appends
+			len = (int)strlen(msg);
+			while (len > 0 && (msg[len - 1] == '\n' || msg[len - 1] == '\r'))
+				msg[--len] = '\0';
+		}
+
+		Com_sprintf(sys_libraryError, sizeof(sys_libraryError),
+			"Failed loading %s: %s (error %lu)", name, msg, (unsigned long)lastError);
+	}
+
+	return (void*)handle;
+}
+
+extern "C" const char* Sys_Win32_LibraryError(void)
+{
+	return sys_libraryError;
 }

@@ -132,6 +132,11 @@ qboolean	Sys_IsLANAddress (const netadr_t *adr);
 void		Sys_ShowIP(void);
 
 qboolean	Sys_Mkdir( const char *path );
+#ifdef _WIN32
+void	Sys_TextToPath( char *path, int size );	// a file name as the game writes it -> as Windows takes it
+#else
+#define	Sys_TextToPath( path, size )
+#endif
 char	*Sys_Cwd( void );
 void	Sys_SetDefaultInstallPath(const char *path);
 char	*Sys_DefaultInstallPath(void);
