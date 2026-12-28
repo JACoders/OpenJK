@@ -158,19 +158,28 @@ static void CL_GetGlconfig( glconfig_t *config ) {
 }
 
 static void GetClipboardData( char *buf, int buflen ) {
-	char	*cbd, *c;
+	char* cbd;
 
-	c = cbd = Sys_GetClipboardData();
+	cbd = Sys_GetClipboardData();
 	if ( !cbd ) {
 		*buf = 0;
 		return;
 	}
 
-	for ( int i = 0, end = buflen - 1; *c && i < end; i++ )
+	// encoded the same way as typed text (see Sys_EncodeInputChar), never
+	// leaving a partial character at the end of the buffer...
+	char *c = cbd;
+	int len = 0;
+	while ( *c )
 	{
-		uint32_t utf32 = ConvertUTF8ToUTF32( c, &c );
-		buf[i] = ConvertUTF32ToExpectedCharset( utf32 );
+		char encoded[4];
+		const int bytes = Sys_EncodeInputChar( ConvertUTF8ToUTF32( c, &c ), encoded );
+		if ( len + bytes > buflen - 1 )
+			break;
+		Com_Memcpy( buf + len, encoded, bytes );
+		len += bytes;
 	}
+	buf[len] = 0;
 
 	Z_Free( cbd );
 }
@@ -1068,7 +1077,7 @@ intptr_t CL_UISystemCalls( intptr_t *args ) {
 		return re->Language_UsesSpaces();
 
 	case UI_ANYLANGUAGE_READCHARFROMSTRING:
-		return re->AnyLanguage_ReadCharFromString( (const char *)VMA(1), (int *) VMA(2), (qboolean *) VMA(3) );
+		return CL_AnyLanguage_ReadCharFromString( (const char *)VMA(1), (int *) VMA(2), (qboolean *) VMA(3) );
 
 	case UI_PC_ADD_GLOBAL_DEFINE:
 		return botlib_export->PC_AddGlobalDefine( (char *)VMA(1) );
@@ -1366,7 +1375,7 @@ void CL_BindUI( void ) {
 
 		uii.R_Language_IsAsian					= re->Language_IsAsian;
 		uii.R_Language_UsesSpaces				= re->Language_UsesSpaces;
-		uii.R_AnyLanguage_ReadCharFromString	= re->AnyLanguage_ReadCharFromString;
+		uii.R_AnyLanguage_ReadCharFromString	= CL_AnyLanguage_ReadCharFromString;
 
 		uii.R_AddLightToScene					= re->AddLightToScene;
 		uii.R_AddPolysToScene					= re->AddPolyToScene;

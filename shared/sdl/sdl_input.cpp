@@ -26,6 +26,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "sys/sys_local.h"
 
 static cvar_t *in_keyboardDebug     = NULL;
+#ifndef _JK2EXE
+static cvar_t *in_utf8              = NULL;
+#endif
 
 static SDL_Joystick *stick = NULL;
 
@@ -621,6 +624,12 @@ void IN_Init( void *windowData )
 
 	// joystick variables
 	in_keyboardDebug = Cvar_Get( "in_keyboardDebug", "0", CVAR_ARCHIVE_ND );
+#ifndef _JK2EXE
+	// typed and pasted non-ASCII characters: 0 = always a legacy codepage byte,
+	// 1 = legacy byte when it reads back as the same character, UTF-8 otherwise,
+	// 2 = always UTF-8
+	in_utf8 = Cvar_Get( "in_utf8", "1", CVAR_ARCHIVE_ND );
+#endif
 
 	in_joystick = Cvar_Get( "in_joystick", "0", CVAR_ARCHIVE_ND|CVAR_LATCH );
 
@@ -809,6 +818,45 @@ uint8_t ConvertUTF32ToExpectedCharset( uint32_t utf32 )
 
 /*
 ===============
+Sys_EncodeInputChar
+
+How a typed or pasted character goes into text (chat, names, cvars).
+
+Other clients, and older builds of this one, only understand one byte per
+character in a Windows codepage (see ConvertUTF32ToExpectedCharset), so by
+default a character is still sent that way when this client, with its
+language and r_fontCodepage, shows that byte as the same character. All
+others go out as UTF-8: Cyrillic typed in an English game, emoji, CJK...
+Without a TTF font to show them it is always the byte, as before.
+in_utf8 0 never uses UTF-8, in_utf8 2 always does.
+===============
+*/
+int Sys_EncodeInputChar( uint32_t utf32, char *out )
+{
+#ifdef _JK2EXE
+	// (single player has no UTF-8 text)
+	out[0] = (char)ConvertUTF32ToExpectedCharset( utf32 );
+	return 1;
+#else
+	const int mode = in_utf8 ? in_utf8->integer : 1;
+
+	if ( utf32 >= 128 && mode < 2 )
+	{
+		const uint8_t legacy = ConvertUTF32ToExpectedCharset( utf32 );
+
+		if ( mode <= 0 || !CL_ReadsUTF8() || CL_LegacyByteToUnicode( legacy ) == utf32 )
+		{
+			out[0] = (char)legacy;
+			return 1;
+		}
+	}
+
+	return Q_UTF8_Encode( utf32, out );
+#endif
+}
+
+/*
+===============
 IN_ProcessEvents
 ===============
 */
@@ -833,8 +881,19 @@ static void IN_ProcessEvents( void )
 
 				if ( key == A_BACKSPACE )
 					Sys_QueEvent( 0, SE_CHAR, CTRL('h'), qfalse, 0, NULL);
-				else if ( kg.keys[A_CTRL].down && key >= A_CAP_A && key <= A_CAP_Z )
-					Sys_QueEvent( 0, SE_CHAR, CTRL(tolower(key)), qfalse, 0, NULL );
+				// (AltGr is ctrl+alt on Windows, and types letters: Polish c-acute
+				// must not be ctrl-c as well. Not kg.keys: a ctrl pressed in the same frame
+				// is still in the event queue)
+				else if ( ( e.key.keysym.mod & KMOD_CTRL ) && !( e.key.keysym.mod & KMOD_ALT ) )
+				{
+					const SDL_Scancode scancode = e.key.keysym.scancode;
+
+					if ( key >= A_CAP_A && key <= A_CAP_Z )
+						Sys_QueEvent( 0, SE_CHAR, CTRL(tolower(key)), qfalse, 0, NULL );
+					// keyboard layouts without latin letters: go by the key's place
+					else if ( e.key.keysym.sym > 0xFF && scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z )
+						Sys_QueEvent( 0, SE_CHAR, CTRL('a' + ( scancode - SDL_SCANCODE_A )), qfalse, 0, NULL );
+				}
 
 				lastKeyDown = key;
 				break;
@@ -865,8 +924,14 @@ static void IN_ProcessEvents( void )
 							}
 							else
 							{
-								uint8_t encoded = ConvertUTF32ToExpectedCharset( utf32 );
-								Sys_QueEvent( 0, SE_CHAR, encoded, 0, 0, NULL );
+								// one char event per byte, so both engine fields and VM
+								// fields receive the text as it will be stored...
+								char encoded[4];
+								const int bytes = Sys_EncodeInputChar( utf32, encoded );
+								for ( int i = 0; i < bytes; i++ )
+								{
+									Sys_QueEvent( 0, SE_CHAR, (int)(unsigned char)encoded[i], 0, 0, NULL );
+								}
 							}
 						}
 					}
