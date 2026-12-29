@@ -1396,8 +1396,8 @@ static void ClientCleanName( const char *in, char *out, int outSize )
 	for(; *in && outpos < outSize - 1; in++)
 	{
 		// multi-byte UTF-8 sequences are copied whole: the byte blacklist below
-		// must never fire on continuation bytes of legitimate characters
-		// (0x81/0x8D/0x8F/0x90/0x9D/0xA0/0xAD occur inside cyrillic letters!),
+		// must never fire on continuation bytes of legitimate characters, as
+		// 0x81/0x8D/0x8F/0x90/0x9D/0xA0/0xAD occur inside cyrillic letters,
 		// and truncation must never cut a sequence in half...
 		{
 			int seqLen = 1;

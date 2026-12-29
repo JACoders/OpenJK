@@ -68,8 +68,8 @@ qboolean RE_Font_ReadsUTF8( void )
 // the language the glyphs of the bitmap fonts are laid out for
 static Language_e Font_GlyphLanguage( void )
 {
-	// (Russian localisations that replace the base fonts rather than use the
-	// engine's "russian" override name their language "Rus")
+	// Russian localisations that replace the base fonts rather than use the
+	// engine's "russian" override name their language "Rus"
 	//
 	if (se_language && !Q_stricmpn( se_language->string, "rus", 3 ))
 	{
@@ -157,8 +157,8 @@ static unsigned int Font_UnicodeToLegacyByte( unsigned int uiLetter, Language_e 
 
 // Whether any font has this character. Two symbols of a codepage can pass for
 // one UTF-8 character that does not exist, or that nobody could see: names like
-// that were not meant as UTF-8 and stay what they are. (two bytes make at most
-// U+07FF)
+// that were not meant as UTF-8 and stay what they are. Two bytes make at most
+// U+07FF.
 //
 #ifdef USE_FREETYPE
 static int g_iKnownFonts = -1;	// number of TTF fonts there were when iKnown was filled in
@@ -178,7 +178,7 @@ static bool Font_AnyHasCharacter( unsigned int uiLetter )
 	}
 	if (!iKnown[uiLetter])
 	{
-		bool bFound = (uiLetter >= 0xA0 && uiLetter <= 0xFF);	// (the game's own fonts)
+		bool bFound = (uiLetter >= 0xA0 && uiLetter <= 0xFF);	// the game's own fonts have these
 		for (int i = 0; !bFound && i < g_iNumFallbacks; i++)
 		{
 			bFound = FT_Get_Char_Index(g_FallbackFaces[i], uiLetter) != 0;

@@ -29,8 +29,8 @@ bool CFontInfo::TTF_Init(const char* psName)
 
 	// a TTF standing in for a bitmap font keeps that font's point size, whatever
 	// size was asked for: menus and HUD were laid out against the bitmap font's
-	// glyph metrics, and text scales are relative to its size. (the hi-res
-	// variants ask for a multiple of that size, and have to get it)
+	// glyph metrics, and text scales are relative to its size. The hi-res
+	// variants ask for a multiple of that size, and have to get it.
 	if (!g_bTTFRegisteringVariant)
 	{
 		Com_sprintf(sPath, sizeof(sPath), "fonts/%s.fontdat", COM_SkipPath(sBaseName));
@@ -729,8 +729,8 @@ TTFGlyph_t* CFontInfo::TTF_CacheGlyph(unsigned int uiLetter)
 			Font_LoadFallbacks();
 		}
 
-		// (emoji fonts also have signs like (TM), which belong to the text: those
-		// come from an emoji font only when no other has them)
+		// emoji fonts also have signs like (TM), which belong to the text: those
+		// come from an emoji font only when no other has them
 		//
 		const bool bTextSign = uiLetter < 0x2300;
 		for (int i = 0; i < g_iNumFallbacks * (bTextSign ? 2 : 1); i++)
@@ -754,7 +754,7 @@ TTFGlyph_t* CFontInfo::TTF_CacheGlyph(unsigned int uiLetter)
 	TTFGlyph_t* pEntry = pFace ? TTF_RenderGlyphIndex(pFace, uiGlyphIndex, uiLetter) : NULL;
 	if (!pEntry)
 	{
-		// (broken glyph, atlas full...) cache the failure as well, or every
+		// broken glyph, atlas full...: cache the failure as well, or every
 		// draw of this character would try to rasterize it all over again
 		pEntry = &m_TTFGlyphs[uiLetter];
 		memset(pEntry, 0, sizeof(*pEntry));
@@ -915,7 +915,7 @@ TTFGlyph_t* CFontInfo::TTF_RenderGlyphIndex(FT_Face pFace, FT_UInt uiGlyphIndex,
 
 	if (iW > 0 && iH > 0 && !bMono && pBitmap->pixel_mode != FT_PIXEL_MODE_GRAY)
 	{
-		return NULL;	// (BGRA / LCD bitmaps: not something we can expand below)
+		return NULL;	// BGRA / LCD bitmaps: not something we can expand below
 	}
 
 	if (iW > 0 && iH > 0)
@@ -987,8 +987,8 @@ bool CFontInfo::TTF_PlaceGlyph(TTFGlyph_t& entry, std::vector<byte>& rgba, int i
 	}
 	else
 	{
-		// (white rather than black under the transparent edges of text, which
-		// texture filtering would otherwise darken)
+		// white rather than black under the transparent edges of text, which
+		// texture filtering would otherwise darken
 		std::vector<byte> padded((size_t)iFullW * iFullH * 4, bColor ? 0 : 255);
 		if (!bColor)
 		{

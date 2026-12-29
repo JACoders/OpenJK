@@ -796,7 +796,7 @@ static void Text_Paint_Limit(float *maxX, float x, float y, float scale, vec4_t 
 
 			uiLetter = trap->R_AnyLanguage_ReadCharFromString(psText, &iAdvanceCount, NULL);
 
-			// (copy the character's own bytes: UTF-8 takes up to four)
+			// copy the character's own bytes: UTF-8 takes up to four
 			while (iAdvanceCount-- > 0 && psOut < &sTemp[sizeof(sTemp)-1])
 			{
 				*psOut++ = *psText++;

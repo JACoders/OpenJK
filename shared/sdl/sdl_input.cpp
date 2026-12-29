@@ -834,7 +834,7 @@ in_utf8 0 never uses UTF-8, in_utf8 2 always does.
 int Sys_EncodeInputChar( uint32_t utf32, char *out )
 {
 #ifdef _JK2EXE
-	// (single player has no UTF-8 text)
+	// single player has no UTF-8 text
 	out[0] = (char)ConvertUTF32ToExpectedCharset( utf32 );
 	return 1;
 #else
@@ -881,9 +881,9 @@ static void IN_ProcessEvents( void )
 
 				if ( key == A_BACKSPACE )
 					Sys_QueEvent( 0, SE_CHAR, CTRL('h'), qfalse, 0, NULL);
-				// (AltGr is ctrl+alt on Windows, and types letters: Polish c-acute
+				// AltGr is ctrl+alt on Windows, and types letters: Polish c-acute
 				// must not be ctrl-c as well. Not kg.keys: a ctrl pressed in the same frame
-				// is still in the event queue)
+				// is still in the event queue
 				else if ( ( e.key.keysym.mod & KMOD_CTRL ) && !( e.key.keysym.mod & KMOD_ALT ) )
 				{
 					const SDL_Scancode scancode = e.key.keysym.scancode;

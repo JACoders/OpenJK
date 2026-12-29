@@ -246,7 +246,7 @@ static int Korean_CollapseKSC5601HangulCode(unsigned int uiCode)
 }
 
 // Korean text is handed around as Unicode like everything else, so that an
-// outline font can draw it; these convert at the edges. (0 = no such character)
+// outline font can draw it; these convert at the edges. 0 = no such character.
 //
 static unsigned int Korean_KSCToUnicode( unsigned int uiCode )
 {
@@ -450,7 +450,7 @@ static int Japanese_CollapseShiftJISCode( unsigned int uiCode )
 
 
 // Japanese text is handed around as Unicode like everything else, so that an
-// outline font can draw it; these convert at the edges. (0 = no such character)
+// outline font can draw it; these convert at the edges. 0 = no such character.
 //
 static unsigned int Japanese_ShiftJISToUnicode( unsigned int uiCode )
 {
@@ -706,7 +706,7 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 	{
 		case eKorean:
 		{
-			// (chat and names from updated clients are UTF-8 whatever the language)
+			// chat and names from updated clients are UTF-8 whatever the language
 			//
 			if ( !Font_UTF8RunAhead( psString ) && Korean_ValidKSC5601Hangul( psString[0], psString[1] ))
 			{
@@ -748,7 +748,7 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 
 		case eJapanese:
 		{
-			// (chat and names from updated clients are UTF-8 whatever the language)
+			// chat and names from updated clients are UTF-8 whatever the language
 			//
 			if ( !Font_UTF8RunAhead( psString ) && Japanese_ValidShiftJISCode( psString[0], psString[1] ))
 			{
@@ -824,13 +824,13 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 	// try UTF-8 before falling back to a raw single byte. Invalid/truncated
 	// sequences decode as raw bytes, so legacy cp1251/SBCS text keeps working...
 	//
-	// (...except straight after a legacy byte: a capital and a symbol in the
+	// Except straight after a legacy byte: a capital and a symbol in the
 	// middle of a codepage word can pass for one UTF-8 character. Not in the
 	// western codepage, which has no letters there that go together like that,
-	// and emoji are always taken: nothing in a codepage looks like those)
+	// and emoji are always taken: nothing in a codepage looks like those.
 	//
-	// (...nor when it is far more likely the end of a quoted word in a western
-	// or central european codepage, see Q_UTF8_IsCodepagePair)
+	// Nor when it is far more likely the end of a quoted word in a western
+	// or central european codepage, see Q_UTF8_IsCodepagePair.
 	//
 	static const byte *psLegacyRunNext = NULL;
 
@@ -937,7 +937,7 @@ CFontInfo::CFontInfo(const char *_fontName)
 	{
 		char sBaseName[MAX_QPATH];
 		int iDummy;
-		Font_SplitSizedName(_fontName, sBaseName, sizeof(sBaseName), &iDummy);	// (may be "aurabesh@18")
+		Font_SplitSizedName(_fontName, sBaseName, sizeof(sBaseName), &iDummy);	// may be "aurabesh@18"
 		m_bIsFakeAlienLanguage = !strcmp(sBaseName,"aurabesh");	// dont try and make SBCS or asian overrides for this
 	}
 	m_isVariant = qfalse;
@@ -1147,8 +1147,8 @@ CFontInfo *CFontInfo::GetVariant(int index) {
 void CFontInfo::UpdateAsianIfNeeded( bool bForceReEval /* = false */ )
 {
 	// if asian language, then provide an alternative glyph set and fill in relevant fields...
-	// (TTF fonts too: text in those languages arrives in their legacy multi-byte
-	// encodings, which only the game's own glyph pages can draw)
+	// TTF fonts too: text in those languages arrives in their legacy multi-byte
+	// encodings, which only the game's own glyph pages can draw
 	//
 	if (mHeight && !m_bIsFakeAlienLanguage)	// western charset exists in first place, and isn't alien rubbish?
 	{
@@ -1186,7 +1186,7 @@ void CFontInfo::UpdateAsianIfNeeded( bool bForceReEval /* = false */ )
 							{
 								// no Thai glyph data: Thai text is UTF-8 then, drawn by
 								// the TTF fonts and r_fontFallbacks instead of glyph pages
-								// (this runs on every font lookup while there are no pages)
+								// Printed once, as this runs on every font lookup.
 								//
 								static bool bReported = false;
 								if (!bReported)
@@ -1369,9 +1369,9 @@ const glyphInfo_t *CFontInfo::GetLetter(const unsigned int uiLetter, int *piShad
 	}
 
 #ifdef USE_FREETYPE
-	// (Japanese and Korean arrive as Unicode, so the font or a fallback can draw
+	// Japanese and Korean arrive as Unicode, so the font or a fallback can draw
 	// them; the other Asian languages are still in their own encodings, and
-	// anything the fonts lack is left to the game's glyph pages)
+	// anything the fonts lack is left to the game's glyph pages
 	//
 	if (m_bTTF && (!(AsianGlyphsAvailable() && GetCollapsedAsianCode(uiLetter))
 				|| ((GetLanguageEnum() == eJapanese || GetLanguageEnum() == eKorean) && TTF_CacheGlyph(uiLetter))))
@@ -1479,7 +1479,7 @@ const glyphInfo_t *CFontInfo::GetLetter(const unsigned int uiLetter, int *piShad
 	// bitmap fonts of this language use
 	unsigned int uiSlot = Font_UnicodeToLegacyByte( uiLetter, Font_GlyphLanguage() );
 
-	// (the stock fonts leave many of the slots above 0x7F empty)
+	// the stock fonts leave many of the slots above 0x7F empty
 	if ( uiLetter >= 0x80 && ( !uiSlot || !mGlyphs[uiSlot & 0xff].width ) )
 	{
 #ifdef USE_FREETYPE
@@ -1491,7 +1491,7 @@ const glyphInfo_t *CFontInfo::GetLetter(const unsigned int uiLetter, int *piShad
 #endif
 		if ( !uiSlot )
 		{
-			// (the game's fonts may have been replaced by ones for r_fontCodepage)
+			// the game's fonts may have been replaced by ones for r_fontCodepage
 			uiSlot = Font_UnicodeToLegacyByte( uiLetter, Font_LegacyLanguage() );
 		}
 		if ( !uiSlot )
@@ -2036,7 +2036,7 @@ void RE_Font_DrawStringF(float ox, float oy, const char *psText, const float *rg
 								//lastcolour.c,
 								hShader							// qhandle_t hShader
 								);
-				// (a caller that passes its own aspect does not want this on top)
+				// a caller that passes its own aspect does not want this on top
 				if ( fAspect != 1.0f ) {
 					fx += fAdvancePixels;
 				}
@@ -2100,7 +2100,7 @@ int RE_RegisterFont(const char *psName) {
 			if (oriFont->GetNumVariants() == 0) {
 				// auto-register a single hi-res variant matching the current display,
 				// so the existing variant system keeps TTF glyphs crisp at any resolution.
-				// (renderer DLL is reloaded on vid_restart, so this is always up to date)
+				// the renderer DLL is reloaded on vid_restart, so this is always up to date
 				int iIdealSize = (int)(oriFont->GetPointSize() * ceilf((float)glConfig.vidHeight / SCREEN_HEIGHT));
 				if (iIdealSize > oriFont->GetPointSize()) {
 					char sBaseName[MAX_QPATH];

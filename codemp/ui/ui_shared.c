@@ -3470,7 +3470,7 @@ void Item_TextField_Paste( itemDef_t *item ) {
 static qboolean TextField_ReadsUTF8( void ) {
 	int advance = 1;
 
-	DC->AnyLanguage_ReadCharFromString( "\xE0\xB8\x81", &advance, NULL );	// (a character no legacy encoding takes for one byte)
+	DC->AnyLanguage_ReadCharFromString( "\xE0\xB8\x81", &advance, NULL );	// a character no legacy encoding takes for one byte
 	return (qboolean)( advance > 1 );
 }
 
@@ -3479,7 +3479,7 @@ static int TextField_CharLength( const char *text ) {
 
 	if ( TextField_ReadsUTF8() ) {
 		Q_UTF8_ReadCharFromString( text, &advance );
-		if ( advance == 2 && Q_UTF8_IsCodepagePair( text ) ) {	// (or two codepage characters, that the renderer tells apart)
+		if ( advance == 2 && Q_UTF8_IsCodepagePair( text ) ) {	// or two codepage characters, that the renderer tells apart
 			int drawn = 2;
 
 			DC->AnyLanguage_ReadCharFromString( text, &drawn, NULL );
@@ -3508,7 +3508,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 
 		buff[0] = 0;
 		DC->getCVarString(item->cvar, buff, sizeof(buff));
-		len = strlen(buff);	// (may be a few bytes over maxChars, see below)
+		len = strlen(buff);	// may be a few bytes over maxChars, see below
 		if ( key & K_CHAR_FLAG ) {
 			key &= ~K_CHAR_FLAG;
 
@@ -3577,8 +3577,8 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 			if (editPtr->maxPaintChars && item->cursorPos > editPtr->maxPaintChars) {
 				editPtr->paintOffset++;
 			}
-			// (the checks below are for keys: some bytes have the same numbers, like
-			// the cursor keys, which end the editing of this field)
+			// the checks below are for keys: some bytes have the same numbers, like
+			// the cursor keys, which end the editing of this field
 			return qtrue;
 
 		} else {
@@ -8618,7 +8618,7 @@ qboolean Item_Parse(int handle, itemDef_t *item) {
 
 static void Item_TextScroll_BuildLines ( itemDef_t* item )
 {
-	char text[4096];	// (translations in UTF-8 run to twice or three times the bytes)
+	char text[4096];	// translations in UTF-8 run to twice or three times the bytes
 
 #if 1
 
@@ -8677,7 +8677,7 @@ static void Item_TextScroll_BuildLines ( itemDef_t* item )
 				continue;	// unless it's a space at the start of a line, in which case ignore it.
 			}
 
-			// (copy the character's own bytes: UTF-8 takes up to four)
+			// copy the character's own bytes: UTF-8 takes up to four
 			{
 				const int iLineLen = strlen(sLineForDisplay);
 				if (iLineLen + iAdvanceCount < (int)sizeof(sLineForDisplay))

@@ -277,7 +277,7 @@ static void TTF_FlushUploads(void)
 #define TTF_DEFAULT_POINTSIZE	16
 
 // font name may carry an "@NN" point size suffix, eg "myfont@24"...
-// (needed without FreeType as well: cgame and ui always register sized names)
+// Needed without FreeType as well: cgame and ui always register sized names.
 //
 static void Font_SplitSizedName(const char* psName, char* psBaseName, int iBaseNameSize, int* piPointSize)
 {

@@ -785,7 +785,7 @@ static void Sys_NormalizeArgvToANSI(int argc, char** argv)
 		if (!ansi)
 			continue;
 
-		// (a name in letters this Windows codepage lacks stays UTF-8)
+		// a name in letters this Windows codepage lacks stays UTF-8
 		BOOL lossy = FALSE;
 		if (WideCharToMultiByte(CP_ACP, 0, wide, -1, ansi, 4096, NULL, &lossy) && !lossy)
 			argv[i] = ansi; // tiny one-time leak until process exit, by design

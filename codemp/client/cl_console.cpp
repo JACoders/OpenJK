@@ -700,7 +700,7 @@ int Con_FontMode(void)
 	{
 		return 2;
 	}
-	// (without a TTF font there is nothing to add to the grid)
+	// without a TTF font there is nothing to add to the grid
 	return (con_useFont->integer > 0 && CL_ReadsUTF8()) ? 1 : 0;
 }
 
@@ -713,7 +713,7 @@ static qboolean Con_UseFontSystem(void)
 // which is the same whatever r_aspectCorrectFonts is
 float Con_FontStrWidth(const char *psText, int iFontIndex, float fScale, float fAspect)
 {
-	// (large, as r_aspectCorrectFonts 2 rounds every character up to a whole unit)
+	// large, as r_aspectCorrectFonts 2 rounds every character up to a whole unit
 	float fWidth = re->ext.Font_StrLenPixels(psText, iFontIndex, fScale * 16.0f) / 16.0f;
 
 	if (Cvar_VariableIntegerValue("r_aspectCorrectFonts"))
@@ -808,7 +808,7 @@ int Con_FitGlyph(const char *psChar, int iFontIndex, float fScale, float fCellWi
 {
 	int iAdvance;
 	const unsigned int uiCode = Q_UTF8_ReadCharFromString(psChar, &iAdvance);
-	const qboolean bLetter = (qboolean)(uiCode < 0x2000 && iAdvance == (int)strlen(psChar));	// (else CJK, or a legacy double-byte code)
+	const qboolean bLetter = (qboolean)(uiCode < 0x2000 && iAdvance == (int)strlen(psChar));	// else CJK, or a legacy double-byte code
 	const float fAspect = bLetter ? fLetterAspect : fNaturalAspect;
 	const float fWidth = Con_FontStrWidth(psChar, iFontIndex, fScale, fAspect);
 
@@ -882,8 +882,8 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 		{
 			// tables are padded by the byte: after a gap, go on in the column
 			// that byte has always had, or characters of several bytes would
-			// pull the rest of their row to the left (mods pad with ASCII spaces;
-			// Unicode ones are drawn like any other character)
+			// pull the rest of their row to the left. Mods pad with ASCII spaces:
+			// Unicode ones are drawn like any other character
 			const int iGapStart = x;
 			while (x < iNumCells && rowText[x].f.character == ' ')
 			{
