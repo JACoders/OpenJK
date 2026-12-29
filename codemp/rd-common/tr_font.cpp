@@ -794,12 +794,15 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 
 		case eThai:
 		{
-			// Thai in UTF-8 (U+0E00-U+0E7F, E0 B8/B9 xx) is read as UTF-8 below, and the
-			// TIS-620 codes only mean something when the game's Thai glyph data is installed
+			// Thai in UTF-8 (U+0E00-U+0E7F, E0 B8/B9 xx) and emoji (F0 9F xx xx, whose first
+			// byte is a digit in TIS-620) are read as UTF-8 below, and the TIS-620 codes
+			// only mean something when the game's Thai glyph data is installed
 			//
 			int iUTF8Advance = 1;
 			const unsigned int uiUTF8 = Q_UTF8_ReadCharFromString( (const char *)psString, &iUTF8Advance );
-			if ( (RE_Font_ReadsUTF8() && iUTF8Advance == 3 && uiUTF8 >= 0x0E00 && uiUTF8 <= 0x0E7F) || g_ThaiCodes.m_mapValidCodes.empty() )
+			const bool bThaiOrEmoji = (iUTF8Advance == 3 && uiUTF8 >= 0x0E00 && uiUTF8 <= 0x0E7F)
+				|| (iUTF8Advance == 4 && uiUTF8 <= 0x1FFFF);
+			if ( (RE_Font_ReadsUTF8() && bThaiOrEmoji) || g_ThaiCodes.m_mapValidCodes.empty() )
 			{
 				break;
 			}
