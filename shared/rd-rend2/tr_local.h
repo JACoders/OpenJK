@@ -92,14 +92,14 @@ In JA, we define these in the tr_local.h, which is much more logical
 =====================================================
 */
 
-extern cvar_t	*r_verbose;
-extern cvar_t	*r_ignore;
+extern cvar_t	*r_verbose;							// used for verbose debug spew
+extern cvar_t	*r_ignore;							// used for debugging anything
 
-extern cvar_t	*r_detailTextures;
+extern cvar_t	*r_detailTextures;					// enables/disables detail texturing stages
 
-extern cvar_t	*r_znear;
-extern cvar_t	*r_zproj;
-extern cvar_t	*r_stereoSeparation;
+extern cvar_t	*r_znear;							// near Z clip plane
+extern cvar_t	*r_zproj;							// z distance of projection plane
+extern cvar_t	*r_stereoSeparation;				// separation of cameras for stereo rendering
 
 extern cvar_t	*r_skipBackEnd;
 
@@ -109,26 +109,26 @@ extern cvar_t	*r_anaglyphMode;
 extern cvar_t	*r_greyscale;
 
 extern cvar_t	*r_ignorehwgamma;
-extern cvar_t	*r_measureOverdraw;
+extern cvar_t	*r_measureOverdraw;					// enables stencil buffer overdraw measurement
 
-extern cvar_t	*r_inGameVideo;
-extern cvar_t	*r_fastsky;
-extern cvar_t	*r_drawSun;
-extern cvar_t	*r_dynamiclight;
+extern cvar_t	*r_inGameVideo;						// controls whether in game video should be draw
+extern cvar_t	*r_fastsky;							// controls whether sky should be cleared or drawn
+extern cvar_t	*r_drawSun;							// controls drawing of sun quad
+extern cvar_t	*r_dynamiclight;					// dynamic lights enabled/disabled
 
-extern cvar_t	*r_lodbias;
+extern cvar_t	*r_lodbias;							// push/pull LOD transitions
 extern cvar_t	*r_lodscale;
 extern cvar_t	*r_autolodscalevalue;
 
-extern cvar_t	*r_norefresh;
-extern cvar_t	*r_drawentities;
-extern cvar_t	*r_drawworld;
+extern cvar_t	*r_norefresh;						// bypasses the ref rendering
+extern cvar_t	*r_drawentities;					// disable/enable entity rendering
+extern cvar_t	*r_drawworld;						// disable/enable world rendering
 extern cvar_t	*r_drawfog;
-extern cvar_t	*r_speeds;
-extern cvar_t	*r_fullbright;
-extern cvar_t	*r_novis;
+extern cvar_t	*r_speeds;							// various levels of information display
+extern cvar_t	*r_fullbright;						// avoid lightmap pass
+extern cvar_t	*r_novis;							// disable/enable usage of PVS
 extern cvar_t	*r_nocull;
-extern cvar_t	*r_facePlaneCull;
+extern cvar_t	*r_facePlaneCull;					// enables culling of planar surfaces with back side test
 extern cvar_t	*r_showcluster;
 extern cvar_t	*r_nocurves;
 
@@ -137,20 +137,22 @@ extern cvar_t	*r_volumetricFogDefaultScale;
 extern cvar_t	*r_volumetricFogSamples;
 extern cvar_t	*r_volumetricFogScale;
 
-extern cvar_t	*r_allowExtensions;
-
-extern cvar_t	*r_ext_compressed_textures;
-extern cvar_t	*r_ext_multitexture;
-extern cvar_t	*r_ext_compiled_vertex_array;
-extern cvar_t	*r_ext_texture_env_add;
-extern cvar_t	*r_ext_texture_filter_anisotropic;
-
+extern cvar_t  *r_arb_buffer_storage;
+extern cvar_t  *r_arb_half_float_pixel;
+extern cvar_t  *r_ext_compressed_textures;
+extern cvar_t  *r_ext_multitexture;
+extern cvar_t  *r_ext_compiled_vertex_array;
+extern cvar_t  *r_ext_texture_env_add;
+extern cvar_t  *r_ext_texture_filter_anisotropic;
 extern cvar_t  *r_ext_draw_range_elements;
 extern cvar_t  *r_ext_multi_draw_arrays;
 extern cvar_t  *r_ext_texture_float;
-extern cvar_t  *r_arb_half_float_pixel;
 extern cvar_t  *r_ext_framebuffer_multisample;
-extern cvar_t  *r_arb_seamless_cube_map;
+
+extern cvar_t  *r_externalGLSL;
+
+extern cvar_t  *r_mergeMultidraws;
+extern cvar_t  *r_mergeLeafSurfaces;
 
 extern cvar_t  *r_smaa;
 extern cvar_t  *r_smaa_quality;
@@ -158,6 +160,7 @@ extern cvar_t  *r_smaa_quality;
 extern cvar_t  *r_cameraExposure;
 
 extern cvar_t  *r_hdr;
+extern cvar_t  *r_floatLightmap;
 
 extern cvar_t  *r_toneMap;
 extern cvar_t  *r_forceToneMap;
@@ -178,6 +181,13 @@ extern cvar_t  *r_specularMapping;
 extern cvar_t  *r_deluxeMapping;
 extern cvar_t  *r_deluxeSpecular;
 extern cvar_t  *r_parallaxMapping;
+extern cvar_t  *r_forceParallaxBias;
+extern cvar_t  *r_cubeMapping;
+extern cvar_t  *r_cubeMappingBounces;
+extern cvar_t  *r_baseNormalX;
+extern cvar_t  *r_baseNormalY;
+extern cvar_t  *r_baseParallax;
+extern cvar_t  *r_baseSpecular;
 extern cvar_t  *r_normalAmbient;
 extern cvar_t  *r_dlightMode;
 extern cvar_t  *r_pshadowDist;
@@ -201,32 +211,43 @@ extern cvar_t  *r_shadowCascadeZBias;
 extern cvar_t  *r_ignoreDstAlpha;
 extern cvar_t  *r_refractionChromaticAberration;
 
+extern cvar_t	*r_dynamicGlow;
+extern cvar_t	*r_dynamicGlowPasses;
+extern cvar_t	*r_dynamicGlowDelta;
+extern cvar_t	*r_dynamicGlowIntensity;
+extern cvar_t	*r_dynamicGlowSoft;
+extern cvar_t	*r_dynamicGlowWidth;
+extern cvar_t	*r_dynamicGlowHeight;
+extern cvar_t	*r_dynamicGlowBloom;
+
+extern cvar_t	*r_debugContext;
+extern cvar_t	*r_debugWeather;
+
 extern cvar_t	*r_ignoreGLErrors;
-extern cvar_t	*r_logFile;
+extern cvar_t	*r_logFile;							// number of frames to emit GL logs
 
 extern cvar_t	*r_stencilbits;
 extern cvar_t	*r_depthbits;
 extern cvar_t	*r_colorbits;
 extern cvar_t	*r_texturebits;
-extern cvar_t	*r_ext_multisample;
 
 extern cvar_t	*r_drawBuffer;
-extern cvar_t	*r_lightmap;
-extern cvar_t	*r_vertexLight;
-extern cvar_t	*r_uiFullScreen;
-extern cvar_t	*r_shadows;
-extern cvar_t	*r_flares;
+extern cvar_t	*r_lightmap;						// render lightmaps only
+extern cvar_t	*r_vertexLight;						// vertex lighting mode for better performance
+extern cvar_t	*r_uiFullScreen;					// ui is running fullscreen
+extern cvar_t	*r_shadows;							// controls shadows: 0 = none, 1 = blur, 2 = stencil, 3 = black planar projection
+extern cvar_t	*r_flares;							// light flares
 extern cvar_t	*r_mode;
-extern cvar_t	*r_nobind;
-extern cvar_t	*r_singleShader;
+extern cvar_t	*r_nobind;							// turns off binding to appropriate textures
+extern cvar_t	*r_singleShader;					// make most world faces use default shader
 extern cvar_t	*r_roundImagesDown;
-extern cvar_t	*r_colorMipLevels;
-extern cvar_t	*r_picmip;
-extern cvar_t	*r_showtris;
-extern cvar_t	*r_showsky;
-extern cvar_t	*r_shownormals;
+extern cvar_t	*r_colorMipLevels;					// development aid to see texture mip usage
+extern cvar_t	*r_picmip;							// controls picmip values
+extern cvar_t	*r_showtris;						// enables wireframe rendering of the world
+extern cvar_t	*r_showsky;							// forces sky in front of all surfaces
+extern cvar_t	*r_shownormals;						// draws wireframe normals
 extern cvar_t	*r_finish;
-extern cvar_t	*r_clear;
+extern cvar_t	*r_clear;							// force screen clear every frame
 extern cvar_t	*r_swapInterval;
 extern cvar_t	*r_markcount;
 extern cvar_t	*r_textureMode;
@@ -244,7 +265,7 @@ extern cvar_t	*r_subdivisions;
 extern cvar_t	*r_lodCurveError;
 
 extern cvar_t	*r_fullscreen;
-extern cvar_t  *r_noborder;
+extern cvar_t	*r_noborder;
 
 extern cvar_t	*r_customwidth;
 extern cvar_t	*r_customheight;
@@ -2802,175 +2823,6 @@ extern glstate_t	glState;		// outside of TR since it shouldn't be cleared during
 extern glconfigExt_t glConfigExt;
 extern glRefConfig_t glRefConfig;
 extern window_t		window;
-
-//
-// cvars
-//
-extern cvar_t	*r_railWidth;
-extern cvar_t	*r_railCoreWidth;
-extern cvar_t	*r_railSegmentLength;
-
-extern cvar_t	*r_ignore;				// used for debugging anything
-extern cvar_t	*r_verbose;				// used for verbose debug spew
-
-extern cvar_t	*r_znear;				// near Z clip plane
-extern cvar_t	*r_zproj;				// z distance of projection plane
-extern cvar_t	*r_stereoSeparation;			// separation of cameras for stereo rendering
-
-extern cvar_t	*r_measureOverdraw;		// enables stencil buffer overdraw measurement
-
-extern cvar_t	*r_lodbias;				// push/pull LOD transitions
-extern cvar_t	*r_lodscale;
-
-extern cvar_t	*r_inGameVideo;				// controls whether in game video should be draw
-extern cvar_t	*r_fastsky;				// controls whether sky should be cleared or drawn
-extern cvar_t	*r_drawSun;				// controls drawing of sun quad
-extern cvar_t	*r_dynamiclight;		// dynamic lights enabled/disabled
-
-extern	cvar_t	*r_norefresh;			// bypasses the ref rendering
-extern	cvar_t	*r_drawentities;		// disable/enable entity rendering
-extern	cvar_t	*r_drawworld;			// disable/enable world rendering
-extern	cvar_t	*r_speeds;				// various levels of information display
-extern  cvar_t	*r_detailTextures;		// enables/disables detail texturing stages
-extern	cvar_t	*r_novis;				// disable/enable usage of PVS
-extern	cvar_t	*r_nocull;
-extern	cvar_t	*r_facePlaneCull;		// enables culling of planar surfaces with back side test
-extern	cvar_t	*r_nocurves;
-extern	cvar_t	*r_showcluster;
-
-extern cvar_t	*r_gamma;
-
-extern  cvar_t  *r_ext_draw_range_elements;
-extern  cvar_t  *r_ext_multi_draw_arrays;
-extern  cvar_t  *r_ext_framebuffer_object;
-extern  cvar_t  *r_ext_texture_float;
-extern  cvar_t  *r_arb_half_float_pixel;
-extern  cvar_t  *r_ext_framebuffer_multisample;
-extern  cvar_t  *r_arb_seamless_cube_map;
-extern  cvar_t  *r_arb_vertex_type_2_10_10_10_rev;
-extern	cvar_t	*r_arb_buffer_storage;
-
-extern	cvar_t	*r_nobind;						// turns off binding to appropriate textures
-extern	cvar_t	*r_singleShader;				// make most world faces use default shader
-extern	cvar_t	*r_roundImagesDown;
-extern	cvar_t	*r_colorMipLevels;				// development aid to see texture mip usage
-extern	cvar_t	*r_picmip;						// controls picmip values
-extern	cvar_t	*r_finish;
-extern	cvar_t	*r_textureMode;
-extern	cvar_t	*r_offsetFactor;
-extern	cvar_t	*r_offsetUnits;
-
-extern	cvar_t	*r_fullbright;					// avoid lightmap pass
-extern	cvar_t	*r_lightmap;					// render lightmaps only
-extern	cvar_t	*r_vertexLight;					// vertex lighting mode for better performance
-extern	cvar_t	*r_uiFullScreen;				// ui is running fullscreen
-
-extern	cvar_t	*r_logFile;						// number of frames to emit GL logs
-extern	cvar_t	*r_showtris;					// enables wireframe rendering of the world
-extern	cvar_t	*r_showsky;						// forces sky in front of all surfaces
-extern	cvar_t	*r_shownormals;					// draws wireframe normals
-extern	cvar_t	*r_clear;						// force screen clear every frame
-
-extern	cvar_t	*r_shadows;						// controls shadows: 0 = none, 1 = blur, 2 = stencil, 3 = black planar projection
-extern	cvar_t	*r_flares;						// light flares
-
-extern	cvar_t	*r_intensity;
-
-extern	cvar_t	*r_lockpvs;
-extern	cvar_t	*r_noportals;
-extern	cvar_t	*r_portalOnly;
-
-extern	cvar_t	*r_subdivisions;
-extern	cvar_t	*r_lodCurveError;
-extern	cvar_t	*r_skipBackEnd;
-
-extern	cvar_t	*r_anaglyphMode;
-
-extern  cvar_t  *r_mergeMultidraws;
-extern  cvar_t  *r_mergeLeafSurfaces;
-
-extern	cvar_t	*r_externalGLSL;
-
-extern  cvar_t  *r_hdr;
-extern  cvar_t  *r_floatLightmap;
-
-extern  cvar_t  *r_toneMap;
-extern  cvar_t  *r_forceToneMap;
-extern  cvar_t  *r_forceToneMapMin;
-extern  cvar_t  *r_forceToneMapAvg;
-extern  cvar_t  *r_forceToneMapMax;
-
-extern  cvar_t  *r_autoExposure;
-extern  cvar_t  *r_forceAutoExposure;
-extern  cvar_t  *r_forceAutoExposureMin;
-extern  cvar_t  *r_forceAutoExposureMax;
-
-extern  cvar_t  *r_cameraExposure;
-
-extern  cvar_t  *r_depthPrepass;
-extern  cvar_t  *r_ssao;
-
-extern  cvar_t  *r_normalMapping;
-extern  cvar_t  *r_specularMapping;
-extern  cvar_t  *r_deluxeMapping;
-extern  cvar_t  *r_parallaxMapping;
-extern  cvar_t  *r_forceParallaxBias;
-extern  cvar_t  *r_cubeMapping;
-extern  cvar_t  *r_cubeMappingBounces;
-extern  cvar_t  *r_baseNormalX;
-extern  cvar_t  *r_baseNormalY;
-extern  cvar_t  *r_baseParallax;
-extern  cvar_t  *r_baseSpecular;
-extern  cvar_t  *r_dlightMode;
-extern  cvar_t  *r_pshadowDist;
-extern  cvar_t  *r_recalcMD3Normals;
-extern  cvar_t  *r_imageUpsample;
-extern  cvar_t  *r_imageUpsampleMaxSize;
-extern  cvar_t  *r_imageUpsampleType;
-extern  cvar_t  *r_genNormalMaps;
-extern  cvar_t  *r_forceSun;
-extern  cvar_t  *r_forceSunMapLightScale;
-extern  cvar_t  *r_forceSunLightScale;
-extern  cvar_t  *r_forceSunAmbientScale;
-extern  cvar_t  *r_sunlightMode;
-extern  cvar_t  *r_drawSunRays;
-extern  cvar_t  *r_sunShadows;
-extern  cvar_t  *r_shadowFilter;
-extern  cvar_t  *r_shadowMapSize;
-extern  cvar_t  *r_shadowCascadeZNear;
-extern  cvar_t  *r_shadowCascadeZFar;
-extern  cvar_t  *r_shadowCascadeZBias;
-
-extern	cvar_t	*r_greyscale;
-
-extern	cvar_t	*r_ignoreGLErrors;
-
-extern	cvar_t	*r_overBrightBits;
-extern	cvar_t	*r_mapOverBrightBits;
-
-extern	cvar_t	*r_debugSurface;
-extern	cvar_t	*r_simpleMipMaps;
-
-extern	cvar_t	*r_showImages;
-extern	cvar_t	*r_debugSort;
-
-extern	cvar_t	*r_printShaders;
-
-extern cvar_t	*r_marksOnTriangleMeshes;
-
-extern cvar_t	*r_dynamicGlow;
-extern cvar_t	*r_dynamicGlowPasses;
-extern cvar_t	*r_dynamicGlowDelta;
-extern cvar_t	*r_dynamicGlowIntensity;
-extern cvar_t	*r_dynamicGlowSoft;
-extern cvar_t	*r_dynamicGlowWidth;
-extern cvar_t	*r_dynamicGlowHeight;
-extern cvar_t	*r_dynamicGlowBloom;
-
-extern cvar_t	*r_debugContext;
-extern cvar_t	*r_debugWeather;
-
-//====================================================================
 
 struct packedVertex_t
 {
