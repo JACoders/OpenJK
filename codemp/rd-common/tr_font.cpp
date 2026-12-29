@@ -26,27 +26,20 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "qcommon/stringed_ingame.h"
 
-cvar_t *r_fontSharpness;
-
 #include "rd-common/tr_font_ttf.h"
+#include "rd-common/tr_font_info.h"
+#include "rd-common/tr_font_ksc.h"
+#include "rd-common/tr_font_sjis.h"
+#include "rd-common/tr_font_codepage.h"
+#include "rd-common/tr_font_ttf_glyphs.h"
+
+cvar_t *r_fontSharpness;
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
 // This file is shared in the single and multiplayer codebases, so be CAREFUL WHAT YOU ADD/CHANGE!!!!!
 //
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-typedef enum
-{
-	eWestern,	// ( I only care about asian languages in here at the moment )
-	eRussian,	//  .. but now I need to care about this, since it uses a different TP
-	ePolish,	// ditto
-	eKorean,
-	eTaiwanese,	// 15x15 glyphs tucked against BR of 16x16 space
-	eJapanese,	// 15x15 glyphs tucked against TL of 16x16 space
-	eChinese,	// 15x15 glyphs tucked against TL of 16x16 space
-	eThai,		// 16x16 cells with glyphs against left edge, special file (tha_widths.dat) for variable widths
-} Language_e;
 
 // this is to cut down on all the stupid string compares I've been doing, and convert asian stuff to switch-case
 //
@@ -189,133 +182,6 @@ struct ThaiCodes_t
 };
 
 
-#define GLYPH_MAX_KOREAN_SHADERS	3
-#define GLYPH_MAX_TAIWANESE_SHADERS 4
-#define GLYPH_MAX_JAPANESE_SHADERS	3
-#define GLYPH_MAX_CHINESE_SHADERS	3
-#define GLYPH_MAX_THAI_SHADERS		3
-#define GLYPH_MAX_ASIAN_SHADERS		4	// this MUST equal the larger of the above defines
-
-#define MAX_FONT_VARIANTS 8
-
-class CFontInfo
-{
-private:
-	// From the fontdat file
-	glyphInfo_t		mGlyphs[GLYPH_COUNT];
-
-//	int				mAsianHack;				// unused junk from John's fontdat file format.
-	// end of fontdat data
-
-	int				mShader;   				// handle to the shader with the glyph
-
-	int				m_hAsianShaders[GLYPH_MAX_ASIAN_SHADERS];	// shaders for Korean glyphs where applicable
-	glyphInfo_t		m_AsianGlyph;			// special glyph containing asian->western scaling info for all glyphs
-	int				m_iAsianGlyphsAcross;	// needed to dynamically calculate S,T coords
-	int				m_iAsianPagesLoaded;
-	bool			m_bAsianLastPageHalfHeight;
-	int				m_iLanguageModificationCount;	// doesn't matter what this is, so long as it's comparable as being changed
-
-	ThaiCodes_t		*m_pThaiData;
-
-#ifdef USE_FREETYPE
-	FT_Face			m_ftFace;
-	byte* m_pFaceData;		// FreeType requires the font file data to stay alive
-	TTFAtlasPage_t	m_TTFPages[TTF_ATLAS_MAX_PAGES];
-	int				m_iTTFNumPages;
-	TTFAtlasPage_t	m_TTFColorPages[TTF_ATLAS_MAX_PAGES];	// identity-colour pages for emoji/colour glyphs
-	int				m_iTTFNumColorPages;
-	int				m_iTTFAtlasSize;		// width and height of this font's atlas pages
-	int				m_iTTFOversample;		// fallback glyphs of a bitmap font: rasterized this many times larger than its glyphs
-	bool			m_bTTFAtlasFull;
-	TTFGlyphMap_t	m_TTFGlyphs;
-	TTFGlyph_t*		m_TTFDirect[TTF_DIRECT_GLYPHS];	// m_TTFGlyphs entries of the low codepoints, NULL until cached
-	uint64_t		m_uiTTFPrecachedBlocks;	// one bit per 128 codepoint block below TTF_PRECACHE_LIMIT
-	std::map<std::vector<unsigned int>, unsigned int> m_TTFSeqCache;	// emoji sequence -> synthetic m_TTFGlyphs key (0 = known failure)
-
-	TTFGlyph_t* TTF_CacheGlyph(unsigned int uiLetter);
-	TTFGlyph_t* TTF_RenderGlyphIndex(FT_Face pFace, FT_UInt uiGlyphIndex, unsigned int uiCacheKey);
-	TTFAtlasPage_t* TTF_AllocAtlasSpace(int iWidth, int iHeight, int* piX, int* piY, bool bColor);
-	void TTF_SetAtlasSize(int iPixelSize);
-	bool TTF_PlaceGlyph(TTFGlyph_t& entry, std::vector<byte>& rgba, int iW, int iH, int iLeft, int iTop, int iAdvance, bool bColor);
-	const glyphInfo_t* GetFallbackLetter(unsigned int uiLetter, int* piShader);
-#endif
-
-public:
-	char			m_sFontName[MAX_QPATH];	// eg "fonts/lcd"	// needed for korean font-hint if we need >1 hangul set
-	int				mPointSize;
-	int				mHeight;
-	int				mAscender;
-	int				mDescender;
-
-	bool			mbRoundCalcs;	// trying to make this !@#$%^ thing work with scaling
-	int				m_iThisFont;	// handle to itself
-	int				m_iAltSBCSFont;	// -1 == NULL // alternative single-byte font for languages like russian/polish etc that need to override high characters ?
-	int				m_iOriginalFontWhenSBCSOverriden;
-	float			m_fAltSBCSFontScaleFactor;	// -1, else amount to adjust returned values by to make them fit the master western font they're substituting for
-	bool			m_bIsFakeAlienLanguage;	// ... if true, don't process as MBCS or override as SBCS etc
-
-	CFontInfo		*m_variants[MAX_FONT_VARIANTS];
-	int				m_numVariants;
-	int				m_handle;
-	qboolean		m_isVariant;
-
-#ifdef USE_FREETYPE
-	bool			m_bTTF;
-
-	bool TTF_Init(const char* psName);
-	const glyphInfo_t* TTF_GetLetter(const unsigned int uiLetter, int* piShader);
-	const glyphInfo_t* GetSequenceGlyph(unsigned int uiFirst, const char** ppsText, int* piShader = NULL);
-	bool IsTTF(void) const { return m_bTTF; }
-	bool HasOutline(unsigned int uiLetter) const { return m_ftFace && FT_Get_Char_Index(m_ftFace, uiLetter); }
-	void TTF_Warm(void) { TTF_CacheGlyph('a'); }	// rasterizes the whole ASCII block
-#else
-	const glyphInfo_t* GetSequenceGlyph(unsigned int, const char**, int* = NULL) { return NULL; }
-	bool IsTTF(void) const { return false; }
-#endif
-
-	CFontInfo(const char *fontName);
-//	CFontInfo(int fill) { memset(this, fill, sizeof(*this)); }	// wtf?
-	~CFontInfo(void)
-	{
-#ifdef USE_FREETYPE
-		if (m_ftFace)
-		{
-			FT_Done_Face(m_ftFace);
-			m_ftFace = NULL;
-		}
-		if (m_pFaceData)
-		{
-			delete[] m_pFaceData;
-			m_pFaceData = NULL;
-		}
-#endif
-	}
-
-	const int GetPointSize(void) const { return(mPointSize); }
-	const int GetHeight(void) const { return(mHeight); }
-	const int GetAscender(void) const { return(mAscender); }
-	const int GetDescender(void) const { return(mDescender); }
-
-	const glyphInfo_t *GetLetter(const unsigned int uiLetter, int *piShader = NULL);
-	const int GetCollapsedAsianCode(ulong uiLetter) const;
-
-	const int GetLetterWidth(const unsigned int uiLetter);
-	const int GetLetterHorizAdvance(const unsigned int uiLetter);
-	const int GetShader(void) const { return(mShader); }
-	bool IsScaledSBCSGlyph(const glyphInfo_t *pGlyph) const { return m_fAltSBCSFontScaleFactor != -1 && pGlyph == &m_AsianGlyph; }
-
-	void FlagNoAsianGlyphs(void) { m_hAsianShaders[0] = 0; m_iLanguageModificationCount = -1; }	// used during constructor
-	bool AsianGlyphsAvailable(void) const { return !!(m_hAsianShaders[0]); }
-
-	void UpdateAsianIfNeeded( bool bForceReEval = false);
-
-	int GetHandle();
-
-	void AddVariant(CFontInfo *variant);
-	int GetNumVariants();
-	CFontInfo *GetVariant(int index);
-};
 
 //================================================
 
@@ -378,8 +244,6 @@ static int Korean_CollapseKSC5601HangulCode(unsigned int uiCode)
 	}
 	return 0;
 }
-
-#include "rd-common/tr_font_ksc.h"
 
 // Korean text is handed around as Unicode like everything else, so that an
 // outline font can draw it; these convert at the edges. (0 = no such character)
@@ -584,18 +448,6 @@ static int Japanese_CollapseShiftJISCode( unsigned int uiCode )
 	return 0;
 }
 
-
-#include "rd-common/tr_font_sjis.h"
-
-// Shift-JIS single bytes 0xA1-0xDF, half-width katakana, as their full-width
-// forms: those are the ones the fonts and the glyph pages have
-//
-static const unsigned short g_sjisHalfWidth[63] = {
-	0x3002,0x300C,0x300D,0x3001,0x30FB,0x30F2,0x30A1,0x30A3,0x30A5,0x30A7,0x30A9,0x30E3,0x30E5,0x30E7,0x30C3,0x30FC,
-	0x30A2,0x30A4,0x30A6,0x30A8,0x30AA,0x30AB,0x30AD,0x30AF,0x30B1,0x30B3,0x30B5,0x30B7,0x30B9,0x30BB,0x30BD,0x30BF,
-	0x30C1,0x30C4,0x30C6,0x30C8,0x30CA,0x30CB,0x30CC,0x30CD,0x30CE,0x30CF,0x30D2,0x30D5,0x30D8,0x30DB,0x30DE,0x30DF,
-	0x30E0,0x30E1,0x30E2,0x30E4,0x30E6,0x30E8,0x30E9,0x30EA,0x30EB,0x30EC,0x30ED,0x30EF,0x30F3,0x309B,0x309C,
-};
 
 // Japanese text is handed around as Unicode like everything else, so that an
 // outline font can draw it; these convert at the edges. (0 = no such character)
@@ -837,8 +689,6 @@ static int Thai_InitFields(int &iGlyphTPs, const char *&psLang)
 
 
 // ============================================================================
-
-#include "rd-common/tr_font_codepage.h"
 
 // takes char *, returns integer char at that point, and advances char * on by enough bytes to move
 //	past the letter (either western 1 byte or Asian multi-byte)...
@@ -1278,8 +1128,6 @@ CFontInfo::CFontInfo(const char *_fontName)
 
 	m_numVariants = 0;
 }
-
-#include "rd-common/tr_font_ttf_glyphs.h"
 
 int CFontInfo::GetHandle() {
 	return m_handle;

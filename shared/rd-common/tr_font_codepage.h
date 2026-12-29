@@ -1,6 +1,6 @@
 
 // Text encodings for the renderers' tr_font.cpp: which text is UTF-8, and what the
-// bytes of the Windows codepages stand for. Included after CFontInfo, which it uses.
+// bytes of the Windows codepages stand for. Needs tr_font_ttf.h, tr_font_info.h and tr_font_sjis.h.
 
 // Windows-1250 (central european: polish, hungarian, czech...) 0x80-0xFF as Unicode
 static const unsigned short g_cp1250[128] =

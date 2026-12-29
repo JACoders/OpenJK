@@ -1,6 +1,7 @@
 
 // TTF/OTF fonts for the renderers' tr_font.cpp: the CFontInfo members that load a
-// font, rasterize its glyphs into atlas pages and join emoji sequences.
+// font, rasterize its glyphs into atlas pages and join emoji sequences. Needs
+// tr_font_codepage.h.
 
 #ifdef USE_FREETYPE
 // ==================== TTF/OTF (FreeType) support ====================
