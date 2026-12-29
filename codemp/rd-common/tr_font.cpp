@@ -831,12 +831,12 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 	// sequences decode as raw bytes, so legacy cp1251/SBCS text keeps working...
 	//
 	// Except straight after a legacy byte: a capital and a symbol in the
-	// middle of a codepage word can pass for one UTF-8 character. Not in the
-	// western codepage, which has no letters there that go together like that,
+	// middle of a codepage word can pass for one UTF-8 character. Not in
+	// Windows-1252, which has no letters there that go together like that,
 	// and emoji are always taken: nothing in a codepage looks like those.
 	//
-	// Nor when it is far more likely the end of a quoted word in a western
-	// or central european codepage, see Q_UTF8_IsCodepagePair.
+	// Nor when it is far more likely the end of a quoted word in Windows-1252
+	// or Windows-1250, see Q_UTF8_IsCodepagePair.
 	//
 	static const byte *psLegacyRunNext = NULL;
 

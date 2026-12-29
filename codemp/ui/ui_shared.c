@@ -8679,7 +8679,7 @@ static void Item_TextScroll_BuildLines ( itemDef_t* item )
 				continue;	// unless it's a space at the start of a line, in which case ignore it.
 			}
 
-			// copy the character's own bytes: UTF-8 takes up to four
+			// add the whole character, however many bytes it has
 			{
 				const int iLineLen = strlen(sLineForDisplay);
 				if (iLineLen + iAdvanceCount < (int)sizeof(sLineForDisplay))

@@ -628,7 +628,7 @@ qboolean Q_UTF8_CharUnfinished(const char* psText, int iPos)
 	return (qboolean)(iHave < iNeed);
 }
 
-// In the western and central european codepages, a capital or sharp s followed by
+// In Windows-1252 and Windows-1250, a capital or sharp s followed by
 // a symbol passes for one UTF-8 character: the end of a quoted word (E-acute and
 // a guillemet are C9 BB, U+027B), or "sharp s, squared". True if psText starts with
 // such a pair and the UTF-8 character is one that is hardly ever written. This

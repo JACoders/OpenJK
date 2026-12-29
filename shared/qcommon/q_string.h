@@ -50,7 +50,7 @@ int Q_UTF8_LengthFromLeadByte( byte b );	// bytes a character starting with b ta
 int Q_UTF8_PrevCharStart( const char *psText, int iPos );	// start of the character that ends at iPos
 int Q_UTF8_CharStart( const char *psText, int iPos );	// start of the character that iPos is in
 qboolean Q_UTF8_CharUnfinished( const char *psText, int iPos );	// the bytes before iPos are only part of a character
-qboolean Q_UTF8_IsCodepagePair( const char *psText );	// two western codepage characters rather than one of UTF-8
+qboolean Q_UTF8_IsCodepagePair( const char *psText );	// two Windows-1252 or Windows-1250 characters rather than one of UTF-8
 qboolean Q_UTF8_IsMultiByteText( const char *psText );	// has non-ASCII characters, all of them well-formed UTF-8
 
 #if defined (_MSC_VER)
