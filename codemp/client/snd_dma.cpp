@@ -309,6 +309,7 @@ void UnloadEALFile();
 void UpdateEAXListener();
 void UpdateEAXBuffer(channel_t *ch);
 void EALFileInit(const char *level);
+static void ResetEAXSends();
 float CalcDistance(EMPOINT A, EMPOINT B);
 
 static const char *S_GetCurrentMapName()
@@ -1048,6 +1049,7 @@ void S_BeginRegistration( void )
 		{
 			s_FXSlotInfo[i].lEnvID = -1;
 		}
+		ResetEAXSends();
 	}
 #endif
 
@@ -5889,6 +5891,25 @@ void UnloadEALFile()
 	return;
 }
 
+// Every source sends to the listener's reverb, and UpdateEAXBuffer adds the one of its own room. This is the default of
+// EAX 4.0, but OpenAL Soft has slot 0 instead of the primary one.
+static void ResetEAXSends()
+{
+	if (!s_bEAX)
+		return;
+
+	EAXACTIVEFXSLOTS slots;
+	slots.guidActiveFXSlots[0] = EAX_NULL_GUID;
+	slots.guidActiveFXSlots[1] = EAX_PrimaryFXSlotID;
+
+	s_eaxSet(&EAXPROPERTYID_EAX40_Context, EAXCONTEXT_PRIMARYFXSLOTID, 0, (ALvoid *)&EAXPROPERTYID_EAX40_FXSlot0, sizeof(GUID));
+	for (int i = 1; i < s_numChannels; i++)
+	{
+		s_channels[i].lSlotID = -1;
+		s_eaxSet(&EAXPROPERTYID_EAX40_Source, EAXSOURCE_ACTIVEFXSLOTID, s_channels[i].alSource, &slots, sizeof(slots));
+	}
+}
+
 // Position of a source in the left-handed system of EAGLE
 static void GetEAXSourcePosition(const channel_t *ch, EMPOINT *point)
 {
@@ -6380,6 +6401,13 @@ void UpdateEAXBuffer(channel_t *ch)
 
 				break;
 			}
+		}
+
+		// No reverb for this environment, so leave the one of the last environment
+		if (i == s_NumFXSlots && s_lpEnvTable && ch->lSlotID != -1)
+		{
+			s_eaxSet(&EAXPROPERTYID_EAX40_Source, EAXSOURCE_ACTIVEFXSLOTID, ch->alSource, (void*)&EAX_NULL_GUID, sizeof(GUID));
+			ch->lSlotID = -1;
 		}
 	}
 	else
