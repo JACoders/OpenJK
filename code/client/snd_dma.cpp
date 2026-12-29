@@ -1374,9 +1374,9 @@ channel_t *S_OpenALPickChannel(int entnum, int entchannel)
 				if (ch->bLooping)
 				{
 					// Convert to Open AL co-ordinates
-					source_pos[0] = loopSounds[ch->entnum].origin[0];
-					source_pos[1] = loopSounds[ch->entnum].origin[2];
-					source_pos[2] = -loopSounds[ch->entnum].origin[1];
+					source_pos[0] = ch->origin[0];
+					source_pos[1] = ch->origin[2];
+					source_pos[2] = -ch->origin[1];
 				}
 				else
 				{
@@ -1414,9 +1414,9 @@ channel_t *S_OpenALPickChannel(int entnum, int entchannel)
 					if (ch->bLooping)
 					{
 						// Convert to Open AL co-ordinates
-						source_pos[0] = loopSounds[ch->entnum].origin[0];
-						source_pos[1] = loopSounds[ch->entnum].origin[2];
-						source_pos[2] = -loopSounds[ch->entnum].origin[1];
+						source_pos[0] = ch->origin[0];
+						source_pos[1] = ch->origin[2];
+						source_pos[2] = -ch->origin[1];
 					}
 					else
 					{
@@ -2074,6 +2074,8 @@ void S_AddAmbientLoopingSound( const vec3_t origin, unsigned char volume, sfxHan
 	}
 	VectorCopy( origin, loopSounds[numLoopSounds].origin );
 	loopSounds[numLoopSounds].sfx = sfx;
+	loopSounds[numLoopSounds].entnum = ENTITYNUM_NONE;
+	loopSounds[numLoopSounds].entchan = CHAN_AUTO;
 	assert(!sfx->pMP3StreamHeader);
 
 	//TODO: Calculate the distance falloff
@@ -2974,9 +2976,9 @@ void S_Update_(void) {
 						// Get position of Entity
 						if (ch->bLooping)
 						{
-							pos[0] = loopSounds[ ch->entnum ].origin[0];
-							pos[1] = loopSounds[ ch->entnum ].origin[2];
-							pos[2] = -loopSounds[ ch->entnum ].origin[1];
+							pos[0] = ch->origin[0];
+							pos[1] = ch->origin[2];
+							pos[2] = -ch->origin[1];
 						}
 						else
 						{
@@ -3363,7 +3365,7 @@ void UpdateLoopingSounds()
 
 				// If this channel is playing the right sound effect at the right position then mark this channel and looping sound
 				// as processed
-				if ((loop->bProcessed == false) && (ch->thesfx == loop->sfx) )
+				if ((loop->bProcessed == false) && (ch->thesfx == loop->sfx) && (ch->entnum == loop->entnum))
 				{
 					if ( (loop->origin[0] == listener_pos[0]) && (loop->origin[1] == -listener_pos[2])
 						&& (loop->origin[2] == listener_pos[1]) )
@@ -3412,9 +3414,10 @@ void UpdateLoopingSounds()
 		}
 	}
 
-	// Next check if the correct looping sound is playing, but at the wrong position
-	ch = s_channels + 1;
-	for (i = 1; i < s_numChannels; i++, ch++)
+	// Next check if the correct looping sound is playing, but at the wrong position. Entities keep their own channel;
+	// only what is left after that may take over another one's.
+	for (int pass = 0; pass < 2; pass++)
+	for (i = 1, ch = s_channels + 1; i < s_numChannels; i++, ch++)
 	{
 		if ((ch->bLooping) && (ch->bProcessed == false) && s_channels[i].bPlaying)
 		{
@@ -3422,9 +3425,16 @@ void UpdateLoopingSounds()
 			{
 				loop = &loopSounds[j];
 
-				if ((loop->bProcessed == false) && (ch->thesfx == loop->sfx))
+				if ((loop->bProcessed == false) && (ch->thesfx == loop->sfx)
+					&& (pass == 1 || (ch->entnum == loop->entnum && loop->entnum != ENTITYNUM_NONE)))
 				{
 					// Same sound - wrong position
+					if (ch->entnum != loop->entnum || ch->entchannel != loop->entchan)
+					{
+						ch->entnum = loop->entnum;
+						ch->entchannel = loop->entchan;
+						S_AL_SetSourceAttenuation(s_channels[i].alSource, ch->entchannel);
+					}
 					ch->origin[0] = loop->origin[0];
 					ch->origin[1] = loop->origin[1];
 					ch->origin[2] = loop->origin[2];
@@ -6115,9 +6125,10 @@ static void UpdateEAXListener()
 									{
 										// Get position of Entity
 										// Converting from Quake -> DS3D (for EAGLE) ... swap Y and Z
-										EMSourcePoint.fX = loopSounds[ ch->entnum ].origin[0];
-										EMSourcePoint.fY = loopSounds[ ch->entnum ].origin[2];
-										EMSourcePoint.fZ = loopSounds[ ch->entnum ].origin[1];
+										const float *origin = ch->bLooping ? ch->origin : s_entityPosition[ch->entnum];
+										EMSourcePoint.fX = origin[0];
+										EMSourcePoint.fY = origin[2];
+										EMSourcePoint.fZ = origin[1];
 									}
 								}
 
@@ -6358,9 +6369,9 @@ static void UpdateEAXBuffer(channel_t *ch)
 			// Converting from Quake -> DS3D (for EAGLE) ... swap Y and Z
 			if (ch->bLooping)
 			{
-				EMSourcePoint.fX = loopSounds[ ch->entnum ].origin[0];
-				EMSourcePoint.fY = loopSounds[ ch->entnum ].origin[2];
-				EMSourcePoint.fZ = loopSounds[ ch->entnum ].origin[1];
+				EMSourcePoint.fX = ch->origin[0];
+				EMSourcePoint.fY = ch->origin[2];
+				EMSourcePoint.fZ = ch->origin[1];
 			}
 			else
 			{
