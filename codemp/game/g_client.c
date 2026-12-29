@@ -1377,6 +1377,47 @@ static void ForceClientSkin( gclient_t *client, char *model, const char *skin ) 
 }
 */
 
+// the spaces of Unicode, and the braille pattern without dots
+static qboolean NameChar_IsSpace( unsigned int cp )
+{
+	return (qboolean)(cp == 0x00A0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x202F
+		|| cp == 0x205F || cp == 0x2800 || cp == 0x3000);
+}
+
+// draws nothing: zero-width spaces and joiners, direction marks, variation
+// selectors, Hangul fillers, tag characters...
+static qboolean NameChar_IsInvisible( unsigned int cp )
+{
+	return (qboolean)(cp == 0x00AD || cp == 0x034F || cp == 0x061C || cp == 0x115F || cp == 0x1160
+		|| cp == 0x17B4 || cp == 0x17B5 || (cp >= 0x180B && cp <= 0x180E)
+		|| (cp >= 0x200B && cp <= 0x200F) || (cp >= 0x2028 && cp <= 0x202E) || (cp >= 0x2060 && cp <= 0x206F)
+		|| cp == 0x3164 || (cp >= 0xFE00 && cp <= 0xFE0F) || cp == 0xFEFF || cp == 0xFFA0
+		|| (cp >= 0xE0000 && cp <= 0xE0FFF));
+}
+
+static qboolean NameChar_IsTag( unsigned int cp )
+{
+	return (qboolean)(cp >= 0xE0020 && cp <= 0xE007F);
+}
+
+static qboolean NameChar_IsEmoji( unsigned int cp )
+{
+	return (qboolean)((cp >= 0x203C && cp <= 0x2BFF && cp != 0x2800) || cp == 0x3030 || cp == 0x303D
+		|| cp == 0x3297 || cp == 0x3299 || (cp >= 0x1F000 && cp <= 0x1FFFF));
+}
+
+// joiners, variation selectors and tags (after a black flag) are part of some emoji
+static qboolean NameChar_JoinsEmoji( unsigned int prev, unsigned int cp, unsigned int next )
+{
+	if ( cp == 0x200D )
+		return (qboolean)((NameChar_IsEmoji( prev ) || prev == 0xFE0F) && NameChar_IsEmoji( next ));
+
+	if ( NameChar_IsTag( cp ) )
+		return (qboolean)(prev == 0x1F3F4 || NameChar_IsTag( prev ));
+
+	return (qboolean)((cp == 0xFE0E || cp == 0xFE0F) && (NameChar_IsEmoji( prev ) || next == 0x20E3));
+}
+
 /*
 ===========
 ClientCheckName
@@ -1385,6 +1426,7 @@ ClientCheckName
 static void ClientCleanName( const char *in, char *out, int outSize )
 {
 	int outpos = 0, colorlessLen = 0, spaces = 0, ats = 0;
+	unsigned int prev = 0;	// last character of more than one byte, if nothing came after it
 
 	// discard leading spaces
 	for ( ; *in == ' '; in++);
@@ -1400,10 +1442,28 @@ static void ClientCleanName( const char *in, char *out, int outSize )
 		// 0x81/0x8D/0x8F/0x90/0x9D/0xA0/0xAD occur inside cyrillic letters,
 		// and truncation must never cut a sequence in half...
 		{
-			int seqLen = 1;
-			Q_UTF8_ReadCharFromString(in, &seqLen);
+			int seqLen = 1, nextLen;
+			const unsigned int cp = Q_UTF8_ReadCharFromString(in, &seqLen);
 			if (seqLen > 1)
 			{
+				if (NameChar_IsSpace(cp))
+				{// same rules as for a normal space
+					if (outpos > 0 && spaces <= 2)
+					{
+						out[outpos++] = ' ';
+						spaces++;
+					}
+					prev = 0;
+					in += seqLen - 1;
+					continue;
+				}
+
+				if (NameChar_IsInvisible(cp) && !NameChar_JoinsEmoji(prev, cp, Q_UTF8_ReadCharFromString(in + seqLen, &nextLen)))
+				{
+					in += seqLen - 1;
+					continue;
+				}
+
 				if (outpos + seqLen > outSize - 1)
 					break;	// doesn't fit: stop cleanly on a character boundary
 
@@ -1412,8 +1472,10 @@ static void ClientCleanName( const char *in, char *out, int outSize )
 				in += seqLen - 1;	// the loop's in++ steps past the last byte
 				spaces = ats = 0;
 				colorlessLen++;
+				prev = cp;
 				continue;
 			}
+			prev = 0;
 		}
 
 		out[outpos] = *in;
