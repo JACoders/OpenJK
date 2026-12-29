@@ -1462,6 +1462,15 @@ static CFontInfo *RE_Font_GetVariant(CFontInfo *font, float *scale) {
 	return font;
 }
 
+// the spaces of Unicode (em space, thin space, ideographic space...). The
+// non-breaking one is also a byte of the codepages, which is drawn as it always
+// was when text isn't read as UTF-8
+static bool Font_IsUnicodeSpace( unsigned int uiLetter )
+{
+	return (uiLetter >= 0x2000 && uiLetter <= 0x200A) || uiLetter == 0x1680 || uiLetter == 0x202F
+		|| uiLetter == 0x205F || uiLetter == 0x3000 || (uiLetter == 0x00A0 && RE_Font_ReadsUTF8());
+}
+
 // needed to add *piShader param because of multiple TPs,
 //	if not passed in, then I also skip S,T calculations for re-usable static asian glyphinfo struct...
 //
@@ -1485,6 +1494,31 @@ const glyphInfo_t *CFontInfo::GetLetter(const unsigned int uiLetter, int *piShad
 			*piShader = GetShader();
 		}
 		return &invisibleGlyph;
+	}
+
+	// spaces have no pixels either: as wide as the font has them, or as its
+	// normal space if it doesn't
+	if (Font_IsUnicodeSpace( uiLetter ) && !(AsianGlyphsAvailable() && GetCollapsedAsianCode( uiLetter )))
+	{
+		static glyphInfo_t spaceGlyph;
+		int iAdvance = 0;
+
+#ifdef USE_FREETYPE
+		if (m_bTTF || (r_useFreeType && r_useFreeType->integer))
+		{
+			const TTFGlyph_t *pEntry = TTF_CacheGlyph( uiLetter );
+			iAdvance = pEntry ? pEntry->glyph.horizAdvance : 0;
+		}
+#endif
+		spaceGlyph.width = 1;
+		spaceGlyph.height = 0;
+		spaceGlyph.horizAdvance = iAdvance > 0 ? iAdvance : GetLetter( ' ' )->horizAdvance;
+
+		if (piShader)
+		{
+			*piShader = GetShader();
+		}
+		return &spaceGlyph;
 	}
 
 #ifdef USE_FREETYPE
