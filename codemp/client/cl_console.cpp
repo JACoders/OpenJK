@@ -709,7 +709,8 @@ static qboolean Con_UseFontSystem(void)
 	return (qboolean)(Con_FontMode() == 2);
 }
 
-// width in virtual units of text drawn with SCR_DrawFontString at that aspect
+// width in virtual units of text drawn with SCR_DrawFontString at that aspect,
+// which is the same whatever r_aspectCorrectFonts is
 float Con_FontStrWidth(const char *psText, int iFontIndex, float fScale, float fAspect)
 {
 	// (large, as r_aspectCorrectFonts 2 rounds every character up to a whole unit)
@@ -717,7 +718,7 @@ float Con_FontStrWidth(const char *psText, int iFontIndex, float fScale, float f
 
 	if (Cvar_VariableIntegerValue("r_aspectCorrectFonts"))
 	{
-		// that measures with its own correction applied, which this leaves out
+		// the renderer's measuring has that correction in it: take it out again
 		fWidth *= (float)(SCREEN_HEIGHT * cls.glconfig.vidWidth) / (float)(SCREEN_WIDTH * cls.glconfig.vidHeight);
 	}
 	return fWidth * fAspect;
@@ -736,6 +737,10 @@ static float Con_RowFontScale(int iFontIndex)
 	return Con_FontScale(iFontIndex, con.charWidth * con.xadjust, con.fontAspect);
 }
 
+// A font's letters stand two of the 16 pixel rows of a cell lower than the
+// ones in the charset grid image
+#define GRID_FONT_RISE	( 2.0f / 16.0f )
+
 // Text in a font among text from the charset grid image (con_useFont 1 without
 // an outline version of the grid): the font is drawn as tall as the grid's
 // cells, raised so that both stand on the same line, and its letters are
@@ -745,7 +750,7 @@ void Con_GridFontLayout(int iFontIndex, float fCellWidth, float fCellHeight, flo
 	const float fHeight = (float)re->Font_HeightPixels(iFontIndex, 1.0f);
 
 	*pfScale = (fHeight > 0.0f) ? fCellHeight / fHeight : 1.0f;
-	*pfRise = fCellHeight * 0.125f;	// (a font's baseline is about 1.05 of its size down, the grid's 15/16 of a cell)
+	*pfRise = fCellHeight * GRID_FONT_RISE;
 
 	const float fTenChars = Con_FontStrWidth("aaaaaaaaaa", iFontIndex, *pfScale, 1.0f);
 	*pfAspect = (fTenChars > 0.0f) ? fCellWidth * 10.0f / fTenChars : 1.0f;
@@ -755,7 +760,7 @@ void Con_GridFontLayout(int iFontIndex, float fCellWidth, float fCellHeight, flo
 // in the game's codepage (Cyrillic, Polish...) needs a font
 qboolean Con_GridHasChar(byte ch)
 {
-	return (qboolean)(ch < 0x80 || CL_LegacyByteToUnicode(ch) == ch);
+	return (qboolean)(Q_isascii(ch) || CL_LegacyByteToUnicode(ch) == ch);
 }
 
 // Bytes of the character at the start of psText, iLen bytes long: a whole
@@ -782,12 +787,15 @@ int Con_CharLength(const char *psText, int iLen, int iFontIndex)
 	return (fWhole < Con_FontStrWidth(sSeq, iFontIndex, 1.0f, 1.0f) * 1.5f) ? iEnd : iAdvance;
 }
 
-// whether all letters of a font are about as wide
+// How much wider than its "i" the "W" of a monospaced font can be. They are not
+// always the same: in the stock ocr_a they are 10 and 9 wide.
+#define MONO_FONT_TOLERANCE	1.25f
+
 qboolean Con_FontIsMono(int iFontIndex)
 {
 	const float fNarrow = Con_FontStrWidth("i", iFontIndex, 1.0f, 1.0f);
 
-	return (qboolean)(Con_FontStrWidth("W", iFontIndex, 1.0f, 1.0f) < fNarrow * 1.25f);
+	return (qboolean)(Con_FontStrWidth("W", iFontIndex, 1.0f, 1.0f) < fNarrow * MONO_FONT_TOLERANCE);
 }
 
 // How one character fits the columns of the console. Returns the
@@ -828,7 +836,7 @@ static qboolean Con_RowHasUTF8(const conChar_t* rowText, int iNumCells)
 {
 	for (int x = 0; x < iNumCells; x++)
 	{
-		if (rowText[x].f.character & 0x80)
+		if (!Q_isascii(rowText[x].f.character))
 		{
 			return qtrue;
 		}
@@ -874,7 +882,8 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 		{
 			// tables are padded by the byte: after a gap, go on in the column
 			// that byte has always had, or characters of several bytes would
-			// pull the rest of their row to the left
+			// pull the rest of their row to the left (mods pad with ASCII spaces;
+			// Unicode ones are drawn like any other character)
 			const int iGapStart = x;
 			while (x < iNumCells && rowText[x].f.character == ' ')
 			{
@@ -891,11 +900,11 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 		int iSeqLen = 1;
 		sSeq[0] = rowText[x].f.character;
 
-		if (sSeq[0] & 0x80)
+		if (!Q_isascii(sSeq[0]))
 		{
 			// Let the renderer distinguish UTF-8 from legacy Asian encodings.
 			int available = 0;
-			while (available < (int)sizeof(sSeq) - 1 && x + available < iNumCells && (rowText[x + available].f.character & 0x80)) {
+			while (available < (int)sizeof(sSeq) - 1 && x + available < iNumCells && !Q_isascii(rowText[x + available].f.character)) {
 				sSeq[available] = rowText[x + available].f.character;
 				available++;
 			}

@@ -403,6 +403,10 @@ x, y, amd width are in pixels
 */
 extern console_t con;
 
+// the cursor in the charset grid image
+#define CURSOR_INSERT_CHAR		10	// underscore
+#define CURSOR_OVERSTRIKE_CHAR	11	// block
+
 // How a field is drawn. font is 0 for the charset grid image alone. With grid
 // set, every character sits in the columns of the console; with image set, the
 // ones the charset image has are drawn from it and only the others use the font
@@ -438,7 +442,7 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 			break;
 		}
 
-		if ( *p & 0x80 ) {
+		if ( !Q_isascii( *p ) ) {
 			advance = Con_CharLength( p, end - p, iFont );
 		}
 		Com_Memcpy( seq, p, advance );
@@ -455,7 +459,7 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 		} else {
 			float	fAspect = ff->aspect, fOffset = 0.0f;
 			int		columns = 1;
-			if ( ( *p & 0x80 ) || !ff->mono ) {
+			if ( !Q_isascii( *p ) || !ff->mono ) {
 				columns = Con_FitGlyph( seq, iFont, ff->scale, ff->cell, ff->aspect, ff->naturalAspect, &fAspect, &fOffset );
 			}
 			if ( small ) {
@@ -469,7 +473,7 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 	}
 
 	if ( showCursor && !((int)( cls.realtime >> 8 ) & 1) ) {
-		seq[0] = kg.key_overstrikeMode ? 11 : 10;
+		seq[0] = kg.key_overstrikeMode ? CURSOR_OVERSTRIKE_CHAR : CURSOR_INSERT_CHAR;
 		seq[1] = 0;
 		if ( small ) {
 			re->SetColor( colorWhite );
@@ -508,7 +512,7 @@ static float Field_CharCells( const fieldFont_t *ff, const char *p, int *advance
 	char	seq[64];
 
 	*advance = 1;
-	if ( ( *p & 0x80 ) && CL_ReadsUTF8() ) {
+	if ( !Q_isascii( *p ) && CL_ReadsUTF8() ) {
 		if ( ff->font ) {
 			*advance = Con_CharLength( p, strlen( p ), ff->font );
 		} else {
@@ -625,7 +629,7 @@ static qboolean Field_NeedsFont( const fieldFont_t *ff, const char *text ) {
 		return qtrue;
 	}
 	for ( ; *text; text++ ) {
-		if ( *text & 0x80 ) {
+		if ( !Q_isascii( *text ) ) {
 			return qtrue;
 		}
 	}
@@ -693,9 +697,9 @@ void Field_VariableSizeDraw( field_t *edit, int x, int y, int size, qboolean sho
 		}
 
 		if ( kg.key_overstrikeMode ) {
-			cursorChar = 11;
+			cursorChar = CURSOR_OVERSTRIKE_CHAR;
 		} else {
-			cursorChar = 10;
+			cursorChar = CURSOR_INSERT_CHAR;
 		}
 
 		i = drawLen - strlen( str );
@@ -925,7 +929,7 @@ void Field_KeyDownEvent( field_t *edit, int key ) {
 			break;
  	}
 
-	// Change scroll if cursor is no longer visible (to the right: see Field_Scroll)
+	// Change scroll if cursor is no longer visible
 	if ( edit->cursor < edit->scroll ) {
 		edit->scroll = edit->cursor;
  	}
@@ -973,7 +977,7 @@ void Field_CharEvent( field_t *edit, int ch ) {
 
 	if ( ch == 'e' - 'a' + 1 ) {	// ctrl-e is end
 		edit->cursor = len;
-		edit->scroll = edit->cursor;	// (see Field_Scroll)
+		edit->scroll = edit->cursor;
 		return;
 	}
 

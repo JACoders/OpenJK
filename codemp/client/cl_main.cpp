@@ -2389,9 +2389,10 @@ void CL_InitRenderer( void ) {
 	if (!cls.consoleFont) {
 		cls.consoleFont = re->RegisterFont("ocr_a");	// safety net: never leave the console fontless
 	}
-	// the console and the chat input line are drawn from the charset grid
-	// image; an outline font of the same name lets them be drawn at full
-	// resolution, or in another typeface
+	// The console and the chat input line are drawn from the image registered
+	// above. If the user has installed a TTF/OTF font under the image's name, it is
+	// used instead: sharp at any resolution, or another typeface. There is none by
+	// default.
 	cls.gridFont = 0;
 	if ( FS_ReadFile( "fonts/charsgrid_med.ttf", NULL ) > 0 || FS_ReadFile( "fonts/charsgrid_med.otf", NULL ) > 0 ) {
 		cls.gridFont = re->RegisterFont( "charsgrid_med" );

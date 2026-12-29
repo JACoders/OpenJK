@@ -18,6 +18,11 @@ int Q_isprint( int c )
 	return ( 0 );
 }
 
+int Q_isascii( int c )
+{
+	return ( ( c & 0x80 ) == 0 );
+}
+
 int Q_isprintext( int c )
 {
 	if ( c >= 0x20 && c <= 0x7E )

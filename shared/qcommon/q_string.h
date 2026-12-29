@@ -7,6 +7,7 @@ extern "C" {
 #endif
 
 int Q_isprint( int c );
+int Q_isascii( int c );	// not part of a codepage or UTF-8 character
 int Q_isprintext( int c );
 int Q_isgraph( int c );
 int Q_islower( int c );
