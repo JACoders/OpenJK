@@ -1553,6 +1553,10 @@ const int CFontInfo::GetCollapsedAsianCode(ulong uiLetter) const
 
 	if (AsianGlyphsAvailable())
 	{
+		if (uiLetter >= 0x10000 && GetLanguageEnum() != eThai)
+		{
+			return 0;	// emoji: Big5 and GB codes have two bytes
+		}
 		switch ( GetLanguageEnum() )
 		{
 			case eKorean:		iCollapsedAsianCode = Korean_CollapseUnicode( uiLetter );			break;
