@@ -371,6 +371,7 @@ typedef struct {
 
 	float	xadjust;		// for wide aspect screens
 	float	yadjust;		// for wide aspect screens
+	float	fontAspect;				// aspect to draw fonts with: glyphs are in virtual units, the grid in real pixels
 
 	float	displayFrac;	// aproaches finalFrac at scr_conspeed
 	float	finalFrac;		// 0.0 to 1.0 lines of console to display
@@ -554,7 +555,6 @@ void Con_Close( void );
 
 // text in fonts on the console's grid
 int Con_FontMode(void);
-float Con_FontAspect(void);
 float Con_FontScale(int iFontIndex, float fCellWidth, float fAspect);
 float Con_FontStrWidth(const char *psText, int iFontIndex, float fScale, float fAspect);
 void Con_GridFontLayout(int iFontIndex, float fCellWidth, float fCellHeight, float *pfScale, float *pfAspect, float *pfRise);

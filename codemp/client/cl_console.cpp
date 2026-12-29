@@ -42,6 +42,7 @@ cvar_t		*con_autoclear;
 cvar_t		*con_height;
 cvar_t		*con_scale;
 cvar_t		*con_timestamps;
+cvar_t		*con_useFont;
 
 #define	DEFAULT_CONSOLE_WIDTH	78
 
@@ -315,6 +316,7 @@ void Con_Initialize(void)
 	con.display = con.current;
 	con.xadjust = 1.0f;
 	con.yadjust = 1.0f;
+	con.fontAspect = 1.0f;
 	for(i=0; i<CON_TEXTSIZE; i++)
 	{
 		con.text[i] = CON_BLANK;
@@ -462,6 +464,7 @@ void Con_CheckResize (void)
 	con.linewidth = width;
 	con.xadjust = ((float)SCREEN_WIDTH) / cls.glconfig.vidWidth;
 	con.yadjust = ((float)SCREEN_HEIGHT) / cls.glconfig.vidHeight;
+	con.fontAspect = con.xadjust / con.yadjust;
 	g_consoleField.widthInChars = width - 1; // Command prompt
 
 	if (con.rowwidth != rowwidth)
@@ -499,6 +502,8 @@ void Con_Init (void) {
 
 	con_scale = Cvar_Get ("con_scale", "1", CVAR_ARCHIVE_ND, "Scale console font");
 	con_timestamps = Cvar_Get ("con_timestamps", "0", CVAR_ARCHIVE_ND, "Display timestamps infront of console lines");
+	con_useFont = Cvar_Get ("con_useFont", "1", CVAR_ARCHIVE_ND, "Console text: 0 = original character grid, 1 = grid plus fonts for characters it lacks, 2 = console font for everything");
+	Cvar_Get ("con_fontName", "ocr_a", CVAR_ARCHIVE_ND|CVAR_LATCH, "Console font: name or name@size");
 
 	Field_Clear( &g_consoleField );
 	g_consoleField.widthInChars = g_console_field_width;
@@ -691,13 +696,6 @@ How console text is drawn (con_useFont):
 */
 int Con_FontMode(void)
 {
-	static cvar_t* con_useFont = NULL;
-
-	if (!con_useFont)
-	{
-		con_useFont = Cvar_Get("con_useFont", "1", CVAR_ARCHIVE, "Console text: 0 = charset grid image only, 1 = the grid (as the outline font fonts/charsgrid_med.ttf when present) plus fonts for characters it lacks, 2 = the console font for everything");
-	}
-
 	if (re->Language_IsAsian() || con_useFont->integer >= 2)
 	{
 		return 2;
@@ -709,13 +707,6 @@ int Con_FontMode(void)
 static qboolean Con_UseFontSystem(void)
 {
 	return (qboolean)(Con_FontMode() == 2);
-}
-
-// The console is laid out in real pixels, and glyphs in virtual 640x480 units,
-// which aren't square on wide screens
-float Con_FontAspect(void)
-{
-	return con.xadjust / con.yadjust;
 }
 
 // width in virtual units of text drawn with SCR_DrawFontString at that aspect
@@ -742,7 +733,7 @@ float Con_FontScale(int iFontIndex, float fCellWidth, float fAspect)
 
 static float Con_RowFontScale(int iFontIndex)
 {
-	return Con_FontScale(iFontIndex, con.charWidth * con.xadjust, Con_FontAspect());
+	return Con_FontScale(iFontIndex, con.charWidth * con.xadjust, con.fontAspect);
 }
 
 // Text in a font among text from the charset grid image (con_useFont 1 without
@@ -868,7 +859,7 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 							// things (CJK, emoji) advance by measured width
 	int		iGridColor = -1;
 	const float	fCellVirtual = (float)con.charWidth * con.xadjust;
-	float	fLetterAspect = Con_FontAspect();
+	float	fLetterAspect = con.fontAspect;
 	float	fRise = 0.0f;
 
 	const qboolean bMono = Con_FontIsMono(iFontIndex);
@@ -936,7 +927,7 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 		float fOffset = 0.0f;
 		if (iSeqLen > 1 || bGridASCII || !bMono)
 		{
-			iCols = Con_FitGlyph(sSeq, iFontIndex, fFontScale, fCellVirtual, fLetterAspect, Con_FontAspect(), &fAspect, &fOffset);
+			iCols = Con_FitGlyph(sSeq, iFontIndex, fFontScale, fCellVirtual, fLetterAspect, con.fontAspect, &fAspect, &fOffset);
 		}
 
 		SCR_DrawFontString(

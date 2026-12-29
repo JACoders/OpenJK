@@ -597,7 +597,7 @@ static void Field_SetUpFont( fieldFont_t *ff, qboolean small ) {
 
 	Com_Memset( ff, 0, sizeof( *ff ) );
 	ff->cell = small ? con.charWidth * con.xadjust : BIGCHAR_WIDTH;	// virtual units
-	ff->aspect = ff->naturalAspect = small ? Con_FontAspect() : 1.0f;
+	ff->aspect = ff->naturalAspect = small ? con.fontAspect : 1.0f;
 	ff->mono = qtrue;
 	if ( !fontMode ) {
 		return;		// the charset image alone
