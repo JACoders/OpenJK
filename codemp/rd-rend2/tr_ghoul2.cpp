@@ -713,6 +713,8 @@ void G2_GetBoneMatrixLow(
 	assert(ghoul2.mBoneCache);
 	CBoneCache &boneCache = *ghoul2.mBoneCache;
 	assert(boneCache.mod);
+	// ghoul2.mBlist moves when a model is attached and the instance is reallocated
+	boneCache.rootBoneList = &ghoul2.mBlist;
 	assert(boneNum >= 0 && boneNum < boneCache.header->numBones);
 
 	mdxaSkelOffsets_t *offsets =
@@ -3029,6 +3031,8 @@ void G2_GetBoltMatrixLow(
 
 	CBoneCache& boneCache = *ghoul2.mBoneCache;
 	assert(boneCache.mod);
+	// ghoul2.mBlist moves when a model is attached and the instance is reallocated
+	boneCache.rootBoneList = &ghoul2.mBlist;
 
 	boltInfo_v& boltList = ghoul2.mBltlist;
 	if ( boltList.empty() || boltNum >= boltList.size() )
