@@ -62,9 +62,10 @@ struct FontProfileScope_t
 // When the main font has no glyph for a codepoint, these faces are searched
 // in order and the winning glyph is rasterized into the SAME atlas, at the
 // host font's size. That goes for the game's bitmap fonts too.
-// The list has file names from fonts/ without the extension, for example:
-//   r_fontFallbacks "notosans-bold,notosansjp-bold,twemoji"
-// Spaces and semicolons work as separators too, inside quotes.
+// The list has file names without the extension, from fonts/ or from the fonts
+// installed on the system, for example:
+//   r_fontFallbacks "notosans-bold,arial unicode,twemoji"
+// Semicolons work as separators too, inside quotes.
 //
 #define FONT_MAX_FALLBACKS	8
 
@@ -73,15 +74,33 @@ static byte* g_FallbackData[FONT_MAX_FALLBACKS];
 static int		g_iNumFallbacks = 0;
 static bool		g_bFallbacksLoaded = false;
 
-// Opens fonts/<name>.ttf or .otf. FreeType reads from *ppData for as long as the
-// font is in use: free it after the face.
+// Some emoji fonts are pictures of a fixed size, like Apple Color Emoji and the
+// usual Noto Color Emoji on Linux. Those can't be drawn here.
+static bool Font_IsUsable(const FT_Face pFace, const char* psPath)
+{
+	bool bPictures = !FT_IS_SCALABLE(pFace);
+#ifdef FT_HAS_SBIX	// FreeType 2.12
+	bPictures = bPictures || FT_HAS_SBIX(pFace);
+#endif
+	if (bPictures)
+	{
+		ri.Printf(PRINT_WARNING, "%s has pictures instead of outlines, which is not supported\n", psPath);
+	}
+	return !bPictures;
+}
+
+// Opens fonts/<name>.ttf or .otf, or with bSystem the font of that name installed
+// on the system when the game has none. FreeType reads from *ppData for as long as
+// the face is open; it is NULL for a system font, which FreeType reads by itself.
 //
-static FT_Face Font_OpenFace(const char* psName, byte** ppData)
+static FT_Face Font_OpenFace(const char* psName, bool bSystem, byte** ppData)
 {
 	const char*	psExtensions[] = { "ttf", "otf" };
-	char		sPath[MAX_QPATH];
+	char		sPath[MAX_OSPATH];
 	void*		pvBuff;
 	FT_Face		pFace;
+
+	*ppData = NULL;
 
 	for (size_t i = 0; i < ARRAY_LEN(psExtensions); i++)
 	{
@@ -98,10 +117,31 @@ static FT_Face Font_OpenFace(const char* psName, byte** ppData)
 			ri.FS_FreeFile(pvBuff);
 			return NULL;
 		}
+		if (!Font_IsUsable(pFace, sPath))
+		{
+			FT_Done_Face(pFace);
+			ri.FS_FreeFile(pvBuff);
+			return NULL;
+		}
 		*ppData = (byte*)pvBuff;
 		return pFace;
 	}
-	return NULL;
+
+	if (!bSystem || !Font_FindSystemFont(psName, sPath, sizeof(sPath)))
+	{
+		return NULL;
+	}
+	if (FT_New_Face(g_FTLibrary, sPath, 0, &pFace) != 0)
+	{
+		ri.Printf(PRINT_WARNING, "%s is not a font that FreeType can read\n", sPath);
+		return NULL;
+	}
+	if (!Font_IsUsable(pFace, sPath))
+	{
+		FT_Done_Face(pFace);
+		return NULL;
+	}
+	return pFace;
 }
 
 static void Font_LoadFallbacks(void)
@@ -122,15 +162,25 @@ static void Font_LoadFallbacks(void)
 
 	Q_strncpyz(sList, r_fontFallbacks->string, sizeof(sList));
 
-	for (psName = strtok(sList, "; ,"); psName && g_iNumFallbacks < FONT_MAX_FALLBACKS; psName = strtok(NULL, "; ,"))
+	for (psName = strtok(sList, ",;"); psName && g_iNumFallbacks < FONT_MAX_FALLBACKS; psName = strtok(NULL, ",;"))
 	{
-		g_FallbackFaces[g_iNumFallbacks] = Font_OpenFace(psName, &g_FallbackData[g_iNumFallbacks]);
+		// spaces around a name are not part of it
+		while (*psName == ' ')
+		{
+			psName++;
+		}
+		for (size_t iLen = strlen(psName); iLen && psName[iLen - 1] == ' '; iLen--)
+		{
+			psName[iLen - 1] = '\0';
+		}
+
+		g_FallbackFaces[g_iNumFallbacks] = Font_OpenFace(psName, true, &g_FallbackData[g_iNumFallbacks]);
 		if (!g_FallbackFaces[g_iNumFallbacks])
 		{
 			ri.Printf(PRINT_DEVELOPER, "r_fontFallbacks: no font %s\n", psName);
 			continue;
 		}
-		ri.Printf(PRINT_ALL, "Fallback font %d: %s\n", g_iNumFallbacks, psName);
+		ri.Printf(PRINT_ALL, "Fallback font %d: %s%s\n", g_iNumFallbacks, psName, g_FallbackData[g_iNumFallbacks] ? "" : " (system)");
 		g_iNumFallbacks++;
 	}
 }
@@ -286,22 +336,22 @@ bool CFontInfo::TTF_Init(const char* psName)
 	// size was asked for: menus and HUD were laid out against the bitmap font's
 	// glyph metrics, and text scales are relative to its size. The hi-res
 	// variants ask for a multiple of that size, and have to get it.
-	if (!g_bTTFRegisteringVariant)
+	Com_sprintf(sPath, sizeof(sPath), "fonts/%s.fontdat", COM_SkipPath(sBaseName));
+	const bool bBitmapFont = ri.FS_ReadFile(sPath, NULL) == sizeof(dfontdat_t);
+	if (bBitmapFont && !g_bTTFRegisteringVariant)
 	{
-		Com_sprintf(sPath, sizeof(sPath), "fonts/%s.fontdat", COM_SkipPath(sBaseName));
-		if (ri.FS_ReadFile(sPath, NULL) == sizeof(dfontdat_t))
+		ri.FS_ReadFile(sPath, &pBuff);
+		const int iBitmapPointSize = LittleShort(((dfontdat_t*)pBuff)->mPointSize);
+		ri.FS_FreeFile(pBuff);
+		if (iBitmapPointSize > 0)
 		{
-			ri.FS_ReadFile(sPath, &pBuff);
-			const int iBitmapPointSize = LittleShort(((dfontdat_t*)pBuff)->mPointSize);
-			ri.FS_FreeFile(pBuff);
-			if (iBitmapPointSize > 0)
-			{
-				iPointSize = iBitmapPointSize;
-			}
+			iPointSize = iBitmapPointSize;
 		}
 	}
 
-	m_ftFace = Font_OpenFace(COM_SkipPath(sBaseName), &m_pFaceData);
+	// one of the game's fonts is only replaced by a font in fonts/: Microsoft
+	// Office installs an arialnb.ttf, and menus shouldn't change because of that
+	m_ftFace = Font_OpenFace(COM_SkipPath(sBaseName), !bBitmapFont, &m_pFaceData);
 	if (!m_ftFace)
 	{
 		return false;
@@ -312,8 +362,11 @@ bool CFontInfo::TTF_Init(const char* psName)
 		ri.Printf(PRINT_WARNING, "TTF_Init: FT_Set_Pixel_Sizes(%d) failed on %s\n", iPointSize, sBaseName);
 		FT_Done_Face(m_ftFace);
 		m_ftFace = NULL;
-		ri.FS_FreeFile(m_pFaceData);
-		m_pFaceData = NULL;
+		if (m_pFaceData)
+		{
+			ri.FS_FreeFile(m_pFaceData);
+			m_pFaceData = NULL;
+		}
 		return false;
 	}
 

@@ -2160,7 +2160,7 @@ int RE_RegisterFont(const char *psName) {
 			}
 		}
 	} else {
-		// "name@size" but no TTF/OTF on disk (or no FreeType / r_useFreeType 0):
+		// "name@size" but no TTF/OTF of that name (or no FreeType / r_useFreeType 0):
 		// quietly fall back to the plain bitmap font so menus keep working...
 		char sBaseName[MAX_QPATH];
 		int iDummy;
@@ -2184,7 +2184,7 @@ void R_InitFonts(void)
 
 	r_fontCodepage = ri.Cvar_Get("r_fontCodepage", "0", CVAR_ARCHIVE_ND, "Windows codepage of text that is not UTF-8 (chat and names from other clients, old string files): 1250, 1251 or 1252; 0 = by se_language");
 #ifdef USE_FREETYPE
-	r_fontFallbacks = ri.Cvar_Get("r_fontFallbacks", "", CVAR_ARCHIVE_ND | CVAR_LATCH, "TTF/OTF fonts (file names in fonts/, separated by commas) searched, in order, for characters the other fonts lack, the game's bitmap fonts included; ones that are not installed are skipped");
+	r_fontFallbacks = ri.Cvar_Get("r_fontFallbacks", "", CVAR_ARCHIVE_ND | CVAR_LATCH, "TTF/OTF fonts (names of files in fonts/ or of fonts installed on the system, separated by commas) searched, in order, for characters the other fonts lack, the game's bitmap fonts included; ones that are not installed are skipped");
 #endif
 
 #ifdef USE_FREETYPE

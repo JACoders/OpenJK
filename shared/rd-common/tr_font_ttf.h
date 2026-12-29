@@ -60,6 +60,7 @@ extern bool g_bFontShadowPass;	// drawing a drop shadow, see tr_font_ttf.cpp
 void Font_InitFreeType(void);
 void Font_ShutdownFreeType(void);
 void TTF_FlushUploads(void);	// sends new glyphs to the GPU
+bool Font_FindSystemFont(const char* psName, char* psPath, int iPathSize);
 #endif // USE_FREETYPE
 
 void Font_SplitSizedName(const char* psName, char* psBaseName, int iBaseNameSize, int* piPointSize);

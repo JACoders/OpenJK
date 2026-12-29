@@ -91,6 +91,7 @@ set(MPVanillaRendererRdCommonFiles
 	"${SharedDir}/rd-common/tr_font_info.h"
 	"${SharedDir}/rd-common/tr_font_ksc.h"
 	"${SharedDir}/rd-common/tr_font_sjis.h"
+	"${SharedDir}/rd-common/tr_font_system.cpp"
 	"${SharedDir}/rd-common/tr_font_ttf.cpp"
 	"${SharedDir}/rd-common/tr_font_ttf.h"
 	"${MPDir}/rd-common/tr_image_load.cpp"
