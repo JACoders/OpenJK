@@ -62,15 +62,13 @@ bool CFontInfo::TTF_Init(const char* psName)
 	}
 
 	ri.FS_ReadFile(sPath, &pBuff);
-	m_pFaceData = new byte[iLen];
-	memcpy(m_pFaceData, pBuff, iLen);
-	ri.FS_FreeFile(pBuff);
+	m_pFaceData = (byte*)pBuff;
 
 	if (FT_New_Memory_Face(g_FTLibrary, m_pFaceData, iLen, 0, &m_ftFace) != 0)
 	{
 		ri.Printf(PRINT_WARNING, "TTF_Init: FT_New_Memory_Face failed on %s\n", sPath);
 		m_ftFace = NULL;
-		delete[] m_pFaceData;
+		ri.FS_FreeFile(m_pFaceData);
 		m_pFaceData = NULL;
 		return false;
 	}
@@ -80,7 +78,7 @@ bool CFontInfo::TTF_Init(const char* psName)
 		ri.Printf(PRINT_WARNING, "TTF_Init: FT_Set_Pixel_Sizes(%d) failed on %s\n", iPointSize, sPath);
 		FT_Done_Face(m_ftFace);
 		m_ftFace = NULL;
-		delete[] m_pFaceData;
+		ri.FS_FreeFile(m_pFaceData);
 		m_pFaceData = NULL;
 		return false;
 	}
@@ -340,10 +338,10 @@ static GSUBData_t* Font_GetGSUB(FT_Face pFace)
 	{
 		return &data;
 	}
-	byte* pTable = new byte[iLen];
+	std::vector<byte> table(iLen);
+	byte* pTable = &table[0];
 	if (FT_Load_Sfnt_Table(pFace, FT_MAKE_TAG('G', 'S', 'U', 'B'), 0, pTable, &iLen) != 0)
 	{
-		delete[] pTable;
 		return &data;
 	}
 
@@ -396,7 +394,6 @@ static GSUBData_t* Font_GetGSUB(FT_Face pFace)
 			}
 		}
 	}
-	delete[] pTable;
 
 	// longest-match-first within each starting glyph...
 	for (std::map<FT_UInt, std::vector<GSUBLigature_t> >::iterator itLig = data.ligMap.begin(); itLig != data.ligMap.end(); ++itLig)

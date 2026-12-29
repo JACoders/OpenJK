@@ -117,7 +117,7 @@ public:
 		}
 		if (m_pFaceData)
 		{
-			delete[] m_pFaceData;
+			ri.FS_FreeFile(m_pFaceData);
 			m_pFaceData = NULL;
 		}
 #endif

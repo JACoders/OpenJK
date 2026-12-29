@@ -102,14 +102,12 @@ static void Font_LoadFallbacks(void)
 		}
 
 		ri.FS_ReadFile(sPath, &pvBuff);
-		g_FallbackData[g_iNumFallbacks] = new byte[iLen];
-		memcpy(g_FallbackData[g_iNumFallbacks], pvBuff, iLen);
-		ri.FS_FreeFile(pvBuff);
+		g_FallbackData[g_iNumFallbacks] = (byte*)pvBuff;	// FreeType reads from it for as long as the font is in use
 
 		if (FT_New_Memory_Face(g_FTLibrary, g_FallbackData[g_iNumFallbacks], iLen, 0, &g_FallbackFaces[g_iNumFallbacks]) != 0)
 		{
 			ri.Printf(PRINT_WARNING, "r_fontFallbacks: FT_New_Memory_Face failed on %s\n", sPath);
-			delete[] g_FallbackData[g_iNumFallbacks];
+			ri.FS_FreeFile(pvBuff);
 			g_FallbackData[g_iNumFallbacks] = NULL;
 			continue;
 		}

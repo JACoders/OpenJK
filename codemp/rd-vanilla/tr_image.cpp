@@ -1563,12 +1563,12 @@ void* R_Font_CreateAtlasImage(int iWidth, int iHeight, qhandle_t* phShader, qboo
 
 	Com_sprintf(sName, sizeof(sName), "*fontatlas%d", iFontAtlasCount++);
 
-	byte* pBlank = new byte[iWidth * iHeight * 4];
-	memset(pBlank, 0, iWidth * iHeight * 4);
+	byte* pBlank = (byte*)ri.Hunk_AllocateTempMemory(iWidth * iHeight * 4);
+	Com_Memset(pBlank, 0, iWidth * iHeight * 4);
 
 	image_t* pImage = R_CreateImage(sName, pBlank, iWidth, iHeight, GL_RGBA,
 		qfalse /*mipmap*/, qfalse /*allowPicmip*/, qfalse /*allowTC*/, GL_CLAMP);
-	delete[] pBlank;
+	ri.Hunk_FreeTempMemory(pBlank);
 
 	if (!pImage)
 	{

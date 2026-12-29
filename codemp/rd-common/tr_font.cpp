@@ -2246,7 +2246,7 @@ void R_ShutdownFonts(void)
 		}
 		if (g_FallbackData[i])
 		{
-			delete[] g_FallbackData[i];
+			ri.FS_FreeFile(g_FallbackData[i]);
 			g_FallbackData[i] = NULL;
 		}
 	}
