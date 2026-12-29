@@ -34,9 +34,7 @@ static const unsigned short g_cp1251[64] =
 // Text that is not valid UTF-8 is in the single-byte codepage of the game's
 // language: stock string files, old translations, chat from other clients.
 // Characters are passed around as Unicode, so a raw high byte is translated
-// here, on the way in...
-//
-static cvar_t *r_fontCodepage;
+// here, on the way in.
 
 // Is there an outline font to draw Unicode characters with, a main one or a
 // fallback? Without any, text stays what it always was in this game, one byte

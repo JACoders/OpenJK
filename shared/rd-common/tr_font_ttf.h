@@ -2,8 +2,13 @@
 // TTF/OTF fonts for the renderers' tr_font.cpp: loading of the fallback fonts, the
 // glyph atlas upload queue and font names with a size. Included at the top of it.
 
+// the cvars are in tr_font.cpp
+extern cvar_t *r_fontCodepage;
+
 #ifdef USE_FREETYPE
-cvar_t* r_useFreeType;
+extern cvar_t *r_useFreeType;
+extern cvar_t *r_fontFallbacks;
+extern cvar_t *r_fontProfile;
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -19,8 +24,6 @@ static FT_Library g_FTLibrary = NULL;
 // ---- r_fontProfile: counters and timings, printed (and reset) by "fontlist" ----
 //
 #include <chrono>
-
-static cvar_t* r_fontProfile;
 
 static struct fontStats_t
 {
@@ -62,7 +65,6 @@ static FT_Face	g_FallbackFaces[FONT_MAX_FALLBACKS];
 static byte* g_FallbackData[FONT_MAX_FALLBACKS];
 static int		g_iNumFallbacks = 0;
 static bool		g_bFallbacksLoaded = false;
-cvar_t* r_fontFallbacks;
 
 static void Font_LoadFallbacks(void)
 {

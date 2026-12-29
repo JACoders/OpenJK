@@ -34,6 +34,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "rd-common/tr_font_ttf_glyphs.h"
 
 cvar_t *r_fontSharpness;
+cvar_t *r_fontCodepage;
+#ifdef USE_FREETYPE
+cvar_t *r_useFreeType;
+cvar_t *r_fontFallbacks;
+cvar_t *r_fontProfile;
+#endif
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
