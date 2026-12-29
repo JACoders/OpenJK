@@ -6363,7 +6363,7 @@ static void UpdateEAXBuffer(channel_t *ch)
 	EAXOBSTRUCTIONPROPERTIES eaxOBProp;
 	EAXOCCLUSIONPROPERTIES eaxOCProp;
 	int i;
-	int32_t lSourceID;
+	int32_t lSourceID = -1;
 
 	// If EAX Manager is not initialized, or there is no EAX support, or the listener
 	// is underwater, return
@@ -6413,8 +6413,7 @@ static void UpdateEAXBuffer(channel_t *ch)
 	}
 
 	// Add some Exclusion to sounds that are not located in the Listener's environment
-	// (lSlotID is -1 while no slot renders the source's environment)
-	if (ch->lSlotID >= 0 && s_FXSlotInfo[ch->lSlotID].lEnvID == s_EnvironmentID)
+	if (lSourceID == s_EnvironmentID)
 	{
 		lExclusion = 0;
 		if (s_eaxSet(&EAXPROPERTYID_EAX40_Source, EAXSOURCE_EXCLUSION, ch->alSource, &lExclusion, sizeof(lExclusion))!=AL_NO_ERROR)
