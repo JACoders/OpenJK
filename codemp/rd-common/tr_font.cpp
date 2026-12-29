@@ -1324,11 +1324,14 @@ static bool Font_IsUnicodeSpace( unsigned int uiLetter )
 const glyphInfo_t *CFontInfo::GetLetter(const unsigned int uiLetter, int *piShader /* = NULL */)
 {
 	// invisible unicode formatting codepoints (emoji variation selectors,
-	// zero-width joiners, BOM): draw as a degenerate zero-area quad.
+	// zero-width spaces and joiners, direction marks, BOM): draw as a
+	// degenerate zero-area quad.
 	// width=1 on purpose: zero width would trigger DrawString's '.' substitution...
 	if ((uiLetter >= 0xFE00 && uiLetter <= 0xFE0F) ||
-		uiLetter == 0x200C || uiLetter == 0x200D ||
-		uiLetter == 0x2060 || uiLetter == 0xFEFF)
+		(uiLetter >= 0x200B && uiLetter <= 0x200F) ||
+		(uiLetter >= 0x202A && uiLetter <= 0x202E) ||
+		(uiLetter >= 0x2060 && uiLetter <= 0x206F) ||
+		uiLetter == 0xFEFF)
 	{
 		static glyphInfo_t invisibleGlyph;
 
@@ -1556,7 +1559,8 @@ const int CFontInfo::GetLetterWidth(unsigned int uiLetter)
 const int CFontInfo::GetLetterHorizAdvance(unsigned int uiLetter)
 {
 	const glyphInfo_t *pGlyph = GetLetter( uiLetter );
-	return pGlyph->horizAdvance ? pGlyph->horizAdvance : mGlyphs[(unsigned)'.'].horizAdvance;
+	// invisible characters and combining marks have a width but no advance
+	return (pGlyph->horizAdvance || pGlyph->width) ? pGlyph->horizAdvance : mGlyphs[(unsigned)'.'].horizAdvance;
 }
 
 // ensure any GetFont calls that need SBCS overriding (such as when playing in Russian) have the appropriate stuff done...
