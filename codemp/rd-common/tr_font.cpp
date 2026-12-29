@@ -1015,16 +1015,15 @@ CFontInfo::CFontInfo(const char *_fontName)
 	else
 	{
 #ifdef USE_FREETYPE
-		if (!m_bTTF)	// (may already be loaded via the r_useFreeType 2 path above)
-		{
-		mHeight = 0;
-		mShader = 0;
-			TTF_Init(_fontName);	// sets m_bTTF and font metrics on success
-		}
-#else
-		mHeight = 0;
-		mShader = 0;
+		if (!m_bTTF)	// r_useFreeType 2 may have loaded it above
 #endif
+		{
+			mHeight = 0;
+			mShader = 0;
+#ifdef USE_FREETYPE
+			TTF_Init(_fontName);	// sets m_bTTF and font metrics on success
+#endif
+		}
 	}
 
 	Q_strncpyz(m_sFontName, fontName, sizeof(m_sFontName));
@@ -1037,14 +1036,14 @@ CFontInfo::CFontInfo(const char *_fontName)
 	else
 #endif
 	{
-	mShader = RE_RegisterShaderNoMip(m_sFontName);
+		mShader = RE_RegisterShaderNoMip(m_sFontName);
 #ifdef USE_FREETYPE
-	if (mPointSize > 0)
-	{
-		// letters it lacks come from r_fontFallbacks, at the display's resolution
-		m_iTTFOversample = Com_Clampi(1, 8, (int)ceilf((float)glConfig.vidHeight / SCREEN_HEIGHT));
-		TTF_SetAtlasSize(mPointSize * m_iTTFOversample);
-	}
+		if (mPointSize > 0)
+		{
+			// letters it lacks come from r_fontFallbacks, at the display's resolution
+			m_iTTFOversample = Com_Clampi(1, 8, (int)ceilf((float)glConfig.vidHeight / SCREEN_HEIGHT));
+			TTF_SetAtlasSize(mPointSize * m_iTTFOversample);
+		}
 #endif
 	}
 
@@ -1977,7 +1976,7 @@ void RE_Font_DrawStringF(float ox, float oy, const char *psText, const float *rg
 			pLetter = curfont->GetSequenceGlyph(uiLetter, &psText, &hShader);
 			if (!pLetter)
 			{
-			pLetter = curfont->GetLetter( uiLetter, &hShader );			// Description of pLetter
+				pLetter = curfont->GetLetter( uiLetter, &hShader );			// Description of pLetter
 			}
 			if(!pLetter->width)
 			{
