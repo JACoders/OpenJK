@@ -555,7 +555,7 @@ void Con_Close( void );
 
 // text in fonts on the console's grid
 int Con_FontMode(void);
-float Con_FontScale(int iFontIndex, float fCellWidth, float fAspect);
+float Con_FontScale(int iFontIndex, float fCellWidth);
 float Con_FontStrWidth(const char *psText, int iFontIndex, float fScale, float fAspect);
 void Con_GridFontLayout(int iFontIndex, float fCellWidth, float fCellHeight, float *pfScale, float *pfAspect, float *pfRise);
 qboolean Con_GridHasChar(byte ch);
@@ -581,6 +581,7 @@ void	SCR_DrawPic( float x, float y, float width, float height, qhandle_t hShader
 void	SCR_DrawNamedPic( float x, float y, float width, float height, const char *picname );
 
 void	SCR_DrawBigString( int x, int y, const char *s, float alpha, qboolean noColorEscape );			// draws a string with embedded color control characters with fade
+void	SCR_DrawBigChar( float x, float y, float width, int ch );		// with a shadow, at any width
 void	SCR_DrawBigStringColor( int x, int y, const char *s, vec4_t color, qboolean noColorEscape );	// ignores embedded color control characters
 void	SCR_DrawSmallStringExt( int x, int y, const char *string, float *setColor, qboolean forceColor, qboolean noColorEscape );
 void	SCR_DrawSmallChar( int x, int y, int ch );

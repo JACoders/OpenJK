@@ -86,10 +86,11 @@ void SCR_DrawPic( float x, float y, float width, float height, qhandle_t hShader
 ** SCR_DrawChar
 ** chars are drawn at 640*480 virtual screen size
 */
-static void SCR_DrawChar( int x, int y, float size, int ch ) {
+static void SCR_DrawChar( float x, float y, float width, float height, int ch ) {
 	int row, col;
 	float frow, fcol;
 	float	ax, ay, aw, ah;
+	float	size;
 
 	ch &= 255;
 
@@ -97,14 +98,14 @@ static void SCR_DrawChar( int x, int y, float size, int ch ) {
 		return;
 	}
 
-	if ( y < -size ) {
+	if ( y < -height ) {
 		return;
 	}
 
 	ax = x;
 	ay = y;
-	aw = size;
-	ah = size;
+	aw = width;
+	ah = height;
 
 	row = ch>>4;
 	col = ch&15;
@@ -208,7 +209,7 @@ void SCR_DrawStringExt( int x, int y, float size, const char *string, float *set
 			s += 2;
 			continue;
 		}
-		SCR_DrawChar( xx+2, y+2, size, *s );
+		SCR_DrawChar( xx+2, y+2, size, size, *s );
 		xx += size;
 		s++;
 	}
@@ -230,7 +231,7 @@ void SCR_DrawStringExt( int x, int y, float size, const char *string, float *set
 				continue;
 			}
 		}
-		SCR_DrawChar( xx, y, size, *s );
+		SCR_DrawChar( xx, y, size, size, *s );
 		xx += size;
 		s++;
 	}
@@ -244,6 +245,14 @@ void SCR_DrawBigString( int x, int y, const char *s, float alpha, qboolean noCol
 	color[0] = color[1] = color[2] = 1.0;
 	color[3] = alpha;
 	SCR_DrawStringExt( x, y, BIGCHAR_WIDTH, s, color, qfalse, noColorEscape );
+}
+
+void SCR_DrawBigChar( float x, float y, float width, int ch ) {
+	re->SetColor( colorBlack );
+	SCR_DrawChar( x + 2, y + 2, width, BIGCHAR_HEIGHT, ch );
+	re->SetColor( colorWhite );
+	SCR_DrawChar( x, y, width, BIGCHAR_HEIGHT, ch );
+	re->SetColor( NULL );
 }
 
 void SCR_DrawBigStringColor( int x, int y, const char *s, vec4_t color, qboolean noColorEscape ) {

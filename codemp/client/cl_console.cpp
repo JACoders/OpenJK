@@ -725,16 +725,16 @@ float Con_FontStrWidth(const char *psText, int iFontIndex, float fScale, float f
 }
 
 // scale at which ten letters are as wide as ten cells of the charset grid
-float Con_FontScale(int iFontIndex, float fCellWidth, float fAspect)
+float Con_FontScale(int iFontIndex, float fCellWidth)
 {
-	const float fTenChars = Con_FontStrWidth("aaaaaaaaaa", iFontIndex, 1.0f, fAspect);
+	const float fTenChars = Con_FontStrWidth("aaaaaaaaaa", iFontIndex, 1.0f, con.fontAspect);
 
 	return (fTenChars > 0.0f) ? fCellWidth * 10.0f / fTenChars : 1.0f;
 }
 
 static float Con_RowFontScale(int iFontIndex)
 {
-	return Con_FontScale(iFontIndex, con.charWidth * con.xadjust, con.fontAspect);
+	return Con_FontScale(iFontIndex, con.charWidth * con.xadjust);
 }
 
 // A font's letters stand two of the 16 pixel rows of a cell lower than the
@@ -1096,7 +1096,7 @@ void Con_DrawNotify (void)
 	{
 		chattext = SE_GetString("MP_SVGAME", chat_team ? "SAY_TEAM" : "SAY");
 
-		skip = ( Field_DrawPrompt( chattext, 8, v ) + 1 ) * BIGCHAR_WIDTH;
+		skip = Field_DrawPrompt( chattext, 8, v ) + BIGCHAR_WIDTH / 2;
 		Field_BigDraw( &chatField, skip, v, qtrue, qtrue );
 
 		v += BIGCHAR_HEIGHT;

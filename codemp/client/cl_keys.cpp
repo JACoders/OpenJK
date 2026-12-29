@@ -472,12 +472,11 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 
 	if ( showCursor && !((int)( cls.realtime >> 8 ) & 1) ) {
 		seq[0] = kg.key_overstrikeMode ? CURSOR_OVERSTRIKE_CHAR : CURSOR_INSERT_CHAR;
-		seq[1] = 0;
 		if ( small ) {
 			re->SetColor( colorWhite );
 			SCR_DrawSmallChar( x + cursorColumn * con.charWidth, y, seq[0] );
 		} else {
-			SCR_DrawBigString( x + cursorColumn * BIGCHAR_WIDTH, y, seq, 1.0f, qfalse );
+			SCR_DrawBigChar( x + cursorColumn * ff->cell, y, ff->cell, seq[0] );
 		}
 	}
 	re->SetColor( NULL );
@@ -590,13 +589,14 @@ static int Field_Scroll( field_t *edit, const fieldFont_t *ff, int *drawLen ) {
 }
 
 // The console field and the chat field with its prompt use the console's font,
-// the chat ones at double width, as they stretch the charset image
+// the chat ones at double width, as they do with the charset image. That image is
+// stretched to the shape of the screen in the chat field, a font never is
 static void Field_SetUpFont( fieldFont_t *ff, qboolean small ) {
 	const int fontMode = Con_FontMode();
 
 	Com_Memset( ff, 0, sizeof( *ff ) );
 	ff->cell = small ? con.charWidth * con.xadjust : BIGCHAR_WIDTH;	// virtual units
-	ff->aspect = ff->naturalAspect = small ? con.fontAspect : 1.0f;
+	ff->aspect = ff->naturalAspect = con.fontAspect;
 	ff->mono = qtrue;
 	if ( !fontMode ) {
 		return;		// the charset image alone
@@ -606,13 +606,18 @@ static void Field_SetUpFont( fieldFont_t *ff, qboolean small ) {
 	ff->grid = qtrue;
 	ff->image = (qboolean)( fontMode == 1 && !cls.gridFont );
 	ff->mono = Con_FontIsMono( ff->font );
+	if ( ff->image && !small ) {
+		ff->naturalAspect = 1.0f;
+	} else if ( !small ) {
+		ff->cell *= con.fontAspect;
+	}
 	if ( ff->image || !ff->mono ) {
 		Con_GridFontLayout( ff->font, ff->cell, small ? con.charHeight * con.yadjust : BIGCHAR_HEIGHT, &ff->scale, &ff->aspect, &ff->rise );
 	} else if ( small ) {
-		ff->scale = Con_FontScale( ff->font, ff->cell, ff->aspect );
+		ff->scale = Con_FontScale( ff->font, ff->cell );
 	} else {
-		ff->scale = Con_FontScale( ff->font, ff->cell * 0.5f, 1.0f );
-		ff->aspect = 2.0f;
+		ff->scale = Con_FontScale( ff->font, ff->cell * 0.5f );
+		ff->aspect *= 2.0f;
 	}
 }
 
@@ -632,6 +637,7 @@ static qboolean Field_NeedsFont( const fieldFont_t *ff, const char *text ) {
 	return qfalse;
 }
 
+// returns where the prompt ends
 int Field_DrawPrompt( const char *text, int x, int y ) {
 	fieldFont_t	ff;
 	float		cells = 0.0f;
@@ -647,7 +653,7 @@ int Field_DrawPrompt( const char *text, int x, int y ) {
 	} else {
 		SCR_DrawBigString( x, y, text, 1.0f, qfalse );
 	}
-	return (int)cells;
+	return x + (int)( cells * ff.cell );
 }
 
 void Field_VariableSizeDraw( field_t *edit, int x, int y, int size, qboolean showCursor, qboolean noColorEscape ) {
@@ -661,6 +667,9 @@ void Field_VariableSizeDraw( field_t *edit, int x, int y, int size, qboolean sho
 
 	Field_SetUpFont( &ff, small );
 	ff.room = edit->widthInChars - 1;	// - 1 so there is always a space for the cursor
+	if ( !small ) {
+		ff.room *= BIGCHAR_WIDTH / ff.cell;	// narrower cells: more of them fit
+	}
 	prestep = Field_Scroll( edit, &ff, &drawLen );
 
 	// extract <drawLen> characters from the field at <prestep>
