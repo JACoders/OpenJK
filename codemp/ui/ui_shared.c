@@ -3467,11 +3467,13 @@ void Item_TextField_Paste( itemDef_t *item ) {
 
 // Text is only UTF-8 when the renderer reads it that way, which takes a TTF/OTF
 // font. Otherwise every byte in an edit field is a character of its own.
+// An engine without UTF-8 never reads four bytes as one character, so asking it
+// for one works with every engine and needs no new API.
 static qboolean TextField_ReadsUTF8( void ) {
 	int advance = 1;
 
-	DC->AnyLanguage_ReadCharFromString( "\xE0\xB8\x81", &advance, NULL );	// a character no legacy encoding takes for one byte
-	return (qboolean)( advance > 1 );
+	DC->AnyLanguage_ReadCharFromString( "\xF0\x9F\x98\x80", &advance, NULL );	// U+1F600
+	return (qboolean)( advance == 4 );
 }
 
 static int TextField_CharLength( const char *text ) {
