@@ -296,104 +296,6 @@ bool Sys_PathCmp( const char *path1, const char *path2 ) {
 /*
 ==============================================================
 
-FILE NAMES
-
-The manifest makes UTF-8 the codepage of file functions, but names in the game
-can have single codepage bytes: typed ones (see Sys_EncodeInputChar), old
-configs, pk3 and demo names from other clients. Those bytes mean what they do
-without the manifest: a character of the system's codepage.
-
-==============================================================
-*/
-
-// the codepage file functions would use without the manifest
-static UINT Sys_SystemCodepage( void ) {
-	static UINT codepage = 0;
-
-	if ( !codepage ) {
-		if ( !GetLocaleInfoA( LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
-				(LPSTR)&codepage, sizeof( codepage ) ) || !codepage ) {
-			codepage = 1252;
-		}
-	}
-	return codepage;
-}
-
-void Sys_TextToPath( char *path, int size ) {
-	char		out[MAX_OSPATH * 2];
-	const char	*in = path;
-	int			len = 0;
-
-	while ( *in > 0 ) {
-		in++;
-	}
-	if ( !*in || GetACP() != CP_UTF8 ) {
-		return;		// plain ASCII, or a Windows that ignores the manifest
-	}
-
-	const UINT codepage = Sys_SystemCodepage();
-	const bool pairs = ( codepage == 1250 || codepage == 1252 );
-
-	for ( in = path; *in; ) {
-		char	utf8[8];
-		int		advance = 1, bytes = 1;
-
-		Q_UTF8_ReadCharFromString( in, &advance );
-		if ( advance > 1 && pairs && Q_UTF8_IsCodepagePair( in ) ) {
-			advance = 1;
-		}
-		if ( advance > 1 || *in > 0 ) {
-			bytes = advance;
-			memcpy( utf8, in, bytes );
-		} else {
-			wchar_t wide[2];
-
-			if ( IsDBCSLeadByteEx( codepage, (BYTE)*in ) && in[1] ) {
-				advance = 2;
-			}
-			const int chars = MultiByteToWideChar( codepage, 0, in, advance, wide, ARRAY_LEN( wide ) );
-			bytes = WideCharToMultiByte( CP_UTF8, 0, wide, chars, utf8, sizeof( utf8 ), NULL, NULL );
-		}
-		if ( len + bytes >= (int)sizeof( out ) ) {
-			break;
-		}
-		memcpy( out + len, utf8, bytes );
-		len += bytes;
-		in += advance;
-	}
-	out[len] = '\0';
-	Q_strncpyz( path, out, size );
-}
-
-// ...and back, so that listed names are what they have always been in menus and
-// on pure servers. A name the codepage cannot hold stays UTF-8.
-static void Sys_PathToText( char *name, int size ) {
-	wchar_t	wide[MAX_OSPATH];
-	char	text[MAX_OSPATH], check[MAX_OSPATH];
-	BOOL	lossy = FALSE;
-	const char *c = name;
-
-	while ( *c > 0 ) {
-		c++;
-	}
-	if ( !*c || GetACP() != CP_UTF8 ) {
-		return;
-	}
-	if ( !MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, wide, ARRAY_LEN( wide ) )
-		|| !WideCharToMultiByte( Sys_SystemCodepage(), WC_NO_BEST_FIT_CHARS, wide, -1, text, sizeof( text ), NULL, &lossy )
-		|| lossy ) {
-		return;
-	}
-	Q_strncpyz( check, text, sizeof( check ) );
-	Sys_TextToPath( check, sizeof( check ) );
-	if ( !strcmp( check, name ) ) {
-		Q_strncpyz( name, text, size );
-	}
-}
-
-/*
-==============================================================
-
 DIRECTORY SCANNING
 
 ==============================================================
@@ -439,7 +341,6 @@ void Sys_ListFilteredFiles( const char *basedir, char *subdirs, char *filter, ch
 			break;
 		}
 		Com_sprintf( filename, sizeof(filename), "%s\\%s", subdirs, findinfo.name );
-		Sys_PathToText( filename, sizeof(filename) );
 		if (!Com_FilterPath( filter, filename, qfalse ))
 			continue;
 		psList[ *numfiles ] = CopyString( filename );
@@ -539,7 +440,6 @@ char **Sys_ListFiles( const char *directory, const char *extension, char *filter
 			if ( nfiles == MAX_FOUND_FILES - 1 ) {
 				break;
 			}
-			Sys_PathToText( findinfo.name, sizeof(findinfo.name) );
 			list[ nfiles ] = CopyString( findinfo.name );
 			nfiles++;
 		}
