@@ -31,7 +31,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "rd-common/tr_font_ksc.h"
 #include "rd-common/tr_font_sjis.h"
 #include "rd-common/tr_font_codepage.h"
-#include "rd-common/tr_font_ttf_glyphs.h"
 
 cvar_t *r_fontSharpness;
 cvar_t *r_fontCodepage;
@@ -2176,20 +2175,7 @@ void R_InitFonts(void)
 	r_useFreeType = ri.Cvar_Get("r_useFreeType", "2", CVAR_ARCHIVE_ND | CVAR_LATCH, "TTF/OTF fonts: 0 = off, 1 = only for fonts that have no .fontdat, 2 = preferred over a .fontdat of the same name");
 	r_fontProfile = ri.Cvar_Get("r_fontProfile", "0", CVAR_NONE, "Time font drawing, rasterizing and uploads; \"fontlist\" prints and resets the numbers");
 
-	if (!g_FTLibrary)
-	{
-		if (FT_Init_FreeType(&g_FTLibrary) == 0)
-		{
-			FT_Int iMajor, iMinor, iPatch;
-			FT_Library_Version(g_FTLibrary, &iMajor, &iMinor, &iPatch);
-			ri.Printf(PRINT_ALL, "FreeType %d.%d.%d initialized\n", iMajor, iMinor, iPatch);
-		}
-		else
-		{
-			g_FTLibrary = NULL;
-			ri.Printf(PRINT_WARNING, "FT_Init_FreeType failed, TTF/OTF fonts unavailable\n");
-		}
-	}
+	Font_InitFreeType();
 #endif
 }
 
@@ -2243,31 +2229,7 @@ void R_ShutdownFonts(void)
 	g_ThaiCodes.Clear();
 
 #ifdef USE_FREETYPE
-	for (int i = 0; i < g_iNumFallbacks; i++)
-	{
-		if (g_FallbackFaces[i])
-		{
-			FT_Done_Face(g_FallbackFaces[i]);
-			g_FallbackFaces[i] = NULL;
-		}
-		if (g_FallbackData[i])
-		{
-			ri.FS_FreeFile(g_FallbackData[i]);
-			g_FallbackData[i] = NULL;
-		}
-	}
-	g_iNumFallbacks = 0;
-	g_bFallbacksLoaded = false;
-	g_iTTFFonts = 0;
-	g_iKnownFonts = -1;
-	g_GSUBCache.clear();	// keyed by FT_Face pointers which are now gone
-	g_TTFPendingUploads.clear();
-
-	if (g_FTLibrary)
-	{
-		FT_Done_FreeType(g_FTLibrary);
-		g_FTLibrary = NULL;
-	}
+	Font_ShutdownFreeType();
 #endif
 }
 

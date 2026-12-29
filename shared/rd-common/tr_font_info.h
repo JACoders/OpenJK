@@ -4,6 +4,8 @@
 
 #include <vector>
 
+#include "rd-common/tr_font_ttf.h"
+
 typedef enum
 {
 	eWestern,	// ( I only care about asian languages in here at the moment )

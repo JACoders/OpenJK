@@ -1,15 +1,262 @@
+/*
+===========================================================================
+Copyright (C) 2013 - 2015, OpenJK contributors
 
-// TTF/OTF fonts for the renderers' tr_font.cpp: the CFontInfo members that load a
-// font, rasterize its glyphs into atlas pages and join emoji sequences. Needs
-// tr_font_codepage.h.
+This file is part of the OpenJK source code.
+
+OpenJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+
+// TTF/OTF fonts for the renderers' tr_font.cpp: loading them and the fallback fonts,
+// rasterizing glyphs into atlas pages, and joining emoji sequences.
+
+#include "tr_local.h"
+#include "rd-common/tr_font.h"
+#include "rd-common/tr_font_ttf.h"
+#include "rd-common/tr_font_info.h"
 
 #ifdef USE_FREETYPE
+#include FT_COLOR_H
+#include FT_TRUETYPE_TABLES_H	// FT_Load_Sfnt_Table (GSUB, for emoji ZWJ ligatures)
+
+#include <algorithm>	// std::stable_sort (GSUB ligature ordering)
+#include <chrono>
+
+static FT_Library	g_FTLibrary = NULL;
+static int			g_iTTFFonts = 0;
+
+fontStats_t g_fontStats;
+
+double Font_ProfileClock(void)
+{
+	if (!r_fontProfile || !r_fontProfile->integer)
+	{
+		return 0.0;
+	}
+	return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+struct FontProfileScope_t
+{
+	double* pTotal;
+	double	start;
+
+	explicit FontProfileScope_t(double* pTotalMs) : pTotal(pTotalMs), start(Font_ProfileClock()) {}
+	~FontProfileScope_t() { if (start) { *pTotal += Font_ProfileClock() - start; } }
+};
+
+// ---- per-glyph fallback fonts (r_fontFallbacks) ----
+//
+// When the main font has no glyph for a codepoint, these faces are searched
+// in order and the winning glyph is rasterized into the SAME atlas, at the
+// host font's size. That goes for the game's bitmap fonts too.
+// The list has file names from fonts/ without the extension, for example:
+//   r_fontFallbacks "notosans-bold,notosansjp-bold,twemoji"
+// Spaces and semicolons work as separators too, inside quotes.
+//
+#define FONT_MAX_FALLBACKS	8
+
+static FT_Face	g_FallbackFaces[FONT_MAX_FALLBACKS];
+static byte* g_FallbackData[FONT_MAX_FALLBACKS];
+static int		g_iNumFallbacks = 0;
+static bool		g_bFallbacksLoaded = false;
+
+static void Font_LoadFallbacks(void)
+{
+	char	sList[MAX_STRING_CHARS];
+	char* psName;
+
+	g_bFallbacksLoaded = true;
+
+	if (!g_FTLibrary || !r_fontFallbacks || !r_fontFallbacks->string[0])
+	{
+		return;
+	}
+
+	Q_strncpyz(sList, r_fontFallbacks->string, sizeof(sList));
+
+	for (psName = strtok(sList, "; ,"); psName && g_iNumFallbacks < FONT_MAX_FALLBACKS; psName = strtok(NULL, "; ,"))
+	{
+		char		sPath[MAX_QPATH];
+		int			iLen = -1;
+		const char* psExtensions[] = { "ttf", "otf" };
+		void* pvBuff;
+
+		for (size_t i = 0; i < ARRAY_LEN(psExtensions); i++)
+		{
+			Com_sprintf(sPath, sizeof(sPath), "fonts/%s.%s", psName, psExtensions[i]);
+			iLen = ri.FS_ReadFile(sPath, NULL);
+			if (iLen > 0)
+			{
+				break;
+			}
+		}
+
+		if (iLen <= 0)
+		{
+			ri.Printf(PRINT_DEVELOPER, "r_fontFallbacks: fonts/%s.ttf|otf not found\n", psName);
+			continue;
+		}
+
+		ri.FS_ReadFile(sPath, &pvBuff);
+		g_FallbackData[g_iNumFallbacks] = (byte*)pvBuff;	// FreeType reads from it for as long as the font is in use
+
+		if (FT_New_Memory_Face(g_FTLibrary, g_FallbackData[g_iNumFallbacks], iLen, 0, &g_FallbackFaces[g_iNumFallbacks]) != 0)
+		{
+			ri.Printf(PRINT_WARNING, "r_fontFallbacks: FT_New_Memory_Face failed on %s\n", sPath);
+			ri.FS_FreeFile(pvBuff);
+			g_FallbackData[g_iNumFallbacks] = NULL;
+			continue;
+		}
+
+		ri.Printf(PRINT_ALL, "Fallback font %d: %s\n", g_iNumFallbacks, sPath);
+		g_iNumFallbacks++;
+	}
+}
+
+// Freshly rasterized glyphs are not sent to the GPU one by one: they queue up
+// here and TTF_FlushUploads() sends each run of neighbours on an atlas shelf as
+// a single texture update...
+//
+struct TTFPendingUpload_t
+{
+	void*				pImage;
+	int					iX, iY, iW, iH;
+	std::vector<byte>	rgba;
+};
+
+static std::vector<TTFPendingUpload_t> g_TTFPendingUploads;
+
+// takes over the contents of rgba...
+//
+static void TTF_QueueUpload(void* pImage, int iX, int iY, int iW, int iH, std::vector<byte>& rgba)
+{
+	g_TTFPendingUploads.push_back(TTFPendingUpload_t());
+
+	TTFPendingUpload_t& upload = g_TTFPendingUploads.back();
+	upload.pImage = pImage;
+	upload.iX = iX;
+	upload.iY = iY;
+	upload.iW = iW;
+	upload.iH = iH;
+	upload.rgba.swap(rgba);
+}
+
+// one upload: a run of neighbours on a shelf, or several whole shelves...
+//
+struct TTFUploadRun_t
+{
+	size_t	iFirst, iEnd;	// [iFirst, iEnd) in g_TTFPendingUploads
+	int		iX, iY, iW, iH;
+};
+
+void TTF_FlushUploads(void)
+{
+	const size_t iNumUploads = g_TTFPendingUploads.size();
+	if (!iNumUploads)
+	{
+		return;
+	}
+
+	FontProfileScope_t profile(&g_fontStats.uploadMs);
+	std::vector<TTFUploadRun_t> runs;
+
+	// the shelf packer hands out space left to right, so glyphs queued one
+	// after another on the same shelf are neighbours with nothing but padding
+	// (and the unused space below shorter glyphs) between them...
+	for (size_t i = 0; i < iNumUploads; )
+	{
+		const TTFPendingUpload_t& first = g_TTFPendingUploads[i];
+		TTFUploadRun_t run;
+
+		run.iFirst = i;
+		run.iX = first.iX;
+		run.iY = first.iY;
+		run.iH = first.iH;
+		for (i++; i < iNumUploads
+			&& g_TTFPendingUploads[i].pImage == first.pImage
+			&& g_TTFPendingUploads[i].iY == first.iY
+			&& g_TTFPendingUploads[i].iX > g_TTFPendingUploads[i - 1].iX; i++)
+		{
+			if (g_TTFPendingUploads[i].iH > run.iH)
+			{
+				run.iH = g_TTFPendingUploads[i].iH;
+			}
+		}
+		run.iEnd = i;
+		run.iW = (g_TTFPendingUploads[i - 1].iX + g_TTFPendingUploads[i - 1].iW) - run.iX;
+
+		// ...and a shelf that was filled from its left edge holds nothing but
+		// this run, so it can join the run of the shelf right above it when
+		// that one started at the left edge too: whole blocks of new glyphs
+		// then go up as one rectangle instead of one per shelf
+		if (!runs.empty())
+		{
+			TTFUploadRun_t& prev = runs.back();
+			if (run.iX == 0 && prev.iX == 0 && run.iY > prev.iY
+				&& g_TTFPendingUploads[prev.iFirst].pImage == first.pImage)
+			{
+				prev.iEnd = run.iEnd;
+				prev.iH = (run.iY + run.iH) - prev.iY;
+				if (run.iW > prev.iW)
+				{
+					prev.iW = run.iW;
+				}
+				continue;
+			}
+		}
+		runs.push_back(run);
+	}
+
+	std::vector<byte> merged;
+	for (size_t r = 0; r < runs.size(); r++)
+	{
+		const TTFUploadRun_t& run = runs[r];
+		const TTFPendingUpload_t& first = g_TTFPendingUploads[run.iFirst];
+
+		if (run.iEnd == run.iFirst + 1)
+		{
+			R_Font_UpdateAtlasImage(first.pImage, first.iX, first.iY, first.iW, first.iH, &first.rgba[0]);
+		}
+		else
+		{
+			merged.assign((size_t)run.iW * run.iH * 4, 0);
+			for (size_t k = run.iFirst; k < run.iEnd; k++)
+			{
+				const TTFPendingUpload_t& upload = g_TTFPendingUploads[k];
+				for (int iRow = 0; iRow < upload.iH; iRow++)
+				{
+					memcpy(&merged[((size_t)(upload.iY - run.iY + iRow) * run.iW + (upload.iX - run.iX)) * 4],
+						&upload.rgba[(size_t)iRow * upload.iW * 4],
+						(size_t)upload.iW * 4);
+				}
+			}
+			R_Font_UpdateAtlasImage(first.pImage, run.iX, run.iY, run.iW, run.iH, &merged[0]);
+		}
+		g_fontStats.uploads++;
+		g_fontStats.uploadKB += (unsigned int)(((size_t)run.iW * run.iH * 4) >> 10);
+	}
+
+	g_TTFPendingUploads.clear();
+}
+
 // ==================== TTF/OTF (FreeType) support ====================
 //
 // Fonts are rasterized at exactly mPointSize pixels; high-res crispness is
 // achieved through the existing font-variant system (see RE_RegisterFont).
 //
-static bool g_bTTFRegisteringVariant = false;	// see CFontInfo::TTF_Init
+bool g_bTTFRegisteringVariant = false;	// see CFontInfo::TTF_Init
 
 bool CFontInfo::TTF_Init(const char* psName)
 {
@@ -215,7 +462,7 @@ static std::map<FT_Face, GSUBData_t> g_GSUBCache;
 
 // set while RE_Font_DrawString renders its dropshadow pass: colour glyphs then
 // hand out their vertex-tinted shadow shader instead of the identity one...
-static bool g_bFontShadowPass = false;
+bool g_bFontShadowPass = false;
 
 static inline FT_UInt  GSUB_U16(const byte* p) { return ((FT_UInt)p[0] << 8) | p[1]; }
 static inline FT_ULong GSUB_U32(const byte* p) { return ((FT_ULong)p[0] << 24) | ((FT_ULong)p[1] << 16) | ((FT_ULong)p[2] << 8) | p[3]; }
@@ -1065,3 +1312,137 @@ const glyphInfo_t* CFontInfo::TTF_GetLetter(const unsigned int uiLetterIn, int* 
 	return &pEntry->glyph;
 }
 #endif // USE_FREETYPE
+
+#define TTF_DEFAULT_POINTSIZE	16
+
+// font name may carry an "@NN" point size suffix, eg "myfont@24"...
+// Needed without FreeType as well: cgame and ui always register sized names.
+//
+void Font_SplitSizedName(const char* psName, char* psBaseName, int iBaseNameSize, int* piPointSize)
+{
+	char* psAt;
+
+	Q_strncpyz(psBaseName, psName, iBaseNameSize);
+	*piPointSize = TTF_DEFAULT_POINTSIZE;
+
+	psAt = strrchr(psBaseName, '@');
+	if (psAt && atoi(psAt + 1) > 0)
+	{
+		*piPointSize = atoi(psAt + 1);
+		*psAt = '\0';
+	}
+}
+
+// Is there an outline font to draw Unicode characters with, a main one or a
+// fallback? Without any, text stays what it always was in this game, one byte
+// per character: UTF-8 could not be shown anyway, and names and decorations
+// made of codepage symbols that happen to look like it keep their look.
+//
+qboolean RE_Font_ReadsUTF8( void )
+{
+#ifdef USE_FREETYPE
+	if (!r_useFreeType || !r_useFreeType->integer)
+	{
+		return qfalse;
+	}
+	if (!g_bFallbacksLoaded)
+	{
+		Font_LoadFallbacks();
+	}
+	return (qboolean)(g_iTTFFonts > 0 || g_iNumFallbacks > 0);
+#else
+	return qfalse;
+#endif
+}
+
+// Whether any font has this character. Two symbols of a codepage can pass for
+// one UTF-8 character that does not exist, or that nobody could see: names like
+// that were not meant as UTF-8 and stay what they are. Two bytes make at most
+// U+07FF.
+//
+#ifdef USE_FREETYPE
+static int g_iKnownFonts = -1;	// number of TTF fonts there were when iKnown was filled in
+
+bool Font_AnyHasCharacter( unsigned int uiLetter )
+{
+	static signed char	iKnown[0x800];	// 0 = not looked up yet, 1 = yes, -1 = no
+
+	if (uiLetter >= 0x800)
+	{
+		return true;
+	}
+	if (g_iKnownFonts != g_iTTFFonts)
+	{
+		g_iKnownFonts = g_iTTFFonts;
+		memset(iKnown, 0, sizeof(iKnown));
+	}
+	if (!iKnown[uiLetter])
+	{
+		bool bFound = (uiLetter >= 0xA0 && uiLetter <= 0xFF);	// the game's own fonts have these
+		for (int i = 0; !bFound && i < g_iNumFallbacks; i++)
+		{
+			bFound = FT_Get_Char_Index(g_FallbackFaces[i], uiLetter) != 0;
+		}
+		for (size_t i = 0; !bFound && i < g_vFontArray.size(); i++)
+		{
+			bFound = g_vFontArray[i] && g_vFontArray[i]->HasOutline(uiLetter);
+		}
+		iKnown[uiLetter] = bFound ? 1 : -1;
+	}
+	return iKnown[uiLetter] > 0;
+}
+#else
+bool Font_AnyHasCharacter( unsigned int uiLetter )
+{
+	return true;
+}
+#endif
+
+#ifdef USE_FREETYPE
+void Font_InitFreeType(void)
+{
+	if (!g_FTLibrary)
+	{
+		if (FT_Init_FreeType(&g_FTLibrary) == 0)
+		{
+			FT_Int iMajor, iMinor, iPatch;
+			FT_Library_Version(g_FTLibrary, &iMajor, &iMinor, &iPatch);
+			ri.Printf(PRINT_ALL, "FreeType %d.%d.%d initialized\n", iMajor, iMinor, iPatch);
+		}
+		else
+		{
+			g_FTLibrary = NULL;
+			ri.Printf(PRINT_WARNING, "FT_Init_FreeType failed, TTF/OTF fonts unavailable\n");
+		}
+	}
+}
+
+void Font_ShutdownFreeType(void)
+{
+	for (int i = 0; i < g_iNumFallbacks; i++)
+	{
+		if (g_FallbackFaces[i])
+		{
+			FT_Done_Face(g_FallbackFaces[i]);
+			g_FallbackFaces[i] = NULL;
+		}
+		if (g_FallbackData[i])
+		{
+			ri.FS_FreeFile(g_FallbackData[i]);
+			g_FallbackData[i] = NULL;
+		}
+	}
+	g_iNumFallbacks = 0;
+	g_bFallbacksLoaded = false;
+	g_iTTFFonts = 0;
+	g_iKnownFonts = -1;
+	g_GSUBCache.clear();	// keyed by FT_Face pointers which are now gone
+	g_TTFPendingUploads.clear();
+
+	if (g_FTLibrary)
+	{
+		FT_Done_FreeType(g_FTLibrary);
+		g_FTLibrary = NULL;
+	}
+}
+#endif
