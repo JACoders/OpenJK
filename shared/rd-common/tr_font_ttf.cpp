@@ -73,14 +73,49 @@ static byte* g_FallbackData[FONT_MAX_FALLBACKS];
 static int		g_iNumFallbacks = 0;
 static bool		g_bFallbacksLoaded = false;
 
+// Opens fonts/<name>.ttf or .otf. FreeType reads from *ppData for as long as the
+// font is in use: free it after the face.
+//
+static FT_Face Font_OpenFace(const char* psName, byte** ppData)
+{
+	const char*	psExtensions[] = { "ttf", "otf" };
+	char		sPath[MAX_QPATH];
+	void*		pvBuff;
+	FT_Face		pFace;
+
+	for (size_t i = 0; i < ARRAY_LEN(psExtensions); i++)
+	{
+		Com_sprintf(sPath, sizeof(sPath), "fonts/%s.%s", psName, psExtensions[i]);
+		const int iLen = ri.FS_ReadFile(sPath, NULL);
+		if (iLen <= 0)
+		{
+			continue;
+		}
+		ri.FS_ReadFile(sPath, &pvBuff);
+		if (FT_New_Memory_Face(g_FTLibrary, (byte*)pvBuff, iLen, 0, &pFace) != 0)
+		{
+			ri.Printf(PRINT_WARNING, "%s is not a font that FreeType can read\n", sPath);
+			ri.FS_FreeFile(pvBuff);
+			return NULL;
+		}
+		*ppData = (byte*)pvBuff;
+		return pFace;
+	}
+	return NULL;
+}
+
 static void Font_LoadFallbacks(void)
 {
 	char	sList[MAX_STRING_CHARS];
 	char* psName;
 
+	if (!g_FTLibrary)
+	{
+		return;		// not now, but maybe later
+	}
 	g_bFallbacksLoaded = true;
 
-	if (!g_FTLibrary || !r_fontFallbacks || !r_fontFallbacks->string[0])
+	if (!r_fontFallbacks || !r_fontFallbacks->string[0])
 	{
 		return;
 	}
@@ -89,39 +124,13 @@ static void Font_LoadFallbacks(void)
 
 	for (psName = strtok(sList, "; ,"); psName && g_iNumFallbacks < FONT_MAX_FALLBACKS; psName = strtok(NULL, "; ,"))
 	{
-		char		sPath[MAX_QPATH];
-		int			iLen = -1;
-		const char* psExtensions[] = { "ttf", "otf" };
-		void* pvBuff;
-
-		for (size_t i = 0; i < ARRAY_LEN(psExtensions); i++)
+		g_FallbackFaces[g_iNumFallbacks] = Font_OpenFace(psName, &g_FallbackData[g_iNumFallbacks]);
+		if (!g_FallbackFaces[g_iNumFallbacks])
 		{
-			Com_sprintf(sPath, sizeof(sPath), "fonts/%s.%s", psName, psExtensions[i]);
-			iLen = ri.FS_ReadFile(sPath, NULL);
-			if (iLen > 0)
-			{
-				break;
-			}
-		}
-
-		if (iLen <= 0)
-		{
-			ri.Printf(PRINT_DEVELOPER, "r_fontFallbacks: fonts/%s.ttf|otf not found\n", psName);
+			ri.Printf(PRINT_DEVELOPER, "r_fontFallbacks: no font %s\n", psName);
 			continue;
 		}
-
-		ri.FS_ReadFile(sPath, &pvBuff);
-		g_FallbackData[g_iNumFallbacks] = (byte*)pvBuff;	// FreeType reads from it for as long as the font is in use
-
-		if (FT_New_Memory_Face(g_FTLibrary, g_FallbackData[g_iNumFallbacks], iLen, 0, &g_FallbackFaces[g_iNumFallbacks]) != 0)
-		{
-			ri.Printf(PRINT_WARNING, "r_fontFallbacks: FT_New_Memory_Face failed on %s\n", sPath);
-			ri.FS_FreeFile(pvBuff);
-			g_FallbackData[g_iNumFallbacks] = NULL;
-			continue;
-		}
-
-		ri.Printf(PRINT_ALL, "Fallback font %d: %s\n", g_iNumFallbacks, sPath);
+		ri.Printf(PRINT_ALL, "Fallback font %d: %s\n", g_iNumFallbacks, psName);
 		g_iNumFallbacks++;
 	}
 }
@@ -264,8 +273,6 @@ bool CFontInfo::TTF_Init(const char* psName)
 	char			sBaseName[MAX_QPATH];
 	char			sPath[MAX_QPATH];
 	int				iPointSize;
-	int				iLen = -1;
-	const char* psExtensions[] = { "ttf", "otf" };
 	void			*pBuff;
 
 	if (!g_FTLibrary || !r_useFreeType || !r_useFreeType->integer)
@@ -294,36 +301,15 @@ bool CFontInfo::TTF_Init(const char* psName)
 		}
 	}
 
-	for (size_t i = 0; i < ARRAY_LEN(psExtensions); i++)
+	m_ftFace = Font_OpenFace(COM_SkipPath(sBaseName), &m_pFaceData);
+	if (!m_ftFace)
 	{
-		Com_sprintf(sPath, sizeof(sPath), "fonts/%s.%s", COM_SkipPath(sBaseName), psExtensions[i]);
-		iLen = ri.FS_ReadFile(sPath, NULL);
-		if (iLen > 0)
-		{
-			break;
-		}
-	}
-
-	if (iLen <= 0)
-	{
-		return false;
-	}
-
-	ri.FS_ReadFile(sPath, &pBuff);
-	m_pFaceData = (byte*)pBuff;
-
-	if (FT_New_Memory_Face(g_FTLibrary, m_pFaceData, iLen, 0, &m_ftFace) != 0)
-	{
-		ri.Printf(PRINT_WARNING, "TTF_Init: FT_New_Memory_Face failed on %s\n", sPath);
-		m_ftFace = NULL;
-		ri.FS_FreeFile(m_pFaceData);
-		m_pFaceData = NULL;
 		return false;
 	}
 
 	if (FT_Set_Pixel_Sizes(m_ftFace, 0, iPointSize) != 0)
 	{
-		ri.Printf(PRINT_WARNING, "TTF_Init: FT_Set_Pixel_Sizes(%d) failed on %s\n", iPointSize, sPath);
+		ri.Printf(PRINT_WARNING, "TTF_Init: FT_Set_Pixel_Sizes(%d) failed on %s\n", iPointSize, sBaseName);
 		FT_Done_Face(m_ftFace);
 		m_ftFace = NULL;
 		ri.FS_FreeFile(m_pFaceData);
@@ -721,207 +707,181 @@ static inline bool Font_IsRegionalIndicator(unsigned int cp)
 	return cp >= 0x1F1E6 && cp <= 0x1F1FF;
 }
 
-// If the text at *ppsText continues uiFirst into an emoji sequence the font can
-// ligate, rasterize the ligature, advance *ppsText past the consumed codepoints
-// and return the glyph. Returns NULL (and leaves *ppsText alone) otherwise.
+// Reads the emoji sequence that starts with uiFirst and goes on at psText into
+// seq. Returns where the text goes on after it, NULL if there is no sequence.
+// Everything that continues one is UTF-8, whatever encoding the rest is in.
+//
+static const char* Font_ReadSequence(unsigned int uiFirst, const char* psText, std::vector<unsigned int>& seq)
+{
+	int iAdvance;
+	unsigned int cp = Q_UTF8_ReadCharFromString(psText, &iAdvance);
+	const bool bFlag = Font_IsRegionalIndicator(uiFirst) && Font_IsRegionalIndicator(cp);
+
+	if (!bFlag && !Font_IsSeqLinker(cp))
+	{
+		return NULL;
+	}
+	seq.push_back(uiFirst);
+
+	if (bFlag)
+	{
+		seq.push_back(cp);
+		return psText + iAdvance;	// a flag is two of these
+	}
+
+	while (seq.size() < 24 && Font_IsSeqLinker(cp))
+	{
+		if (cp == 0x200D)
+		{
+			// joiner must be followed by another emoji...
+			int iAdvance2;
+			const unsigned int cpNext = Q_UTF8_ReadCharFromString(psText + iAdvance, &iAdvance2);
+			if (!cpNext || Font_IsSeqLinker(cpNext))
+			{
+				break;
+			}
+			seq.push_back(cp);
+			seq.push_back(cpNext);
+			psText += iAdvance + iAdvance2;
+		}
+		else
+		{
+			seq.push_back(cp);
+			psText += iAdvance;
+		}
+		cp = Q_UTF8_ReadCharFromString(psText, &iAdvance);
+	}
+
+	return (seq.size() > 1) ? psText : NULL;
+}
+
+// the glyph this font has for a whole sequence, 0 if none
+//
+static FT_UInt Font_FindSequenceGlyph(FT_Face pFace, const std::vector<unsigned int>& seq)
+{
+	std::vector<FT_UInt> glyphs;
+
+	for (size_t i = 0; i < seq.size(); i++)
+	{
+		const FT_UInt uiGlyph = FT_Get_Char_Index(pFace, seq[i]);
+		if (uiGlyph)
+		{
+			glyphs.push_back(uiGlyph);
+		}
+		else if (seq[i] != 0xFE0E && seq[i] != 0xFE0F)	// fonts routinely omit variation selector glyphs: drop
+		{
+			return 0;
+		}
+	}
+
+	if (glyphs.size() > 1)
+	{
+		GSUBData_t* pGSUB = Font_GetGSUB(pFace);
+		GSUB_ApplyLigatures(pGSUB, glyphs);
+		if (glyphs.size() > 1)
+		{
+			// leftover variation selectors that no ligature consumed are
+			// ignorable per Unicode: strip their glyphs and retry...
+			const FT_UInt uiVS15 = FT_Get_Char_Index(pFace, 0xFE0E);
+			const FT_UInt uiVS16 = FT_Get_Char_Index(pFace, 0xFE0F);
+			for (size_t i = glyphs.size(); i-- > 0; )
+			{
+				if ((uiVS15 && glyphs[i] == uiVS15) || (uiVS16 && glyphs[i] == uiVS16))
+				{
+					glyphs.erase(glyphs.begin() + i);
+				}
+			}
+			GSUB_ApplyLigatures(pGSUB, glyphs);
+		}
+	}
+	return (glyphs.size() == 1) ? glyphs[0] : 0;
+}
+
+// Glyphs without a codepoint of their own are cached in m_TTFGlyphs under their
+// font (0 = the main one, 1... = the fallbacks) and index, far above the Unicode
+// range. Glyph indices are 16-bit in OpenType.
+//
+static inline unsigned int TTF_GlyphIndexKey(int iFace, FT_UInt uiGlyphIndex)
+{
+	return 0x40000000u | ((unsigned int)iFace << 16) | (uiGlyphIndex & 0xFFFF);
+}
+
+static inline int TTF_GlyphShader(const TTFGlyph_t* pEntry)
+{
+	return (g_bFontShadowPass && pEntry->hShadowShader) ? pEntry->hShadowShader : pEntry->hShader;
+}
+
+// Draws a sequence with the first font that has a glyph for it: the one with the
+// digit of a keycap or a plain heart is often not an emoji font. Returns the
+// glyph's key in m_TTFGlyphs, 0 if there is none.
+//
+unsigned int CFontInfo::TTF_CacheSequence(const std::vector<unsigned int>& seq)
+{
+	if (!g_bFallbacksLoaded)
+	{
+		Font_LoadFallbacks();
+	}
+	for (int iFace = m_ftFace ? 0 : 1; iFace <= g_iNumFallbacks; iFace++)
+	{
+		const FT_Face pFace = iFace ? g_FallbackFaces[iFace - 1] : m_ftFace;
+		const FT_UInt uiGlyph = Font_FindSequenceGlyph(pFace, seq);
+		if (!uiGlyph)
+		{
+			continue;
+		}
+		const unsigned int uiCacheKey = TTF_GlyphIndexKey(iFace, uiGlyph);
+		if (m_TTFGlyphs.find(uiCacheKey) != m_TTFGlyphs.end())
+		{
+			return uiCacheKey;
+		}
+		if (iFace)
+		{
+			FT_Set_Pixel_Sizes(pFace, 0, mPointSize * m_iTTFOversample);
+		}
+		if (TTF_RenderGlyphIndex(pFace, uiGlyph, uiCacheKey))
+		{
+			return uiCacheKey;
+		}
+	}
+	return 0;
+}
+
+// If the text at *ppsText continues uiFirst into an emoji sequence that a font has
+// one glyph for, advance *ppsText past it and return the glyph. Returns NULL (and
+// leaves *ppsText alone) otherwise.
 //
 const glyphInfo_t* CFontInfo::GetSequenceGlyph(unsigned int uiFirst, const char** ppsText, int* piShader /* = NULL */)
 {
-	if (!ppsText || !*ppsText || !r_useFreeType || !r_useFreeType->integer)
-	{
-		return NULL;
-	}
-
 	// cheap gate: every linker/regional-indicator starts with a UTF-8 lead
 	// byte >= 0xE2, so plain text bails after one byte compare...
-	if ((unsigned char)(*ppsText)[0] < 0xE2)
+	if (!ppsText || !*ppsText || (byte)(*ppsText)[0] < 0xE2 || !r_useFreeType || !r_useFreeType->integer)
 	{
 		return NULL;
 	}
 
-	const char* ps = *ppsText;
-	int iAdvance;
-	unsigned int cp = AnyLanguage_ReadCharFromString((char *)ps, &iAdvance, NULL);
-
-	const bool bRegionalPair = Font_IsRegionalIndicator(uiFirst) && Font_IsRegionalIndicator(cp);
-	if (!bRegionalPair && !Font_IsSeqLinker(cp))
-	{
-		return NULL;
-	}
-
-	// ---- collect the codepoint sequence ----
 	std::vector<unsigned int> seq;
-	seq.push_back(uiFirst);
-
-	if (bRegionalPair)
-	{
-		seq.push_back(cp);
-		ps += iAdvance;
-	}
-	else
-	{
-		while (seq.size() < 24)
-		{
-			cp = AnyLanguage_ReadCharFromString((char *)ps, &iAdvance, NULL);
-			if (cp == 0x200D)
-			{
-				// joiner must be followed by another emoji...
-				int iAdvance2;
-				const unsigned int cpNext = AnyLanguage_ReadCharFromString((char *)ps + iAdvance, &iAdvance2, NULL);
-				if (!cpNext || Font_IsSeqLinker(cpNext))
-				{
-					break;
-				}
-				seq.push_back(cp);
-				seq.push_back(cpNext);
-				ps += iAdvance + iAdvance2;
-			}
-			else if (Font_IsSeqLinker(cp))
-			{
-				seq.push_back(cp);
-				ps += iAdvance;
-			}
-			else
-			{
-				break;
-			}
-		}
-	}
-
-	if (seq.size() < 2)
+	const char* psEnd = Font_ReadSequence(uiFirst, *ppsText, seq);
+	if (!psEnd)
 	{
 		return NULL;
 	}
 
-	// ---- cached? ----
 	std::map<std::vector<unsigned int>, unsigned int>::iterator itSeq = m_TTFSeqCache.find(seq);
-	if (itSeq != m_TTFSeqCache.end())
+	if (itSeq == m_TTFSeqCache.end())
 	{
-		if ((*itSeq).second == 0)
-		{
-			return NULL;	// known-unligatable
-		}
-		TTFGlyph_t& cached = m_TTFGlyphs[(*itSeq).second];
-		if (piShader)
-		{
-			*piShader = (g_bFontShadowPass && cached.hShadowShader) ? cached.hShadowShader : cached.hShader;
-		}
-		*ppsText = ps;
-		return &cached.glyph;
+		itSeq = m_TTFSeqCache.insert(std::make_pair(seq, TTF_CacheSequence(seq))).first;
 	}
-
-	// ---- pick the face that owns the base codepoint (same walk as TTF_CacheGlyph) ----
-	FT_Face pFace = m_ftFace;
-	int iFaceId = 0;
-	if (!pFace || FT_Get_Char_Index(pFace, seq[0]) == 0)
+	if (!(*itSeq).second)
 	{
-		if (!g_bFallbacksLoaded)
-		{
-			Font_LoadFallbacks();
-		}
-		pFace = NULL;
-		for (int i = 0; i < g_iNumFallbacks; i++)
-		{
-			if (FT_Get_Char_Index(g_FallbackFaces[i], seq[0]))
-			{
-				pFace = g_FallbackFaces[i];
-				iFaceId = 1 + i;
-				FT_Set_Pixel_Sizes(pFace, 0, mPointSize * m_iTTFOversample);
-				break;
-			}
-		}
-	}
-
-	FT_UInt uiLigGlyph = 0;
-	if (pFace)
-	{
-		// ---- codepoints -> glyph ids ----
-		std::vector<FT_UInt> glyphs;
-		bool bResolved = true;
-		for (size_t i = 0; i < seq.size(); i++)
-		{
-			const FT_UInt g = FT_Get_Char_Index(pFace, seq[i]);
-			if (g)
-			{
-				glyphs.push_back(g);
-			}
-			else if (seq[i] == 0xFE0E || seq[i] == 0xFE0F)
-			{
-				continue;	// fonts routinely omit variation selector glyphs: drop
-			}
-			else
-			{
-				bResolved = false;
-				break;
-			}
-		}
-
-		// ---- ligate ----
-		if (bResolved && !glyphs.empty())
-		{
-			GSUBData_t* pGSUB = Font_GetGSUB(pFace);
-			if (glyphs.size() > 1)
-			{
-				GSUB_ApplyLigatures(pGSUB, glyphs);
-			}
-			if (glyphs.size() > 1)
-			{
-				// leftover variation selectors that no ligature consumed are
-				// ignorable per Unicode: strip their glyphs and retry...
-				const FT_UInt uiVS15 = FT_Get_Char_Index(pFace, 0xFE0E);
-				const FT_UInt uiVS16 = FT_Get_Char_Index(pFace, 0xFE0F);
-				for (size_t i = glyphs.size(); i-- > 0; )
-				{
-					if ((uiVS15 && glyphs[i] == uiVS15) || (uiVS16 && glyphs[i] == uiVS16))
-					{
-						glyphs.erase(glyphs.begin() + i);
-					}
-				}
-				if (glyphs.size() > 1)
-				{
-					GSUB_ApplyLigatures(pGSUB, glyphs);
-				}
-			}
-			if (glyphs.size() == 1)
-			{
-				uiLigGlyph = glyphs[0];
-			}
-		}
-	}
-
-	if (!uiLigGlyph)
-	{
-		m_TTFSeqCache[seq] = 0;
 		return NULL;
 	}
 
-	// glyph indices are 16-bit in OpenType: pack face+glyph into a synthetic
-	// cache key far above the Unicode range...
-	const unsigned int uiCacheKey = 0x40000000u | ((unsigned int)iFaceId << 16) | (uiLigGlyph & 0xFFFF);
-
-	TTFGlyph_t* pEntry;
-	TTFGlyphMap_t::iterator itGlyph = m_TTFGlyphs.find(uiCacheKey);
-	if (itGlyph != m_TTFGlyphs.end())
-	{
-		pEntry = &(*itGlyph).second;
-	}
-	else
-	{
-		pEntry = TTF_RenderGlyphIndex(pFace, uiLigGlyph, uiCacheKey);
-	}
-
-	if (!pEntry)
-	{
-		m_TTFSeqCache[seq] = 0;
-		return NULL;
-	}
-
-	m_TTFSeqCache[seq] = uiCacheKey;
+	const TTFGlyph_t* pEntry = &m_TTFGlyphs[(*itSeq).second];
 	if (piShader)
 	{
-		*piShader = (g_bFontShadowPass && pEntry->hShadowShader) ? pEntry->hShadowShader : pEntry->hShader;
+		*piShader = TTF_GlyphShader(pEntry);
 	}
-	*ppsText = ps;
+	*ppsText = psEnd;
 	return &pEntry->glyph;
 }
 
@@ -1032,7 +992,24 @@ TTFGlyph_t* CFontInfo::TTF_CacheGlyph(unsigned int uiLetter)
 		}
 	}
 
-	TTFGlyph_t* pEntry = pFace ? TTF_RenderGlyphIndex(pFace, uiGlyphIndex, uiLetter) : NULL;
+	TTFGlyph_t* pEntry = NULL;
+	if (uiGlyphIndex)
+	{
+		pEntry = TTF_RenderGlyphIndex(pFace, uiGlyphIndex, uiLetter);
+	}
+	else if (pFace)
+	{
+		// all missing characters share one ".notdef" box, or they would fill up the atlas
+		const unsigned int uiCacheKey = TTF_GlyphIndexKey(0, 0);
+		TTFGlyphMap_t::iterator it = m_TTFGlyphs.find(uiCacheKey);
+		const TTFGlyph_t* pBox = (it != m_TTFGlyphs.end()) ? &(*it).second : TTF_RenderGlyphIndex(pFace, 0, uiCacheKey);
+		if (pBox)
+		{
+			const TTFGlyph_t box = *pBox;
+			pEntry = &m_TTFGlyphs[uiLetter];
+			*pEntry = box;
+		}
+	}
 	if (!pEntry)
 	{
 		// broken glyph, atlas full...: cache the failure as well, or every
@@ -1323,36 +1300,28 @@ const glyphInfo_t* CFontInfo::GetFallbackLetter(unsigned int uiLetter, int* piSh
 	}
 	if (piShader)
 	{
-		*piShader = (g_bFontShadowPass && pEntry->hShadowShader) ? pEntry->hShadowShader : pEntry->hShader;
+		*piShader = TTF_GlyphShader(pEntry);
 	}
 	return &pEntry->glyph;
 }
 
-const glyphInfo_t* CFontInfo::TTF_GetLetter(const unsigned int uiLetterIn, int* piShader)
+const glyphInfo_t* CFontInfo::TTF_GetLetter(const unsigned int uiLetter, int* piShader)
 {
-	unsigned int uiLetter = uiLetterIn;
-
-	TTFGlyph_t* pEntry = TTF_CacheGlyph(uiLetter);
+	const TTFGlyph_t* pEntry = TTF_CacheGlyph(uiLetter);
 
 	if (!pEntry)
 	{
 		pEntry = TTF_CacheGlyph('.');	// last-ditch fallback
-		if (!pEntry)
-		{
-			static glyphInfo_t emptyGlyph;	// static storage == zero-initialized
-			if (piShader)
-			{
-				*piShader = 0;
-			}
-			return &emptyGlyph;
-		}
 	}
-
+	if (!pEntry)
+	{
+		static const TTFGlyph_t emptyGlyph = {};
+		pEntry = &emptyGlyph;
+	}
 	if (piShader)
 	{
-		*piShader = (g_bFontShadowPass && pEntry->hShadowShader) ? pEntry->hShadowShader : pEntry->hShader;
+		*piShader = TTF_GlyphShader(pEntry);
 	}
-
 	return &pEntry->glyph;
 }
 #endif // USE_FREETYPE
@@ -1360,7 +1329,7 @@ const glyphInfo_t* CFontInfo::TTF_GetLetter(const unsigned int uiLetterIn, int* 
 #define TTF_DEFAULT_POINTSIZE	16
 
 // font name may carry an "@NN" point size suffix, eg "myfont@24"...
-// Needed without FreeType as well: cgame and ui always register sized names.
+// Needed without FreeType as well: mods may register sized names.
 //
 void Font_SplitSizedName(const char* psName, char* psBaseName, int iBaseNameSize, int* piPointSize)
 {

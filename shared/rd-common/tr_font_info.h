@@ -70,6 +70,7 @@ private:
 	bool TTF_LoadBitmap(FT_Face pFace, FT_UInt uiGlyphIndex);
 	bool TTF_RenderColorGlyph(FT_Face pFace, FT_UInt uiGlyphIndex, TTFGlyph_t& entry);
 	TTFGlyph_t* TTF_RenderGlyphIndex(FT_Face pFace, FT_UInt uiGlyphIndex, unsigned int uiCacheKey);
+	unsigned int TTF_CacheSequence(const std::vector<unsigned int>& seq);
 	TTFAtlasPage_t* TTF_AllocAtlasSpace(int iWidth, int iHeight, int* piX, int* piY, bool bColor);
 	void TTF_SetAtlasSize(int iPixelSize);
 	bool TTF_PlaceGlyph(TTFGlyph_t& entry, std::vector<byte>& rgba, int iW, int iH, int iLeft, int iTop, int iAdvance, bool bColor);
