@@ -923,14 +923,17 @@ void GLSL_InitUniforms(shaderProgram_t *program)
 
 		if (numMembers > 0)
 		{
-			GLuint memberIndices[128];
+			const int maxMembers = 256;
+			assert(numMembers < maxMembers);
+			
+			GLuint memberIndices[maxMembers];
 			qglGetActiveUniformBlockiv(
 				program->program,
 				i,
 				GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES,
 				(GLint *)memberIndices);
 
-			GLint memberOffsets[128];
+			GLint memberOffsets[maxMembers];
 			qglGetActiveUniformsiv(
 				program->program,
 				numMembers,
@@ -938,7 +941,7 @@ void GLSL_InitUniforms(shaderProgram_t *program)
 				GL_UNIFORM_OFFSET,
 				memberOffsets);
 
-			GLint memberTypes[128];
+			GLint memberTypes[maxMembers];
 			qglGetActiveUniformsiv(
 				program->program,
 				numMembers,
