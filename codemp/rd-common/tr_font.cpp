@@ -494,7 +494,7 @@ static bool Font_UTF8RunAhead( const byte *psString )
 	}
 
 	int iSequences = 0;
-	while ((*psString & 0x80) && iSequences < 4)
+	while (!Q_isascii( *psString ) && iSequences < 4)
 	{
 		int iAdvance = 1;
 		const unsigned int uiCode = Q_UTF8_ReadCharFromString( (const char *)psString, &iAdvance );
@@ -839,7 +839,7 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 	//
 	static const byte *psLegacyRunNext = NULL;
 
-	if ((psString[0] & 0x80) && RE_Font_ReadsUTF8())
+	if (!Q_isascii( psString[0] ) && RE_Font_ReadsUTF8())
 	{
 		int iUTF8Advance = 1;
 		unsigned int uiCode = Q_UTF8_ReadCharFromString((const char*)psString, &iUTF8Advance);
@@ -857,7 +857,7 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 
 	uiLetter = Font_LegacyByteToUnicode( psString[0] );
 	*piAdvanceCount = 1;
-	psLegacyRunNext = (psString[0] & 0x80) ? psString + 1 : NULL;
+	psLegacyRunNext = Q_isascii( psString[0] ) ? NULL : psString + 1;
 
 	if (pbIsTrailingPunctuation)
 	{

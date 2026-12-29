@@ -540,7 +540,7 @@ static float Field_CharCells( const fieldFont_t *ff, const char *p, int *advance
 // Goes by the width of the characters, as they can take several bytes each.
 static int Field_ClusterStart( const char *psBuffer, int iPos );
 static int Field_Scroll( field_t *edit, const fieldFont_t *ff, int *drawLen ) {
-	const float	room = ff->room + 0.1f;
+	const float	room = ff->room + 0.1f;	// for rounding errors in the sum of the widths
 	const char	*buffer = edit->buffer;
 	const int	len = strlen( buffer );
 	const int	cursor = Com_Clampi( 0, len, edit->cursor );

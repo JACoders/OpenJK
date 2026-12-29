@@ -47,7 +47,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #if defined(_WIN32)
 // Unicode-safe replacements (implemented in sys_win32.cpp).
 // SDL_LoadObject expects UTF-8 paths, but engine paths on Windows are ANSI
-// (GetTempPath & co) - a Cyrillic user name in %TEMP% used to break VM dll
+// ones, from GetTempPath for example: a Cyrillic user name in %TEMP% used to break VM dll
 // loading with "module not found". Convert to UTF-16 ourselves instead.
 #undef Sys_LoadLibrary
 #undef Sys_LibraryError

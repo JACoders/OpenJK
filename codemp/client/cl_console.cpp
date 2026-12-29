@@ -784,6 +784,7 @@ int Con_CharLength(const char *psText, int iLen, int iFontIndex)
 	Q_strncpyz(sSeq, psText, iEnd + 1);
 	const float fWhole = Con_FontStrWidth(sSeq, iFontIndex, 1.0f, 1.0f);
 	sSeq[iAdvance] = '\0';
+	// a font that lacks the sequence draws its parts side by side: at least two characters wide
 	return (fWhole < Con_FontStrWidth(sSeq, iFontIndex, 1.0f, 1.0f) * 1.5f) ? iEnd : iAdvance;
 }
 
@@ -814,7 +815,7 @@ int Con_FitGlyph(const char *psChar, int iFontIndex, float fScale, float fCellWi
 
 	*pfAspect = fAspect;
 	*pfOffset = 0.0f;
-	if (fWidth < fCellWidth * 0.1f)
+	if (fWidth < fCellWidth * 0.1f)	// next to no width: a combining mark
 	{
 		return 0;
 	}

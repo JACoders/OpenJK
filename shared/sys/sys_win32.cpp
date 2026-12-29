@@ -739,8 +739,8 @@ extern "C" void* Sys_Win32_LoadLibrary(const char* name)
 	if (!name || !*name)
 		return NULL;
 
-	// our own strings are UTF-8, but paths built from ANSI WinAPI results
-	// (e.g. GetTempPath with a Cyrillic user name) arrive in the ANSI codepage
+	// our own strings are UTF-8, but paths built from ANSI WinAPI results, like
+	// GetTempPath with a Cyrillic user name, arrive in the ANSI codepage
 	codePage = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, NULL, 0) ? CP_UTF8 : CP_ACP;
 
 	if (!MultiByteToWideChar(codePage, 0, name, -1, widePath, ARRAY_LEN(widePath))) {
