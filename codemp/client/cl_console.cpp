@@ -933,7 +933,7 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 		SCR_DrawFontString(
 			con.xadjust * (float)(iCellZeroX + iColumn * con.charWidth) + fOffset,
 			con.yadjust * fY - fRise,
-			sSeq, g_color_table[rowText[x].f.color], iFontIndex, -1, fFontScale, fAspect);
+			sSeq, g_color_table[rowText[x].f.color], iFontIndex, -1, fFontScale, fAspect, qfalse);
 		iGridColor = -1;	// the font system leaves its own colour set
 		iColumn += iCols;
 

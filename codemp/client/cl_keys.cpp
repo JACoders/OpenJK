@@ -459,10 +459,9 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 				columns = Con_FitGlyph( seq, iFont, ff->scale, ff->cell, ff->aspect, ff->naturalAspect, &fAspect, &fOffset );
 			}
 			if ( small ) {
-				SCR_DrawFontString( con.xadjust * (x + column * con.charWidth) + fOffset, con.yadjust * y - ff->rise, seq, colorWhite, iFont, -1, ff->scale, fAspect );
+				SCR_DrawFontString( con.xadjust * (x + column * con.charWidth) + fOffset, con.yadjust * y - ff->rise, seq, colorWhite, iFont, -1, ff->scale, fAspect, qfalse );
 			} else {
-				// (shadowed like the grid characters either side of it)
-				SCR_DrawFontStringShadowed( x + column * ff->cell + fOffset, y - ff->rise, seq, colorWhite, iFont, -1, ff->scale, fAspect );
+				SCR_DrawFontString( x + column * ff->cell + fOffset, y - ff->rise, seq, colorWhite, iFont, -1, ff->scale, fAspect, qtrue );
 			}
 			column += columns;
 		}

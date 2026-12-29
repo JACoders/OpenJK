@@ -584,8 +584,7 @@ void	SCR_DrawBigString( int x, int y, const char *s, float alpha, qboolean noCol
 void	SCR_DrawBigStringColor( int x, int y, const char *s, vec4_t color, qboolean noColorEscape );	// ignores embedded color control characters
 void	SCR_DrawSmallStringExt( int x, int y, const char *string, float *setColor, qboolean forceColor, qboolean noColorEscape );
 void	SCR_DrawSmallChar( int x, int y, int ch );
-void	SCR_DrawFontString( float x, float y, const char *text, const float *rgba, int font, int iCharLimit, float scale, float aspect );	// virtual 640x480 units, fractions kept
-void	SCR_DrawFontStringShadowed( float x, float y, const char *text, const float *rgba, int font, int iCharLimit, float scale, float aspect = 1.0f );	// with the charset strings' black shadow
+void	SCR_DrawFontString( float x, float y, const char *text, const float *rgba, int font, int iCharLimit, float scale, float aspect, qboolean shadow );	// virtual 640x480 units, fractions kept
 
 
 //
