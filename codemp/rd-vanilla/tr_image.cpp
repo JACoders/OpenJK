@@ -1556,12 +1556,37 @@ void R_DeleteTextures( void ) {
 
 // TTF font atlas glue (used by rd-common/tr_font.cpp, see rd-common/tr_font.h)
 #ifdef USE_FREETYPE
+#define FONT_ATLAS_NAME	"*fontatlas"
+
+// Images stay loaded from one map to the next, but the fonts don't: this deletes
+// their pages, once nothing draws with them any more
+//
+void R_Font_DeleteAtlasImages(void)
+{
+	for (AllocatedImages_t::iterator itImage = AllocatedImages.begin(); itImage != AllocatedImages.end(); /* empty */)
+	{
+		image_t *pImage = (*itImage).second;
+
+		if (!Q_strncmp(pImage->imgName, FONT_ATLAS_NAME, strlen(FONT_ATLAS_NAME)))
+		{
+			R_Images_DeleteImageContents(pImage);
+			AllocatedImages.erase(itImage++);
+		}
+		else
+		{
+			++itImage;
+		}
+	}
+
+	GL_ResetBinds();
+}
+
 void* R_Font_CreateAtlasImage(int iWidth, int iHeight, qhandle_t* phShader, qboolean bIdentityColor, qhandle_t* phShadowShader)
 {
 	static int iFontAtlasCount = 0;
 	char sName[MAX_QPATH];
 
-	Com_sprintf(sName, sizeof(sName), "*fontatlas%d", iFontAtlasCount++);
+	Com_sprintf(sName, sizeof(sName), FONT_ATLAS_NAME "%d", iFontAtlasCount++);
 
 	byte* pBlank = (byte*)ri.Hunk_AllocateTempMemory(iWidth * iHeight * 4);
 	Com_Memset(pBlank, 0, iWidth * iHeight * 4);
