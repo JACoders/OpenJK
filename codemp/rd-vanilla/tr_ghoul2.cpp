@@ -663,6 +663,8 @@ void G2_GetBoneMatrixLow(CGhoul2Info &ghoul2,int boneNum,const vec3_t scale,mdxa
 	assert(ghoul2.mBoneCache);
 	CBoneCache &boneCache=*ghoul2.mBoneCache;
 	assert(boneCache.mod);
+	// ghoul2.mBlist moves when a model is attached and the instance is reallocated
+	boneCache.rootBoneList = &ghoul2.mBlist;
 	assert(boneNum>=0&&boneNum<boneCache.header->numBones);
 
 	mdxaSkel_t		*skel;
@@ -3086,6 +3088,8 @@ void G2_GetBoltMatrixLow(CGhoul2Info &ghoul2,int boltNum,const vec3_t scale,mdxa
 	assert(ghoul2.mBoneCache);
 	CBoneCache &boneCache=*ghoul2.mBoneCache;
 	assert(boneCache.mod);
+	// ghoul2.mBlist moves when a model is attached and the instance is reallocated
+	boneCache.rootBoneList = &ghoul2.mBlist;
 	boltInfo_v &boltList=ghoul2.mBltlist;
 
 	//Raz: This was causing a client crash when rendering a model with no valid g2 bolts, such as Ragnos =]
