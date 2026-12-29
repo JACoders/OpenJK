@@ -2205,7 +2205,7 @@ void R_FontList_f( void ) {
 		g_fontStats.rasterized, g_fontStats.colorLayers, g_fontStats.uploads, g_fontStats.uploadKB);
 	if (r_fontProfile && r_fontProfile->integer)
 	{
-		Com_Printf("  time: drawing %.3f ms (of which rasterizing %.3f ms, uploading %.3f ms)\n",
+		Com_Printf("  time: drawing %.3f ms, rasterizing %.3f ms, uploading %.3f ms (these overlap)\n",
 			g_fontStats.drawMs, g_fontStats.rasterMs, g_fontStats.uploadMs);
 	}
 	else
