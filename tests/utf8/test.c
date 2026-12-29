@@ -34,8 +34,20 @@ int main(void) {
   // ...and letters that are not: Polish, Czech, Romanian, Azerbaijani, Vietnamese, Ewe, okina, raised h, Greek, Russian, Ukrainian, Kazakh, Armenian, Hebrew, Arabic, Pashto
   static const char *letters[]={"\xC2\xBB","\xC3\x89","\xC3\x9F","\xC5\x82","\xC5\xBB","\xC4\x85","\xC5\x99","\xC8\x99","\xC8\x9B","\xC9\x99","\xC6\xB0","\xC9\x94","\xCA\xBB","\xCA\xB0","\xCE\xBB","\xCF\x83","\xD0\xBB","\xD1\x85","\xD1\x94","\xD2\x91","\xD2\x9B","\xD2\xBB","\xD3\x99","\xD4\xBB","\xD5\xAB","\xD6\x85","\xD7\x91","\xD8\xB3","\xD9\x85","\xDA\xAB","A","","\xDF"};
   size_t i;
-  for(i=0;i<sizeof(pairs)/sizeof(pairs[0]);i++) assert(Q_UTF8_IsCodepagePair(pairs[i]));
-  for(i=0;i<sizeof(letters)/sizeof(letters[0]);i++) assert(!Q_UTF8_IsCodepagePair(letters[i]));
+  for(i=0;i<sizeof(pairs)/sizeof(pairs[0]);i++) assert(Q_UTF8_IsCodepageText(pairs[i],1252)&&Q_UTF8_IsCodepageText(pairs[i],1250)&&Q_UTF8_IsCodepageText(pairs[i],0));
+  for(i=0;i<sizeof(letters)/sizeof(letters[0]);i++) assert(!Q_UTF8_IsCodepageText(letters[i],0));
+  assert(!Q_UTF8_IsCodepageText("\xC9\xBB",1251));
+ }
+ // letters that go together: Polish CZE,SC POL ROZA MEZCZYZNA meza, Czech MUZE dest, Russian EE, Ukrainian VID diyi...
+ {
+  static const char *polish[]={"\xCA\x8C","\xD3\xA3","\xD3\xAF","\xCA\xAF","\xEA\xBF\xB9","\xD9\x8E","\xE9\x9A\x9D"};
+  static const char *russian[]={"\xC5\xA8","\xC2\xB2","\xC2\xB3","\xCF\xB3","\xE4\xB3\xBF","\xF1\xB3\xBA\xBF"};
+  // ...and what must stay UTF-8: o acute, Russian ve and ghe, Arabic yeh, Vietnamese o grave, Korean, Chinese, emoji
+  static const char *utf8[]={"\xC3\xB3","\xD0\xB2","\xD0\xB3","\xD9\x8A","\xC3\xB2","\xEA\xB0\x80","\xE4\xB8\xAD","\xF0\x9F\x98\x80","\xEA\xBF","\xE4"};
+  size_t i;
+  for(i=0;i<sizeof(polish)/sizeof(polish[0]);i++) assert(Q_UTF8_IsCodepageText(polish[i],1250)&&Q_UTF8_IsCodepageText(polish[i],0)&&!Q_UTF8_IsCodepageText(polish[i],1252));
+  for(i=0;i<sizeof(russian)/sizeof(russian[0]);i++) assert(Q_UTF8_IsCodepageText(russian[i],1251)&&Q_UTF8_IsCodepageText(russian[i],0));
+  for(i=0;i<sizeof(utf8)/sizeof(utf8[0]);i++) assert(!Q_UTF8_IsCodepageText(utf8[i],0));
  }
  puts("UTF-8 tests passed: all Unicode scalar values round-trip; invalid and truncated sequences preserve byte fallback.");
  return 0;

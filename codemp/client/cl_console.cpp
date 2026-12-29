@@ -764,17 +764,22 @@ qboolean Con_GridHasChar(byte ch)
 }
 
 // Bytes of the character at the start of psText, iLen bytes long: a whole
-// emoji sequence (family, flag, skin tone) when the font draws it as one glyph
+// emoji sequence (family, flag, skin tone, keycap) when the font draws it as one
+// glyph. Read a text from its start: the renderer tells UTF-8 from codepage
+// characters by what comes before them as well.
 int Con_CharLength(const char *psText, int iLen, int iFontIndex)
 {
 	char	sSeq[64];
-	int		iAdvance;
+	int		iAdvance, iUTF8Advance;
 
-	if (!CL_ReadsUTF8())
-	{
-		return 1;
-	}
 	re->AnyLanguage_ReadCharFromString(psText, &iAdvance, NULL);
+	Q_UTF8_ReadCharFromString(psText, &iUTF8Advance);
+	const bool bCodepage = iAdvance != iUTF8Advance || (iAdvance == 1 && !Q_isascii(*psText));
+
+	if (iLen <= iAdvance || Q_isascii(psText[iAdvance]) || bCodepage || !CL_ReadsUTF8())
+	{
+		return iAdvance;
+	}
 	const int iEnd = Field_ClusterEnd(psText, 0, iLen);
 	if (iEnd <= iAdvance || iEnd >= (int)sizeof(sSeq))
 	{
@@ -783,6 +788,13 @@ int Con_CharLength(const char *psText, int iLen, int iFontIndex)
 
 	Q_strncpyz(sSeq, psText, iEnd + 1);
 	const float fWhole = Con_FontStrWidth(sSeq, iFontIndex, 1.0f, 1.0f);
+	if (Q_isascii(*psText))
+	{
+		// a keycap is wider than the digit in it, but not than all its parts
+		const float fParts = Con_FontStrWidth(sSeq + iAdvance, iFontIndex, 1.0f, 1.0f);
+		sSeq[iAdvance] = '\0';
+		return (fWhole < fParts + Con_FontStrWidth(sSeq, iFontIndex, 1.0f, 1.0f)) ? iEnd : iAdvance;
+	}
 	sSeq[iAdvance] = '\0';
 	// a font that lacks the sequence draws its parts side by side: at least two characters wide
 	return (fWhole < Con_FontStrWidth(sSeq, iFontIndex, 1.0f, 1.0f) * 1.5f) ? iEnd : iAdvance;
@@ -861,6 +873,7 @@ iCellZeroX = real-pixel x of column 0.
 */
 static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int iCellZeroX, float fY, int iFontIndex, float fFontScale, qboolean bGridASCII)
 {
+	static char	sRow[CON_TEXTSIZE + 1];	// a row can be as long as the screen is wide
 	char	sSeq[64];
 	int		x = 0;			// byte cell being read from the buffer
 	int		iColumn = 0;	// visual column being drawn: single bytes always
@@ -876,6 +889,12 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 	{
 		Con_GridFontLayout(iFontIndex, fCellVirtual, con.charHeight * con.yadjust, &fFontScale, &fLetterAspect, &fRise);
 	}
+
+	for (int i = 0; i < iNumCells; i++)
+	{
+		sRow[i] = rowText[i].f.character;
+	}
+	sRow[iNumCells] = '\0';
 
 	while (x < iNumCells)
 	{
@@ -898,26 +917,8 @@ static void Con_DrawFontRowGridded(const conChar_t* rowText, int iNumCells, int 
 			iColumn = x;	// the same for a table with lines between its columns
 		}
 
-		int iSeqLen = 1;
-		sSeq[0] = rowText[x].f.character;
-
-		if (!Q_isascii(sSeq[0]))
-		{
-			// Let the renderer distinguish UTF-8 from legacy Asian encodings.
-			int available = 0;
-			while (available < (int)sizeof(sSeq) - 1 && x + available < iNumCells && !Q_isascii(rowText[x + available].f.character)) {
-				sSeq[available] = rowText[x + available].f.character;
-				available++;
-			}
-			sSeq[available] = '\0';
-			re->AnyLanguage_ReadCharFromString(sSeq, &iSeqLen, NULL);
-			if (iSeqLen > 2)
-			{
-				iSeqLen = Con_CharLength(sSeq, available, iFontIndex);
-			}
-		}
-
-		sSeq[iSeqLen] = '\0';
+		const int iSeqLen = Con_CharLength(sRow + x, iNumCells - x, iFontIndex);
+		Q_strncpyz(sSeq, sRow + x, iSeqLen + 1);
 
 		if (bGridASCII && iSeqLen == 1 && Con_GridHasChar(sSeq[0]))
 		{

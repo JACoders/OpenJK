@@ -630,13 +630,9 @@ qboolean Q_UTF8_CharUnfinished(const char* psText, int iPos)
 
 // In Windows-1252 and Windows-1250, a capital or sharp s followed by
 // a symbol passes for one UTF-8 character: the end of a quoted word (E-acute and
-// a guillemet are C9 BB, U+027B), or "sharp s, squared". True if psText starts with
-// such a pair and the UTF-8 character is one that is hardly ever written. This
-// only goes by the two bytes, as text is also drawn and measured in pieces.
-qboolean Q_UTF8_IsCodepagePair( const char *psText )
+// a guillemet are C9 BB, U+027B), or "sharp s, squared".
+static qboolean Q_UTF8_IsLetterAndSymbol( byte b0, byte b1 )
 {
-	const byte b0 = (byte)psText[0];
-	const byte b1 = b0 ? (byte)psText[1] : 0;
 	const qboolean bGuillemet = (qboolean)(b1 == 0xAB || b1 == 0xBB);
 	const qboolean bQuote = (qboolean)(b1 == 0x93 || b1 == 0x94);
 	const qboolean bSymbol = (qboolean)(b1 == 0xAE || b1 == 0xB0 || b1 == 0xB2 || b1 == 0xB3);	// (R), degree, squared, cubed
@@ -661,6 +657,82 @@ qboolean Q_UTF8_IsCodepagePair( const char *psText )
 		case 0xDA:	return (qboolean)(b1 == 0xBB);	// U acute (not the Pashto gaf)
 		default:	return qfalse;		// the rest are letters of living languages
 	}
+}
+
+// Windows-1250: two Polish, Czech or Slovak letters, or three
+static qboolean Q_UTF8_Is1250Letters( byte b0, byte b1, byte b2 )
+{
+	switch (b0)
+	{
+		case 0xC5:				// L acute, O circumflex, U ring: Z caron
+		case 0xD4:
+		case 0xD9:	return (qboolean)(b1 == 0x8E);
+		case 0xC9:				// E acute, Y acute: S or Z caron
+		case 0xDD:	return (qboolean)(b1 == 0x8A || b1 == 0x8E);
+		case 0xCC:				// E caron, I acute: S, T or Z caron
+		case 0xCD:	return (qboolean)(b1 == 0x8A || b1 == 0x8D || b1 == 0x8E);
+		case 0xDA:	return (qboolean)(b1 == 0x8A || b1 == 0x8E || b1 == 0x9A || b1 == 0x9E);	// U acute: S or Z caron, also small ones
+		case 0xCA:	return (qboolean)(b1 == 0x8C || b1 == 0x8F || b1 == 0xA3 || b1 == 0xAF);	// E ogonek: S or Z acute, L stroke, Z dot
+		case 0xD3:	return (qboolean)(b1 == 0x8F || b1 == 0xA3 || b1 == 0xAF);	// O acute: Z acute, L stroke, Z dot
+		case 0xE1:				// a acute, e acute: s and t caron
+		case 0xE9:	return (qboolean)(b1 == 0x9A && b2 == 0x9D);
+		case 0xEC:	return (qboolean)((b1 == 0x9A && b2 == 0x9D) || (b1 == 0x9E && b2 == 0x9A));	// e caron: s and t caron, z and s caron
+		case 0xEA:	return (qboolean)((b1 == 0xBF && b2 == 0xB9) || (b1 == 0x9F && b2 == 0xB3));	// e ogonek: z dot and a ogonek, z acute and l stroke
+		default:	return qfalse;
+	}
+}
+
+// Windows-1251: a Russian or Ukrainian word whose second letter is io or i
+static qboolean Q_UTF8_Is1251Letters( byte b0, byte b1, byte b2 )
+{
+	const qboolean bIo = (qboolean)(b1 == 0xA8 || b1 == 0xB8);
+	const qboolean bI = (qboolean)(b1 == 0xB2 || b1 == 0xB3);
+
+	switch (b0)
+	{
+		case 0xC2:				// ve
+		case 0xC6:				// zhe
+		case 0xC7:				// ze
+		case 0xCA:				// ka
+		case 0xCB:				// el
+		case 0xCC:				// em
+		case 0xCD:				// en
+		case 0xCF:				// pe
+		case 0xD1:				// es
+		case 0xD2:	return (qboolean)(bIo || bI);	// te
+		case 0xC5:	return bIo;	// ie (not Lithuanian)
+		case 0xC4:				// de (not Vietnamese)
+		case 0xD4:				// ef
+		case 0xD6:				// tse
+		case 0xD7:	return bI;	// che (not Hebrew)
+		case 0xE4:	return (qboolean)((b1 == 0xB3 && (b2 == 0xBA || b2 == 0xBF)) || (b1 == 0x92 && b2 == 0xBA));	// de: i and ye or yi, apostrophe and ye
+		case 0xE7:	return (qboolean)(b1 == 0x92 && b2 == 0xBA);	// ze: apostrophe and ye
+		default:	return qfalse;	// ghe, er and the rest: letters of living languages
+	}
+}
+
+// Text in a single-byte codepage can pass for UTF-8: O-acute and L-stroke of
+// Windows-1250, as in the Polish for "half", are D3 A3, U+04E3. True if psText
+// starts with characters of iCodepage (1250, 1251 or 1252, or 0 for any of them)
+// that often go together, and the UTF-8 character is one that is hardly ever
+// written. This only goes by the bytes of that one character, as text is also
+// drawn and measured in pieces.
+qboolean Q_UTF8_IsCodepageText( const char *psText, int iCodepage )
+{
+	const byte b0 = (byte)psText[0];
+	const byte b1 = b0 ? (byte)psText[1] : 0;
+	const byte b2 = b1 ? (byte)psText[2] : 0;
+
+	if (b0 == 0xF1 || (b0 == 0xF0 && b1 == 0xB3))
+	{
+		return qtrue;	// U+33000 to U+7FFFF: not in use
+	}
+	if (iCodepage != 1251 && Q_UTF8_IsLetterAndSymbol( b0, b1 ))
+	{
+		return qtrue;
+	}
+	return (qboolean)(((!iCodepage || iCodepage == 1250) && Q_UTF8_Is1250Letters( b0, b1, b2 ))
+		|| ((!iCodepage || iCodepage == 1251) && Q_UTF8_Is1251Letters( b0, b1, b2 )));
 }
 
 // true if the text has non-ASCII characters and they are all well-formed UTF-8

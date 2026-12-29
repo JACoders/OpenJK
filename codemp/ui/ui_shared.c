@@ -3481,8 +3481,8 @@ static int TextField_CharLength( const char *text ) {
 
 	if ( TextField_ReadsUTF8() ) {
 		Q_UTF8_ReadCharFromString( text, &advance );
-		if ( advance == 2 && Q_UTF8_IsCodepagePair( text ) ) {	// or two codepage characters, that the renderer tells apart
-			int drawn = 2;
+		if ( advance > 1 && Q_UTF8_IsCodepageText( text, 0 ) ) {	// or several codepage characters, that the renderer tells apart
+			int drawn = advance;
 
 			DC->AnyLanguage_ReadCharFromString( text, &drawn, NULL );
 			if ( drawn == 1 ) {
@@ -3496,7 +3496,7 @@ static int TextField_CharLength( const char *text ) {
 static int TextField_PrevCharStart( const char *text, int pos ) {
 	const int start = TextField_ReadsUTF8() ? Q_UTF8_PrevCharStart( text, pos ) : pos - 1;
 
-	return ( pos - start == 2 && TextField_CharLength( text + start ) == 1 ) ? pos - 1 : start;
+	return ( pos - start > 1 && TextField_CharLength( text + start ) == 1 ) ? pos - 1 : start;
 }
 
 qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {

@@ -96,12 +96,13 @@ Language_e Font_LegacyLanguage( void )
 	}
 }
 
-bool Font_IsCodepagePair( const byte *psString )
+bool Font_IsCodepageText( const byte *psString )
 {
 	switch ( Font_LegacyLanguage() )
 	{
-		case eWestern:
-		case ePolish:	return Q_UTF8_IsCodepagePair( (const char *)psString ) != qfalse;
+		case ePolish:	return Q_UTF8_IsCodepageText( (const char *)psString, 1250 ) != qfalse;
+		case eRussian:	return Q_UTF8_IsCodepageText( (const char *)psString, 1251 ) != qfalse;
+		case eWestern:	return Q_UTF8_IsCodepageText( (const char *)psString, 1252 ) != qfalse;
 		default:		return false;
 	}
 }

@@ -433,7 +433,7 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 	char		seq[64];
 
 	for (;;) {
-		int advance = 1;
+		int advance;
 
 		if ( cursorColumn < 0 && p - str >= cursorBytes ) {
 			cursorColumn = column;
@@ -442,9 +442,7 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 			break;
 		}
 
-		if ( !Q_isascii( *p ) ) {
-			advance = Con_CharLength( p, end - p, iFont );
-		}
+		advance = Con_CharLength( p, end - p, iFont );
 		Com_Memcpy( seq, p, advance );
 		seq[advance] = 0;
 
@@ -459,7 +457,7 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 		} else {
 			float	fAspect = ff->aspect, fOffset = 0.0f;
 			int		columns = 1;
-			if ( !Q_isascii( *p ) || !ff->mono ) {
+			if ( advance > 1 || !Q_isascii( *p ) || !ff->mono ) {
 				columns = Con_FitGlyph( seq, iFont, ff->scale, ff->cell, ff->aspect, ff->naturalAspect, &fAspect, &fOffset );
 			}
 			if ( small ) {
@@ -486,12 +484,12 @@ static void Field_DrawGridded( const fieldFont_t *ff, const char *str, int curso
 }
 
 // Length in bytes of the character at psText as it is drawn: the renderer takes
-// some pairs of bytes that could be UTF-8 for two codepage characters
+// some bytes that could be UTF-8 for several codepage characters
 static int Field_CharLength(const char *psText) {
 	int iAdvance, iDrawn;
 
 	Q_UTF8_ReadCharFromString(psText, &iAdvance);
-	if (iAdvance == 2 && Q_UTF8_IsCodepagePair(psText)) {
+	if (iAdvance > 1 && Q_UTF8_IsCodepageText(psText, 0)) {
 		re->AnyLanguage_ReadCharFromString(psText, &iDrawn, NULL);
 		if (iDrawn == 1) {
 			return 1;
@@ -504,7 +502,7 @@ static int Field_CharLength(const char *psText) {
 static int Field_PrevCharStart(const char *psText, int iPos) {
 	const int iStart = Q_UTF8_PrevCharStart(psText, iPos);
 
-	return (iPos - iStart == 2 && Field_CharLength(psText + iStart) == 1) ? iPos - 1 : iStart;
+	return (iPos - iStart > 1 && Field_CharLength(psText + iStart) == 1) ? iPos - 1 : iStart;
 }
 
 // width in grid cells of the character at p, *advance gets its length in bytes
@@ -512,12 +510,10 @@ static float Field_CharCells( const fieldFont_t *ff, const char *p, int *advance
 	char	seq[64];
 
 	*advance = 1;
-	if ( !Q_isascii( *p ) && CL_ReadsUTF8() ) {
-		if ( ff->font ) {
-			*advance = Con_CharLength( p, strlen( p ), ff->font );
-		} else {
-			*advance = Field_CharLength( p );
-		}
+	if ( ff->font ) {
+		*advance = Con_CharLength( p, strlen( p ), ff->font );
+	} else if ( !Q_isascii( *p ) && CL_ReadsUTF8() ) {
+		*advance = Field_CharLength( p );
 	}
 	if ( !ff->font ) {
 		return (float)*advance;

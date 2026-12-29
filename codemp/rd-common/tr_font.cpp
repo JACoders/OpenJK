@@ -837,8 +837,10 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 	// Windows-1252, which has no letters there that go together like that,
 	// and emoji are always taken: nothing in a codepage looks like those.
 	//
-	// Nor when it is far more likely the end of a quoted word in Windows-1252
-	// or Windows-1250, see Q_UTF8_IsCodepagePair.
+	// Nor when it is far more likely codepage text, see Q_UTF8_IsCodepageText.
+	//
+	// The console and the chat line draw a text one character at a time, from a
+	// copy: strings that end here have no say in what comes next.
 	//
 	static const byte *psLegacyRunNext = NULL;
 
@@ -846,10 +848,14 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 	{
 		int iUTF8Advance = 1;
 		unsigned int uiCode = Q_UTF8_ReadCharFromString((const char*)psString, &iUTF8Advance);
-		if (iUTF8Advance > 1 && Font_AnyHasCharacter( uiCode ) && !Font_IsCodepagePair( psString ) && (psString != psLegacyRunNext || iUTF8Advance == 4
+		if (iUTF8Advance > 1 && Font_AnyHasCharacter( uiCode ) && !Font_IsCodepageText( psString ) && (psString != psLegacyRunNext || iUTF8Advance == 4
 			|| (uiCode >= 0x2600 && uiCode <= 0x27BF) || Font_LegacyLanguage() == eWestern))
 		{
 			*piAdvanceCount = iUTF8Advance;
+			if (psString[iUTF8Advance])
+			{
+				psLegacyRunNext = NULL;
+			}
 			if (pbIsTrailingPunctuation)
 			{
 				*pbIsTrailingPunctuation = qfalse;
@@ -860,7 +866,10 @@ unsigned int AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceC
 
 	uiLetter = Font_LegacyByteToUnicode( psString[0] );
 	*piAdvanceCount = 1;
-	psLegacyRunNext = Q_isascii( psString[0] ) ? NULL : psString + 1;
+	if (psString[0] && psString[1])
+	{
+		psLegacyRunNext = Q_isascii( psString[0] ) ? NULL : psString + 1;
+	}
 
 	if (pbIsTrailingPunctuation)
 	{
