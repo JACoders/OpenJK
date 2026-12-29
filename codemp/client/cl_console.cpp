@@ -800,15 +800,9 @@ int Con_CharLength(const char *psText, int iLen, int iFontIndex)
 	return (fWhole < Con_FontStrWidth(sSeq, iFontIndex, 1.0f, 1.0f) * 1.5f) ? iEnd : iAdvance;
 }
 
-// How much wider than its "i" the "W" of a monospaced font can be. They are not
-// always the same: in the stock ocr_a they are 10 and 9 wide.
-#define MONO_FONT_TOLERANCE	1.25f
-
 qboolean Con_FontIsMono(int iFontIndex)
 {
-	const float fNarrow = Con_FontStrWidth("i", iFontIndex, 1.0f, 1.0f);
-
-	return (qboolean)(Con_FontStrWidth("W", iFontIndex, 1.0f, 1.0f) < fNarrow * MONO_FONT_TOLERANCE);
+	return (qboolean)(Con_FontStrWidth("W", iFontIndex, 1.0f, 1.0f) <= Con_FontStrWidth("a", iFontIndex, 1.0f, 1.0f));
 }
 
 // How one character fits the columns of the console. Returns the
