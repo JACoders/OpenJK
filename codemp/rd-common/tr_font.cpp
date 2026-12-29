@@ -1893,25 +1893,15 @@ void RE_Font_DrawStringF(float ox, float oy, const char *psText, const float *rg
 		const vec4_t v4DKGREY2 = {0.15f, 0.15f, 0.15f, rgba?rgba[3]:1.0f};
 
 		gbInShadow = qtrue;
-#ifdef USE_FREETYPE
-		g_bFontShadowPass = true;
-#endif
 		RE_Font_DrawStringF(ox + offset, oy + offset, psText, v4DKGREY2, iFontHandle & SET_MASK, iMaxPixelWidth, fScale, fAspect);
-#ifdef USE_FREETYPE
-		g_bFontShadowPass = false;
-#endif
 		gbInShadow = qfalse;
 	}
 
 #ifdef USE_FREETYPE
-	// black text is a shadow that the caller draws himself: emoji are a black
-	// shape in it too, not a second emoji
-	struct ShadowPass_t
-	{
-		const bool bBefore;
-		explicit ShadowPass_t(bool bBlack) : bBefore(g_bFontShadowPass) { g_bFontShadowPass = bBefore || bBlack; }
-		~ShadowPass_t() { g_bFontShadowPass = bBefore; }
-	} shadowPass(rgba && rgba[0] == 0.0f && rgba[1] == 0.0f && rgba[2] == 0.0f);
+	// Emoji are a dark shape in a shadow, not a second emoji. Black text is a
+	// shadow too, one the caller draws, but unlike in gbInShadow its colour codes
+	// still count.
+	g_bFontShadowPass = gbInShadow || (rgba && rgba[0] == 0.0f && rgba[1] == 0.0f && rgba[2] == 0.0f);
 #endif
 
 	RE_SetColor( rgba );
