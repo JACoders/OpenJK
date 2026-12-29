@@ -67,6 +67,8 @@ private:
 	std::map<std::vector<unsigned int>, unsigned int> m_TTFSeqCache;	// emoji sequence -> synthetic m_TTFGlyphs key (0 = known failure)
 
 	TTFGlyph_t* TTF_CacheGlyph(unsigned int uiLetter);
+	bool TTF_LoadBitmap(FT_Face pFace, FT_UInt uiGlyphIndex);
+	bool TTF_RenderColorGlyph(FT_Face pFace, FT_UInt uiGlyphIndex, TTFGlyph_t& entry);
 	TTFGlyph_t* TTF_RenderGlyphIndex(FT_Face pFace, FT_UInt uiGlyphIndex, unsigned int uiCacheKey);
 	TTFAtlasPage_t* TTF_AllocAtlasSpace(int iWidth, int iHeight, int* piX, int* piY, bool bColor);
 	void TTF_SetAtlasSize(int iPixelSize);

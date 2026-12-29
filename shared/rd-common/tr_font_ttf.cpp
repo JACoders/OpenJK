@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #ifdef USE_FREETYPE
 #include FT_COLOR_H
+#include FT_OUTLINE_H
 #include FT_TRUETYPE_TABLES_H	// FT_Load_Sfnt_Table (GSUB, for emoji ZWJ ligatures)
 
 #include <algorithm>	// std::stable_sort (GSUB ligature ordering)
@@ -472,8 +473,12 @@ static bool GSUB_LigatureLonger(const GSUBLigature_t& a, const GSUBLigature_t& b
 	return a.comps.size() > b.comps.size();
 }
 
+// The tables of a broken font can refer to each other so many times that reading
+// them takes forever: stop after this many entries. Emoji fonts have a few thousand.
+#define GSUB_MAX_ENTRIES	0x40000
+
 // LigatureSubstFormat1 (GSUB LookupType 4)...
-static void GSUB_ParseLigSubtable(const byte* pTable, FT_ULong iLen, FT_ULong iOffset, GSUBData_t& data)
+static void GSUB_ParseLigSubtable(const byte* pTable, FT_ULong iLen, FT_ULong iOffset, GSUBData_t& data, int& iEntriesLeft)
 {
 	if (iOffset > iLen || iLen - iOffset < 6)
 	{
@@ -487,7 +492,7 @@ static void GSUB_ParseLigSubtable(const byte* pTable, FT_ULong iLen, FT_ULong iO
 	const FT_ULong	covOff = iOffset + GSUB_U16(pSub + 2);
 	const FT_UInt	ligSetCount = GSUB_U16(pSub + 4);
 
-	// coverage table: which glyph starts which LigatureSet...
+	// coverage table: which glyph starts which LigatureSet (it may list more than there are)...
 	std::vector<FT_UInt> coverage;
 	if (covOff + 4 > iLen)
 	{
@@ -502,7 +507,7 @@ static void GSUB_ParseLigSubtable(const byte* pTable, FT_ULong iLen, FT_ULong iO
 		{
 			return;
 		}
-		for (FT_UInt i = 0; i < n; i++)
+		for (FT_UInt i = 0; i < n && i < ligSetCount; i++)
 		{
 			coverage.push_back(GSUB_U16(pCov + 4 + i * 2));
 		}
@@ -514,11 +519,11 @@ static void GSUB_ParseLigSubtable(const byte* pTable, FT_ULong iLen, FT_ULong iO
 		{
 			return;
 		}
-		for (FT_UInt i = 0; i < n && coverage.size() < 0x10000; i++)
+		for (FT_UInt i = 0; i < n && coverage.size() < ligSetCount && iEntriesLeft-- > 0; i++)
 		{
 			const FT_UInt iStart = GSUB_U16(pCov + 4 + i * 6);
 			const FT_UInt iEnd = GSUB_U16(pCov + 4 + i * 6 + 2);
-			for (FT_UInt g = iStart; g <= iEnd && coverage.size() < 0x10000; g++)
+			for (FT_UInt g = iStart; g <= iEnd && coverage.size() < ligSetCount; g++)
 			{
 				coverage.push_back(g);
 			}
@@ -534,7 +539,7 @@ static void GSUB_ParseLigSubtable(const byte* pTable, FT_ULong iLen, FT_ULong iO
 		return;
 	}
 
-	for (FT_UInt s = 0; s < ligSetCount && s < coverage.size(); s++)
+	for (FT_UInt s = 0; s < coverage.size() && iEntriesLeft-- > 0; s++)
 	{
 		const FT_ULong setOff = iOffset + GSUB_U16(pSub + 6 + s * 2);
 		if (setOff + 2 > iLen)
@@ -546,7 +551,7 @@ static void GSUB_ParseLigSubtable(const byte* pTable, FT_ULong iLen, FT_ULong iO
 		{
 			continue;
 		}
-		for (FT_UInt l = 0; l < ligCount; l++)
+		for (FT_UInt l = 0; l < ligCount && iEntriesLeft-- > 0; l++)
 		{
 			const FT_ULong ligOff = setOff + GSUB_U16(pTable + setOff + 2 + l * 2);
 			if (ligOff + 4 > iLen)
@@ -596,6 +601,7 @@ static GSUBData_t* Font_GetGSUB(FT_Face pFace)
 	// every ligature lookup in the font regardless of script/feature: only
 	// emoji sequences ever reach the matcher, so 'liga'-style text ligatures
 	// (fi/fl) can never fire by accident...
+	int iEntriesLeft = GSUB_MAX_ENTRIES;
 	const FT_ULong lookupListOff = GSUB_U16(pTable + 8);
 	if (lookupListOff + 2 <= iLen)
 	{
@@ -615,12 +621,12 @@ static GSUBData_t* Font_GetGSUB(FT_Face pFace)
 				{
 					continue;
 				}
-				for (FT_UInt s = 0; s < subCount; s++)
+				for (FT_UInt s = 0; s < subCount && iEntriesLeft-- > 0; s++)
 				{
 					const FT_ULong subOff = lookOff + GSUB_U16(pTable + lookOff + 6 + s * 2);
 					if (uiType == 4)
 					{
-						GSUB_ParseLigSubtable(pTable, iLen, subOff, data);
+						GSUB_ParseLigSubtable(pTable, iLen, subOff, data, iEntriesLeft);
 					}
 					else if (uiType == 7)	// extension: 32-bit offset wrapper
 					{
@@ -633,7 +639,7 @@ static GSUBData_t* Font_GetGSUB(FT_Face pFace)
 							const FT_ULong extOff = GSUB_U32(pTable + subOff + 4);
 							if (extOff <= iLen - subOff)
 							{
-								GSUB_ParseLigSubtable(pTable, iLen, subOff + extOff, data);
+								GSUB_ParseLigSubtable(pTable, iLen, subOff + extOff, data, iEntriesLeft);
 							}
 						}
 					}
@@ -919,6 +925,37 @@ const glyphInfo_t* CFontInfo::GetSequenceGlyph(unsigned int uiFirst, const char*
 	return &pEntry->glyph;
 }
 
+// Loads and rasterizes a glyph into pFace->glyph. False if it fails, or for one
+// that is larger than an atlas page or as far away from the pen: a broken font
+// could ask for gigabytes of memory that way.
+//
+bool CFontInfo::TTF_LoadBitmap(FT_Face pFace, FT_UInt uiGlyphIndex)
+{
+	const FT_GlyphSlot pSlot = pFace->glyph;
+
+	if (FT_Load_Glyph(pFace, uiGlyphIndex, FT_LOAD_DEFAULT) != 0)
+	{
+		return false;
+	}
+	if (pSlot->format == FT_GLYPH_FORMAT_OUTLINE)
+	{
+		const FT_Pos iLimit = (FT_Pos)m_iTTFAtlasSize * 64;	// outlines are in 1/64 pixels
+		FT_BBox box;
+
+		FT_Outline_Get_CBox(&pSlot->outline, &box);
+		if (box.xMin < -iLimit || box.yMin < -iLimit || box.xMax > iLimit || box.yMax > iLimit)
+		{
+			return false;
+		}
+	}
+	if (FT_Render_Glyph(pSlot, FT_RENDER_MODE_NORMAL) != 0)
+	{
+		return false;
+	}
+	return (int)pSlot->bitmap.width <= m_iTTFAtlasSize && (int)pSlot->bitmap.rows <= m_iTTFAtlasSize
+		&& abs(pSlot->bitmap_left) <= m_iTTFAtlasSize && abs(pSlot->bitmap_top) <= m_iTTFAtlasSize;
+}
+
 TTFGlyph_t* CFontInfo::TTF_CacheGlyph(unsigned int uiLetter)
 {
 	if (uiLetter < TTF_DIRECT_GLYPHS)
@@ -1011,6 +1048,127 @@ TTFGlyph_t* CFontInfo::TTF_CacheGlyph(unsigned int uiLetter)
 	return pEntry->bMissing ? NULL : pEntry;
 }
 
+// Colour glyphs (COLRv0: Segoe UI Emoji, Twemoji...) are a stack of ordinary
+// ones, each in a colour of the font's palette: blend them into one picture.
+// False if the glyph is not one of those.
+//
+struct ColorLayer_t
+{
+	int					iLeft, iTop, iW, iH;
+	FT_UInt				uiColor;
+	std::vector<byte>	coverage;
+};
+
+bool CFontInfo::TTF_RenderColorGlyph(FT_Face pFace, FT_UInt uiGlyphIndex, TTFGlyph_t& entry)
+{
+	FT_LayerIterator	iterator;
+	FT_UInt				uiLayerGlyph, uiLayerColor;
+	FT_Color*			pPalette = NULL;
+
+	iterator.p = NULL;
+	if (!FT_Get_Color_Glyph_Layer(pFace, uiGlyphIndex, &uiLayerGlyph, &uiLayerColor, &iterator)
+		|| FT_Palette_Select(pFace, 0, &pPalette) != 0 || !pPalette)
+	{
+		return false;
+	}
+
+	// rasterize the layers, and find the box around them all
+	std::vector<ColorLayer_t> layers;
+	int iXMin = INT_MAX, iYMin = INT_MAX, iXMax = INT_MIN, iYMax = INT_MIN;
+
+	// enough for hundreds of layers as large as the glyph, see TTF_SetAtlasSize
+	int iPixelsLeft = m_iTTFAtlasSize * m_iTTFAtlasSize;
+
+	do
+	{
+		if (!TTF_LoadBitmap(pFace, uiLayerGlyph))
+		{
+			continue;
+		}
+		const FT_GlyphSlot	pSlot = pFace->glyph;
+		const FT_Bitmap&	bitmap = pSlot->bitmap;
+		if (!bitmap.width || !bitmap.rows || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY)
+		{
+			continue;
+		}
+		iPixelsLeft -= (int)(bitmap.width * bitmap.rows);
+		if (iPixelsLeft < 0)
+		{
+			return false;
+		}
+		g_fontStats.colorLayers++;
+
+		layers.push_back(ColorLayer_t());
+		ColorLayer_t& layer = layers.back();
+		layer.iLeft = pSlot->bitmap_left;
+		layer.iTop = pSlot->bitmap_top;
+		layer.iW = (int)bitmap.width;
+		layer.iH = (int)bitmap.rows;
+		layer.uiColor = uiLayerColor;
+		layer.coverage.resize((size_t)layer.iW * layer.iH);
+		for (int iRow = 0; iRow < layer.iH; iRow++)
+		{
+			memcpy(&layer.coverage[(size_t)iRow * layer.iW], bitmap.buffer + iRow * bitmap.pitch, layer.iW);
+		}
+
+		iXMin = Q_min(iXMin, layer.iLeft);
+		iXMax = Q_max(iXMax, layer.iLeft + layer.iW);
+		iYMin = Q_min(iYMin, layer.iTop - layer.iH);
+		iYMax = Q_max(iYMax, layer.iTop);
+	} while (FT_Get_Color_Glyph_Layer(pFace, uiGlyphIndex, &uiLayerGlyph, &uiLayerColor, &iterator));
+
+	const int iW = layers.empty() ? 0 : iXMax - iXMin;
+	const int iH = layers.empty() ? 0 : iYMax - iYMin;
+	if (!iW || iW > m_iTTFAtlasSize || iH > m_iTTFAtlasSize)
+	{
+		return false;
+	}
+
+	// blend them, the first one at the back
+	std::vector<byte> rgba((size_t)iW * iH * 4, 0);
+
+	for (size_t iLayer = 0; iLayer < layers.size(); iLayer++)
+	{
+		const ColorLayer_t& layer = layers[iLayer];
+
+		byte r = 255, g = 255, b = 255, a = 255;	// 0xFFFF = "text foreground": use white
+		if (layer.uiColor != 0xFFFF)
+		{
+			r = pPalette[layer.uiColor].red;
+			g = pPalette[layer.uiColor].green;
+			b = pPalette[layer.uiColor].blue;
+			a = pPalette[layer.uiColor].alpha;
+		}
+
+		for (int iRow = 0; iRow < layer.iH; iRow++)
+		{
+			const byte* pSrc = &layer.coverage[(size_t)iRow * layer.iW];
+			byte*		pDst = &rgba[((size_t)(iYMax - layer.iTop + iRow) * iW + (layer.iLeft - iXMin)) * 4];
+
+			for (int iCol = 0; iCol < layer.iW; iCol++, pDst += 4)
+			{
+				const int iSrcA = (pSrc[iCol] * a) / 255;
+				if (!iSrcA)
+				{
+					continue;
+				}
+				const int iInvA = 255 - iSrcA;
+				pDst[0] = (byte)((r * iSrcA + pDst[0] * iInvA) / 255);
+				pDst[1] = (byte)((g * iSrcA + pDst[1] * iInvA) / 255);
+				pDst[2] = (byte)((b * iSrcA + pDst[2] * iInvA) / 255);
+				pDst[3] = (byte)(iSrcA + (pDst[3] * iInvA) / 255);
+			}
+		}
+	}
+
+	int iAdvance = 0;
+	if (FT_Load_Glyph(pFace, uiGlyphIndex, FT_LOAD_DEFAULT) == 0)
+	{
+		iAdvance = (int)(pFace->glyph->advance.x >> 6);
+	}
+	return TTF_PlaceGlyph(entry, rgba, iW, iH, iXMin, iYMax, iAdvance ? iAdvance : iW + 1, true);
+}
+
 // rasterize a glyph by its index in pFace and cache it in m_TTFGlyphs under
 // uiCacheKey. Split out of TTF_CacheGlyph so that emoji ZWJ ligature glyphs
 // (which have a glyph index but no codepoint of their own) can be rendered too...
@@ -1023,129 +1181,15 @@ TTFGlyph_t* CFontInfo::TTF_RenderGlyphIndex(FT_Face pFace, FT_UInt uiGlyphIndex,
 	FontProfileScope_t profile(&g_fontStats.rasterMs);
 	g_fontStats.rasterized++;
 
-	// ---- colour path: COLRv0 layered glyphs (Segoe UI Emoji, Twemoji...) ----
-	//
-	// each layer is a monochrome glyph tinted by a palette colour; composite
-	// them src-over into an RGBA canvas and park it on an identity-colour page...
-	//
+	if (TTF_RenderColorGlyph(pFace, uiGlyphIndex, entry))
 	{
-		FT_LayerIterator	iterScan;
-		FT_UInt				uiLayerGlyph, uiLayerColor;
-
-		iterScan.p = NULL;
-		if (FT_Get_Color_Glyph_Layer(pFace, uiGlyphIndex, &uiLayerGlyph, &uiLayerColor, &iterScan))
-		{
-			FT_Color* pPalette = NULL;
-			int			iXMin = 99999, iYMin = 99999, iXMax = -99999, iYMax = -99999;
-			int			iAdvance = 0;
-
-			FT_Palette_Select(pFace, 0, &pPalette);
-
-			// rasterize every layer once, keeping its coverage bitmap for the
-			// compositing below, and gather the union bounding box...
-			struct ColorLayer_t
-			{
-				int					iLeft, iTop, iW, iH;
-				FT_UInt				uiColor;
-				std::vector<byte>	coverage;
-			};
-			std::vector<ColorLayer_t> layers;
-
-			FT_LayerIterator iterBox; iterBox.p = NULL;
-			while (FT_Get_Color_Glyph_Layer(pFace, uiGlyphIndex, &uiLayerGlyph, &uiLayerColor, &iterBox))
-			{
-				if (FT_Load_Glyph(pFace, uiLayerGlyph, FT_LOAD_RENDER) != 0)
-				{
-					continue;
-				}
-				const FT_GlyphSlot s = pFace->glyph;
-				if (!s->bitmap.width || !s->bitmap.rows || s->bitmap.pixel_mode != FT_PIXEL_MODE_GRAY)
-				{
-					continue;
-				}
-				g_fontStats.colorLayers++;
-				if (s->bitmap_left < iXMin) { iXMin = s->bitmap_left; }
-				if (s->bitmap_left + (int)s->bitmap.width > iXMax) { iXMax = s->bitmap_left + (int)s->bitmap.width; }
-				if (s->bitmap_top > iYMax) { iYMax = s->bitmap_top; }
-				if (s->bitmap_top - (int)s->bitmap.rows < iYMin) { iYMin = s->bitmap_top - (int)s->bitmap.rows; }
-
-				layers.push_back(ColorLayer_t());
-				ColorLayer_t& layer = layers.back();
-				layer.iLeft = s->bitmap_left;
-				layer.iTop = s->bitmap_top;
-				layer.iW = (int)s->bitmap.width;
-				layer.iH = (int)s->bitmap.rows;
-				layer.uiColor = uiLayerColor;
-				layer.coverage.resize((size_t)layer.iW * layer.iH);
-				for (int iRow = 0; iRow < layer.iH; iRow++)
-				{
-					memcpy(&layer.coverage[(size_t)iRow * layer.iW], s->bitmap.buffer + iRow * s->bitmap.pitch, layer.iW);
-				}
-			}
-
-			if (FT_Load_Glyph(pFace, uiGlyphIndex, FT_LOAD_DEFAULT) == 0)
-			{
-				iAdvance = (int)(pFace->glyph->advance.x >> 6);
-			}
-
-			if (pPalette && iXMax > iXMin && iYMax > iYMin)
-			{
-				const int iW = iXMax - iXMin;
-				const int iH = iYMax - iYMin;
-				std::vector<byte> rgba((size_t)iW * iH * 4, 0);
-				byte* pRGBA = &rgba[0];
-
-				// composite the layers src-over, in layer order...
-				for (size_t iLayer = 0; iLayer < layers.size(); iLayer++)
-				{
-					const ColorLayer_t& layer = layers[iLayer];
-
-					byte r = 255, g = 255, b = 255, a = 255;	// 0xFFFF = "text foreground": use white
-					if (layer.uiColor != 0xFFFF)
-					{
-						r = pPalette[layer.uiColor].red;
-						g = pPalette[layer.uiColor].green;
-						b = pPalette[layer.uiColor].blue;
-						a = pPalette[layer.uiColor].alpha;
-					}
-
-					for (int iRow = 0; iRow < layer.iH; iRow++)
-					{
-						const byte* pSrc = &layer.coverage[(size_t)iRow * layer.iW];
-						const int	iDstY = (iYMax - layer.iTop) + iRow;
-						byte* pDstRow = pRGBA + (iDstY * iW + (layer.iLeft - iXMin)) * 4;
-
-						for (int iCol = 0; iCol < layer.iW; iCol++)
-						{
-							const int iSrcA = (pSrc[iCol] * a) / 255;
-							if (!iSrcA)
-							{
-								continue;
-							}
-							byte* pDst = pDstRow + iCol * 4;
-							const int iInvA = 255 - iSrcA;
-							pDst[0] = (byte)((r * iSrcA + pDst[0] * iInvA) / 255);
-							pDst[1] = (byte)((g * iSrcA + pDst[1] * iInvA) / 255);
-							pDst[2] = (byte)((b * iSrcA + pDst[2] * iInvA) / 255);
-							pDst[3] = (byte)(iSrcA + (pDst[3] * iInvA) / 255);
-						}
-					}
-				}
-
-				if (TTF_PlaceGlyph(entry, rgba, iW, iH, iXMin, iYMax, iAdvance ? iAdvance : iW + 1, true))
-				{
-					m_TTFGlyphs[uiCacheKey] = entry;
-					return &m_TTFGlyphs[uiCacheKey];
-				}
-			}
-		}
+		m_TTFGlyphs[uiCacheKey] = entry;
+		return &m_TTFGlyphs[uiCacheKey];
 	}
 
-	// ---- monochrome path ----
-	//
 	// glyph index 0 is the ".notdef" box (tofu), exactly what we want for missing chars...
 	//
-	if (FT_Load_Glyph(pFace, uiGlyphIndex, FT_LOAD_RENDER) != 0)
+	if (!TTF_LoadBitmap(pFace, uiGlyphIndex))
 	{
 		return NULL;
 	}
