@@ -636,7 +636,7 @@ static int Thai_ValidTISCode( const byte *psString, int &iThaiBytes )
 		// thai codes can be up to 3 bytes long, so see how high we can get...
 		//
 		int i;
-		for (i=0; i<3; i++)
+		for (i=0; i<3 && psString[i]; i++)	// not past the end of the text
 		{
 			CodeToTry.sChars[i] = psString[i];
 
