@@ -1043,7 +1043,6 @@ vec3 CalcPShadows(
 	in vec3 N )
 {
 	vec3 outLight = vec3(0.0);
-	float weight = 0.0;
 	for ( int i = 0; i < min(u_NumShadows, MAX_DLIGHTS); i++ )
 	{
 		if ( ( u_ShadowMask & ( 1 << i ) ) == 0 ) {
@@ -1052,9 +1051,6 @@ vec3 CalcPShadows(
 		PShadow shadow = u_Shadows[i];
 		vec3 L = shadow.origin.xyz - position;
 		float sqrLightDist = dot(L, L);
-		float attenuation = CalcLightAttenuation(shadow.radius * shadow.radius / sqrLightDist);
-		
-		float distance = getLightDepth(L, shadow.radius);
 		vec4 shadowpos = shadow.viewProjectionMatrix * vec4(position, 1.0);
 		shadowpos.xyz = shadowpos.xyz / shadowpos.w * 0.5 + 0.5;
 
@@ -1062,10 +1058,16 @@ vec3 CalcPShadows(
 		const float textureScale = 0.00000002 / 1024.0;
 		float offsetScale = clamp(pow(lengthL, 4.0) * textureScale, 1.0 / 512.0, 0.1);
 		float shadowValue = 1.0 - pShadow(u_ShadowMap3, vec4(shadowpos.xy, i, shadowpos.z), offsetScale);
-		
+
+	  #if defined(USE_LIGHT_VECTOR)
+	  	outLight = max(outLight, vec3(shadowValue));
+	  #else
+		float attenuation = CalcLightAttenuation(shadow.radius * shadow.radius / sqrLightDist);
 		L /= lengthL;
 		float NL = clamp(dot(N, L), 0.0, 1.0);
+		
 		outLight = max(outLight, shadow.color * attenuation * NL * shadowValue);
+	  #endif
 	}
 	return outLight;
 }
