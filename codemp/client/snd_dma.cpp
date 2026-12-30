@@ -1744,7 +1744,8 @@ void S_StartSound(const vec3_t origin, int entityNum, int entchannel, sfxHandle_
 		return;
 	}
 
-	if (origin) {
+	// The listener's own sounds follow it, otherwise it runs past them while they play
+	if (origin && entityNum != listener_number) {
 		VectorCopy (origin, ch->origin);
 		ch->fixed_origin = qtrue;
 	} else {
