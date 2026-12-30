@@ -105,12 +105,11 @@ static FT_Face Font_OpenFace(const char* psName, bool bSystem, byte** ppData)
 	for (size_t i = 0; i < ARRAY_LEN(psExtensions); i++)
 	{
 		Com_sprintf(sPath, sizeof(sPath), "fonts/%s.%s", psName, psExtensions[i]);
-		const int iLen = ri.FS_ReadFile(sPath, NULL);
-		if (iLen <= 0)
+		const int iLen = ri.FS_ReadFile(sPath, &pvBuff);
+		if (!pvBuff)
 		{
 			continue;
 		}
-		ri.FS_ReadFile(sPath, &pvBuff);
 		if (FT_New_Memory_Face(g_FTLibrary, (byte*)pvBuff, iLen, 0, &pFace) != 0)
 		{
 			ri.Printf(PRINT_WARNING, "%s is not a font that FreeType can read\n", sPath);
@@ -337,16 +336,18 @@ bool CFontInfo::TTF_Init(const char* psName)
 	// glyph metrics, and text scales are relative to its size. The hi-res
 	// variants ask for a multiple of that size, and have to get it.
 	Com_sprintf(sPath, sizeof(sPath), "fonts/%s.fontdat", COM_SkipPath(sBaseName));
-	const bool bBitmapFont = ri.FS_ReadFile(sPath, NULL) == sizeof(dfontdat_t);
+	const bool bBitmapFont = ri.FS_ReadFile(sPath, &pBuff) == sizeof(dfontdat_t);
 	if (bBitmapFont && !g_bTTFRegisteringVariant)
 	{
-		ri.FS_ReadFile(sPath, &pBuff);
 		const int iBitmapPointSize = LittleShort(((dfontdat_t*)pBuff)->mPointSize);
-		ri.FS_FreeFile(pBuff);
 		if (iBitmapPointSize > 0)
 		{
 			iPointSize = iBitmapPointSize;
 		}
+	}
+	if (pBuff)
+	{
+		ri.FS_FreeFile(pBuff);
 	}
 
 	// one of the game's fonts is only replaced by a font in fonts/: Microsoft
