@@ -1919,9 +1919,9 @@ void RE_Font_DrawStringF(float ox, float oy, const char *psText, const float *rg
 	}
 
 #ifdef USE_FREETYPE
-	// Emoji are a dark shape in a shadow, not a second emoji. Black text is a
-	// shadow too, one the caller draws, but unlike in gbInShadow its colour codes
-	// still count.
+	// Emoji ignore the text colour, so a shadow would be a second emoji: in a shadow
+	// they are drawn as a dark shape. The chat line draws its shadow by itself, as
+	// black text. Letters are not affected by this.
 	g_bFontShadowPass = gbInShadow || (rgba && rgba[0] == 0.0f && rgba[1] == 0.0f && rgba[2] == 0.0f);
 #endif
 
