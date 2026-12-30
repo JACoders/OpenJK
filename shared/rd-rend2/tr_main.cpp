@@ -2384,6 +2384,7 @@ void R_SetupPshadowMaps(trRefdef_t *refdef)
 			VectorCopy(origin, shadow.viewOrigin);
 			shadow.sort = DotProduct(diff, diff) / (radius * radius);
 			VectorCopy(ent->e.origin, shadow.entityOrigins[0]);
+			VectorCopy(ent->e.lightingOrigin, shadow.lightOrigin);
 			shadow.entityRadiuses[0] = radius;
 
 			for (j = 0; j < MAX_CALC_PSHADOWS; j++)
@@ -2424,7 +2425,7 @@ void R_SetupPshadowMaps(trRefdef_t *refdef)
 
 		VectorSet(lightDir, 0.57735f, 0.57735f, 0.57735f);
 
-		R_LightForPoint(shadow->viewOrigin, ambientLight, directedLight, lightDir);
+		R_LightForPoint(shadow->lightOrigin, ambientLight, directedLight, lightDir);
 #if 1
 		lightDir[2] = 0.0f;
 		VectorNormalize(lightDir);

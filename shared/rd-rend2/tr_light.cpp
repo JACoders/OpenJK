@@ -110,6 +110,67 @@ void R_DlightBmodel( bmodel_t *bmodel, trRefEntity_t *ent ) {
 	}
 }
 
+/*
+=============
+R_PshadowBmodel
+
+Determine which dynamic player shadows may effect this bmodel
+=============
+*/
+void R_PshadowBmodel( bmodel_t *bmodel, trRefEntity_t *ent ) {
+	int			i, j;
+	pshadow_t	*shadow;
+	int			mask;
+	msurface_t	*surf;
+	vec3_t		temp, local;
+
+	mask = 0;
+	for ( i=0 ; i<tr.refdef.num_pshadows ; i++ ) {
+
+		shadow = tr.refdef.pshadows + i;
+
+		VectorSubtract( shadow->viewOrigin, tr.ori.origin, temp );
+		local[0] = DotProduct( temp, tr.ori.axis[0] );
+		local[1] = DotProduct( temp, tr.ori.axis[1] );
+		local[2] = DotProduct( temp, tr.ori.axis[2] );
+
+		// see if the point is close enough to the bounds to matter
+		for ( j = 0 ; j < 3 ; j++ ) {
+			if ( local[j] - bmodel->bounds[1][j] > shadow->lightRadius ) {
+				break;
+			}
+			if ( bmodel->bounds[0][j] - local[j] > shadow->lightRadius ) {
+				break;
+			}
+		}
+		if ( j < 3 ) {
+			continue;
+		}
+
+		// we need to check this pshadow
+		mask |= 1 << i;
+	}
+
+	world_t *world = R_GetWorld(bmodel->worldIndex);
+	// set the pshadow bits in all the surfaces
+	for ( i = 0 ; i < bmodel->numSurfaces ; i++ ) {
+		surf = world->surfaces + bmodel->firstSurface + i;
+
+		switch(*surf->data)
+		{
+			case SF_FACE:
+			case SF_GRID:
+			case SF_TRIANGLES:
+			case SF_VBO_MESH:
+				((srfBspSurface_t *)surf->data)->pshadowBits = mask;
+				break;
+
+			default:
+				break;
+		}
+	}
+}
+
 
 /*
 =============================================================================

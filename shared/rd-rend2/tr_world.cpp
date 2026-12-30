@@ -392,7 +392,10 @@ void R_AddBrushModelSurfaces ( trRefEntity_t *ent, int entityNum ) {
 	}
 
 	if (!(tr.viewParms.flags & VPF_DEPTHSHADOW))
+	{
 		R_DlightBmodel( bmodel, ent );
+		R_PshadowBmodel( bmodel, ent );
+	}
 
 	world_t *world = R_GetWorld(bmodel->worldIndex);
 	for ( int i = 0 ; i < bmodel->numSurfaces ; i++ ) {

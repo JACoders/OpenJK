@@ -2420,6 +2420,13 @@ static void RB_UpdateLightsConstants(gpuFrame_t *frame, const trRefdef_t *refdef
 			direct,
 			direction
 		);
+		VectorScale(ambient, 0.6, ambient);
+		VectorSet(
+			direct,
+			MAX(direct[0], ambient[0]),
+			MAX(direct[1], ambient[1]),
+			MAX(direct[2], ambient[2])
+		);
 		VectorScale(direct, 1.f / 255.f, shadowData->color);
 		shadowData->radius = pshadow->lightRadius;
 	}
