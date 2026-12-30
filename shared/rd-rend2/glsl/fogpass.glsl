@@ -28,6 +28,7 @@ layout(std140) uniform Camera
 	mat4 u_viewProjectionMatrix;
 	vec4 u_ViewInfo;
 	vec3 u_ViewOrigin;
+	float u_GlobalFogScale;
 	vec3 u_ViewForward;
 	vec3 u_ViewLeft;
 	vec3 u_ViewUp;
@@ -297,6 +298,7 @@ layout(std140) uniform Camera
 	mat4 u_viewProjectionMatrix;
 	vec4 u_ViewInfo;
 	vec3 u_ViewOrigin;
+	float u_GlobalFogScale;
 	vec3 u_ViewForward;
 	vec3 u_ViewLeft;
 	vec3 u_ViewUp;
@@ -332,7 +334,7 @@ vec3 CalcVolumetricFogColor(in vec3 startPosition, in vec3 endPosition, in Fog f
 	
 	const int steps = r_volumetricFogSamples;
 	vec3 step = (endPosition - startPosition) / steps;
-	float z = fog.depthToOpaque * length(step);
+	float z = fog.depthToOpaque * length(step) * u_GlobalFogScale;
 
 	vec3 position = startPosition;
 	float transmittance  = 1.0;
@@ -379,6 +381,7 @@ vec4 CalcFog(in vec3 viewOrigin, in vec3 position, in Fog fog)
 		float distThroughFog = mix(distToVertex, distFromIntersection, intersects);
 		float z = globalFog.depthToOpaque * distThroughFog;
 	#if defined(USE_VOLUMETRIC_FOG)
+		z *= u_GlobalFogScale;
 		vec3 startPosition = mix(viewOrigin, (V * t) + viewOrigin, vec3(intersects));
 		vec3 endPosition = (normalize(V) * distThroughFog) + startPosition;
 		vec3 color = CalcVolumetricFogColor(viewOrigin, endPosition, fog);
@@ -394,7 +397,7 @@ vec4 CalcFog(in vec3 viewOrigin, in vec3 position, in Fog fog)
 		{
 			float distToVertexFromViewOrigin = length(V);
 			float distToIntersectionFromViewOrigin = t * distToVertexFromViewOrigin;
-			float z = fog.depthToOpaque * distToIntersectionFromViewOrigin;
+			float z = fog.depthToOpaque * distToIntersectionFromViewOrigin * u_GlobalFogScale;
 			vec3 startPosition = viewOrigin;
 			vec3 endPosition = (normalize(V) * distToIntersectionFromViewOrigin) + startPosition;
 			vec3 color = CalcVolumetricFogColor(startPosition, endPosition, fog);
@@ -418,6 +421,7 @@ vec4 CalcFog(in vec3 viewOrigin, in vec3 position, in Fog fog)
 	float z = fog.depthToOpaque * distThroughFog;
 
 #if defined(USE_VOLUMETRIC_FOG)
+	z *= u_GlobalFogScale;
 	vec3 startPosition = mix((V * t) + viewOrigin, viewOrigin, vec3(inFog));
 	vec3 endPosition = (normalize(V) * distThroughFog) + startPosition;
 	vec3 color = CalcVolumetricFogColor(startPosition, endPosition, fog);

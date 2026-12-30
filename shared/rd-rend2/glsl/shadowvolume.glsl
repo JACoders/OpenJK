@@ -65,6 +65,7 @@ layout(std140) uniform Camera
 	mat4 u_viewProjectionMatrix;
 	vec4 u_ViewInfo;
 	vec3 u_ViewOrigin;
+	float u_GlobalFogScale;
 	vec3 u_ViewForward;
 	vec3 u_ViewLeft;
 	vec3 u_ViewUp;

@@ -760,7 +760,7 @@ struct CameraBlock
 	matrix_t viewProjectionMatrix;
 	vec4_t viewInfo;
 	vec3_t viewOrigin;
-	float pad0;
+	float globalFogScale;
 	vec3_t viewForward;
 	float pad1;
 	vec3_t viewLeft;
