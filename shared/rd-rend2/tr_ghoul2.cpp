@@ -3480,6 +3480,24 @@ static inline float G2_GetVertBoneWeightNotSlow( const mdxmVertex_t *pVert, cons
 	return fBoneWeight;
 }
 
+void RB_GetGhoul2RootBoneOrigin( const trRefEntity_t *ent, vec3_t originOut )
+{
+	CGhoul2Info_v &ghoul2 = *((CGhoul2Info_v *)ent->e.ghoul2);
+	if (!ghoul2.size() || !ghoul2[0].mBoneCache || ghoul2[0].mBoneCache->mFinalBones.size() < 2)
+	{
+		VectorSet(originOut, 0.f, 0.f, 0.f);
+		return;
+	}
+	
+	mdxaBone_t rootMatrix = ghoul2[0].mBoneCache->mFinalBones[1].boneMatrix;
+	VectorSet(
+		originOut,
+		rootMatrix.matrix[0][3],
+		rootMatrix.matrix[1][3],
+		rootMatrix.matrix[2][3]
+	);
+}
+
 void RB_TransformBones(const trRefEntity_t *ent, const trRefdef_t *refdef, int currentFrameNum, gpuFrame_t *frame)
 {
 	if (!ent->e.ghoul2 || !G2API_HaveWeGhoul2Models(*((CGhoul2Info_v *)ent->e.ghoul2)))
@@ -4233,6 +4251,7 @@ qboolean R_LoadMDXM(model_t *mod, void *buffer, const char *mod_name, qboolean &
 	qboolean bAlreadyFound = qfalse;
 	mdxm = (mdxmHeader_t*)CModelCache->Allocate(size, buffer, mod_name, &bAlreadyFound, TAG_MODEL_GLM);
 	mod->data.glm = (mdxmData_t *)Hunk_Alloc(sizeof (mdxmData_t), h_low);
+	mod->data.glm->modelRadius = 4.0f * 4.0f; // initialize as square of the radius, will be square rooted later
 	mod->data.glm->header = mdxm;
 
 	//RE_RegisterModels_Malloc(size, buffer, mod_name, &bAlreadyFound, TAG_MODEL_GLM);
@@ -4577,6 +4596,10 @@ qboolean R_LoadMDXM(model_t *mod, void *buffer, const char *mod_name, qboolean &
 				VectorCopy(v[k].vertCoords, *verts);
 				*normals = R_VboPackNormal(v[k].normal);
 
+				mod->data.glm->modelRadius = MAX(
+					mod->data.glm->modelRadius,
+					DotProduct(v[k].vertCoords, v[k].vertCoords));
+
 				verts = (vec3_t *)((byte *)verts + stride);
 				normals = (uint32_t *)((byte *)normals + stride);
 			}
@@ -4722,6 +4745,8 @@ qboolean R_LoadMDXM(model_t *mod, void *buffer, const char *mod_name, qboolean &
 
 		lod = (mdxmLOD_t *)((byte *)lod + lod->ofsEnd);
 	}
+
+	mod->data.glm->modelRadius = sqrtf(mod->data.glm->modelRadius);
 
 	return qtrue;
 }

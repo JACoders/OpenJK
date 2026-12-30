@@ -2288,6 +2288,7 @@ typedef struct mdxmData_s
 
 	// int numLODs; // available in header->numLODs
 	mdxmVBOModel_t *vboModels;
+	float modelRadius;
 } mdxmData_t;
 
 typedef struct model_s {
@@ -3437,6 +3438,7 @@ public:
 
 void R_AddGhoulSurfaces( trRefEntity_t *ent, int entityNum );
 void RB_SurfaceGhoul( CRenderableSurface *surf );
+void RB_GetGhoul2RootBoneOrigin( const trRefEntity_t *ent, float *originOut );
 void RB_TransformBones(const trRefEntity_t *ent, const trRefdef_t *refdef, int currentFrameNum, gpuFrame_t *frame);
 int RB_GetBoneUboOffset(CRenderableSurface *surf);
 int RB_GetPreviousBoneUboOffset(CRenderableSurface *surf);

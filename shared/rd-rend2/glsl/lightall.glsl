@@ -1056,7 +1056,7 @@ vec3 CalcPShadows(
 
 		float lengthL = sqrt(sqrLightDist);
 		const float textureScale = 0.00000002 / 1024.0;
-		float offsetScale = clamp(pow(lengthL, 4.0) * textureScale, 1.0 / 512.0, 0.1);
+		float offsetScale = clamp(pow(lengthL, 4.0) * textureScale, 2.0 / 1024.0, 12.0 / 1024.0);
 		float shadowValue = 1.0 - pShadow(u_ShadowMap3, vec4(shadowpos.xy, i, shadowpos.z), offsetScale);
 
 	  #if defined(USE_LIGHT_VECTOR)

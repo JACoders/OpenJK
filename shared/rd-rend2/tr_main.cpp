@@ -2348,7 +2348,11 @@ void R_SetupPshadowMaps(trRefdef_t *refdef)
 							largestScale = ent->e.modelScale[2];
 						if (!largestScale)
 							largestScale = 1;
-						radius = ent->e.radius * largestScale * 1.2f;
+
+						CGhoul2Info_v &ghoul2 = *((CGhoul2Info_v *)ent->e.ghoul2);
+						if (!ghoul2.size() || !ghoul2[0].currentModel || !ghoul2[0].currentModel->data.glm)
+							continue;
+						radius = ghoul2[0].currentModel->data.glm->modelRadius * largestScale;
 					}
 				}
 				break;
@@ -2360,8 +2364,14 @@ void R_SetupPshadowMaps(trRefdef_t *refdef)
 			if (!radius)
 				continue;
 
+			vec3_t root, origin;
+			RB_GetGhoul2RootBoneOrigin(ent, root);
+			for (int n = 0; n < 2; n++)
+				origin[n] = root[0] * ent->e.axis[0][n] + root[1] * ent->e.axis[1][n] + root[2] * ent->e.axis[2][n] + ent->e.origin[n];
+			origin[2] = ent->e.lightingOrigin[2];
+
 			// Cull entities that are behind the viewer by more than lightRadius
-			VectorSubtract(ent->e.lightingOrigin, refdef->vieworg, diff);
+			VectorSubtract(origin, refdef->vieworg, diff);
 			if (DotProduct(diff, refdef->viewaxis[0]) < -r_pshadowDist->value)
 				continue;
 
@@ -2371,7 +2381,7 @@ void R_SetupPshadowMaps(trRefdef_t *refdef)
 			shadow.entityNums[0] = i;
 			shadow.viewRadius = radius;
 			shadow.lightRadius = r_pshadowDist->value;
-			VectorCopy(ent->e.lightingOrigin, shadow.viewOrigin);
+			VectorCopy(origin, shadow.viewOrigin);
 			shadow.sort = DotProduct(diff, diff) / (radius * radius);
 			VectorCopy(ent->e.origin, shadow.entityOrigins[0]);
 			shadow.entityRadiuses[0] = radius;
@@ -2850,11 +2860,11 @@ void R_GatherFrameViews(trRefdef_t *refdef)
 
 						vec3_t lightviewBounds[2];
 						lightviewBounds[0][0] = 1.f;
-						lightviewBounds[0][1] = -shadow->viewRadius * 1.5f;
-						lightviewBounds[0][2] = -shadow->viewRadius * 1.5f;
+						lightviewBounds[0][1] = -shadow->viewRadius * 1.4f;
+						lightviewBounds[0][2] = -shadow->viewRadius * 1.4f;
 						lightviewBounds[1][0] = shadow->lightRadius;
-						lightviewBounds[1][1] = shadow->viewRadius * 1.5f;
-						lightviewBounds[1][2] = shadow->viewRadius * 1.5f;
+						lightviewBounds[1][1] = shadow->viewRadius * 1.4f;
+						lightviewBounds[1][2] = shadow->viewRadius * 1.4f;
 
 						R_SetupProjectionOrtho(dest, lightviewBounds);
 					}
