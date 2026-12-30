@@ -7,6 +7,7 @@ extern "C" {
 #endif
 
 int Q_isprint( int c );
+int Q_isascii( int c );	// not part of a codepage or UTF-8 character
 int Q_isprintext( int c );
 int Q_isgraph( int c );
 int Q_islower( int c );
@@ -39,6 +40,18 @@ void Q_StripColor(char *text);
 const char *Q_strchrs( const char *string, const char *search );
 
 void Q_strstrip( char *string, const char *strip, const char *repl );
+
+// UTF-8 text (anything that is not valid UTF-8 reads as single bytes)
+unsigned int Q_UTF8_ReadCharFromString( const char *psText, int *piAdvanceCount );
+int Q_UTF8_Encode( unsigned int uiCodepoint, char *psOutput );	// psOutput: at least 4 bytes, returns bytes written
+int Q_UTF8_Strlen( const char *psText );	// length in characters, not bytes
+qboolean Q_UTF8_IsContinuationByte( byte b );
+int Q_UTF8_LengthFromLeadByte( byte b );	// bytes a character starting with b takes, 1 if none does
+int Q_UTF8_PrevCharStart( const char *psText, int iPos );	// start of the character that ends at iPos
+int Q_UTF8_CharStart( const char *psText, int iPos );	// start of the character that iPos is in
+qboolean Q_UTF8_CharUnfinished( const char *psText, int iPos );	// the bytes before iPos are only part of a character
+qboolean Q_UTF8_IsCodepageText( const char *psText, int iCodepage );	// several characters of a codepage rather than one of UTF-8
+qboolean Q_UTF8_IsMultiByteText( const char *psText );	// has non-ASCII characters, all of them well-formed UTF-8
 
 #if defined (_MSC_VER)
 	// vsnprintf is ISO/IEC 9899:1999

@@ -93,6 +93,14 @@ set(MPRend2RdCommonFiles
 	"${MPDir}/rd-common/tr_common.h"
 	"${MPDir}/rd-common/tr_font.cpp"
 	"${MPDir}/rd-common/tr_font.h"
+	"${SharedDir}/rd-common/tr_font_codepage.cpp"
+	"${SharedDir}/rd-common/tr_font_codepage.h"
+	"${SharedDir}/rd-common/tr_font_info.h"
+	"${SharedDir}/rd-common/tr_font_ksc.h"
+	"${SharedDir}/rd-common/tr_font_sjis.h"
+	"${SharedDir}/rd-common/tr_font_system.cpp"
+	"${SharedDir}/rd-common/tr_font_ttf.cpp"
+	"${SharedDir}/rd-common/tr_font_ttf.h"
 	"${MPDir}/rd-common/tr_image_load.cpp"
 	"${MPDir}/rd-common/tr_image_jpg.cpp"
 	"${MPDir}/rd-common/tr_image_tga.cpp"
@@ -218,3 +226,6 @@ add_custom_command(
 	DEPENDS
 		compact_glsl ${MPRend2GLSLFiles})
 endif()
+
+include(OpenJKFreetype)
+openjk_target_use_freetype(${MPRend2})

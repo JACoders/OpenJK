@@ -331,6 +331,7 @@ typedef struct clientStatic_s {
 	qhandle_t	whiteShader;
 	qhandle_t	consoleShader;
 	int			consoleFont;
+	int			gridFont;			// outline version of the charset grid, for the console and the chat input line; 0 if there is none
 
 	// Cursor
 	qboolean	cursorActive;
@@ -370,6 +371,7 @@ typedef struct {
 
 	float	xadjust;		// for wide aspect screens
 	float	yadjust;		// for wide aspect screens
+	float	fontAspect;				// aspect to draw fonts with: glyphs are in virtual units, the grid in real pixels
 
 	float	displayFrac;	// aproaches finalFrac at scr_conspeed
 	float	finalFrac;		// 0.0 to 1.0 lines of console to display
@@ -480,6 +482,9 @@ void CL_ClearPing( int n );
 int CL_GetPingQueueCount( void );
 
 void CL_InitRef( void );
+qboolean CL_ReadsUTF8( void );
+unsigned int CL_LegacyByteToUnicode( byte ch );
+unsigned int CL_AnyLanguage_ReadCharFromString( const char *psText, int *piAdvanceCount, qboolean *pbIsTrailingPunctuation );
 
 int CL_ServerStatus( const char *serverAddress, char *serverStatusString, int maxLen );
 
@@ -548,6 +553,17 @@ void Con_Top( void );
 void Con_Bottom( void );
 void Con_Close( void );
 
+// text in fonts on the console's grid
+int Con_FontMode(void);
+float Con_FontScale(int iFontIndex, float fCellWidth);
+float Con_FontStrWidth(const char *psText, int iFontIndex, float fScale, float fAspect);
+void Con_GridFontLayout(int iFontIndex, float fCellWidth, float fCellHeight, float *pfScale, float *pfAspect, float *pfRise);
+qboolean Con_GridHasChar(byte ch);
+qboolean Con_FontIsMono(int iFontIndex);
+int Con_CharLength(const char *psText, int iLen, int iFontIndex);
+int Con_FitGlyph(const char *psChar, int iFontIndex, float fScale, float fCellWidth, float fLetterAspect, float fNaturalAspect, float *pfAspect, float *pfOffset);
+int Field_ClusterEnd(const char *psBuffer, int iPos, int iLen);
+
 
 //
 // cl_scrn.c
@@ -565,9 +581,11 @@ void	SCR_DrawPic( float x, float y, float width, float height, qhandle_t hShader
 void	SCR_DrawNamedPic( float x, float y, float width, float height, const char *picname );
 
 void	SCR_DrawBigString( int x, int y, const char *s, float alpha, qboolean noColorEscape );			// draws a string with embedded color control characters with fade
+void	SCR_DrawBigChar( float x, float y, float width, int ch );		// with a shadow, at any width
 void	SCR_DrawBigStringColor( int x, int y, const char *s, vec4_t color, qboolean noColorEscape );	// ignores embedded color control characters
 void	SCR_DrawSmallStringExt( int x, int y, const char *string, float *setColor, qboolean forceColor, qboolean noColorEscape );
 void	SCR_DrawSmallChar( int x, int y, int ch );
+void	SCR_DrawFontString( float x, float y, const char *text, const float *rgba, int font, int iCharLimit, float scale, float aspect, qboolean shadow );	// virtual 640x480 units, fractions kept
 
 
 //

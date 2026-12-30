@@ -86,6 +86,14 @@ set(MPVanillaRendererRdCommonFiles
 	"${MPDir}/rd-common/tr_common.h"
 	"${MPDir}/rd-common/tr_font.cpp"
 	"${MPDir}/rd-common/tr_font.h"
+	"${SharedDir}/rd-common/tr_font_codepage.cpp"
+	"${SharedDir}/rd-common/tr_font_codepage.h"
+	"${SharedDir}/rd-common/tr_font_info.h"
+	"${SharedDir}/rd-common/tr_font_ksc.h"
+	"${SharedDir}/rd-common/tr_font_sjis.h"
+	"${SharedDir}/rd-common/tr_font_system.cpp"
+	"${SharedDir}/rd-common/tr_font_ttf.cpp"
+	"${SharedDir}/rd-common/tr_font_ttf.h"
 	"${MPDir}/rd-common/tr_image_load.cpp"
 	"${MPDir}/rd-common/tr_image_jpg.cpp"
 	"${MPDir}/rd-common/tr_image_tga.cpp"
@@ -166,3 +174,6 @@ set_property(TARGET ${MPVanillaRenderer} APPEND PROPERTY COMPILE_OPTIONS ${OPENJ
 set_target_properties(${MPVanillaRenderer} PROPERTIES INCLUDE_DIRECTORIES "${MPVanillaRendererIncludeDirectories}")
 set_target_properties(${MPVanillaRenderer} PROPERTIES PROJECT_LABEL "MP Vanilla Renderer")
 target_link_libraries(${MPVanillaRenderer} ${MPVanillaRendererLibraries})
+
+include(OpenJKFreetype)
+openjk_target_use_freetype(${MPVanillaRenderer})

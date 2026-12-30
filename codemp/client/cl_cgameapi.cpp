@@ -1131,7 +1131,7 @@ intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		return re->Language_UsesSpaces();
 
 	case CG_ANYLANGUAGE_READCHARFROMSTRING:
-		return re->AnyLanguage_ReadCharFromString( (const char *) VMA(1), (int *) VMA(2), (qboolean *) VMA(3) );
+		return CL_AnyLanguage_ReadCharFromString( (const char *) VMA(1), (int *) VMA(2), (qboolean *) VMA(3) );
 
 	case CG_R_CLEARSCENE:
 		re->ClearScene();
@@ -1766,7 +1766,7 @@ void CL_BindCGame( void ) {
 		cgi.R_AddLightToScene					= re->AddLightToScene;
 		cgi.R_AddPolysToScene					= re->AddPolyToScene;
 		cgi.R_AddRefEntityToScene				= re->AddRefEntityToScene;
-		cgi.R_AnyLanguage_ReadCharFromString	= re->AnyLanguage_ReadCharFromString;
+		cgi.R_AnyLanguage_ReadCharFromString	= CL_AnyLanguage_ReadCharFromString;
 		cgi.R_AutomapElevationAdjustment		= re->AutomapElevationAdjustment;
 		cgi.R_ClearDecals						= re->ClearDecals;
 		cgi.R_ClearScene						= re->ClearScene;

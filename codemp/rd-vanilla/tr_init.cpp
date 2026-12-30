@@ -1880,6 +1880,12 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 				SaveGhoul2InfoArray();
 			}
 		}
+#ifdef USE_FREETYPE
+		else
+		{
+			R_Font_DeleteAtlasImages();
+		}
+#endif
 	}
 
 	// shut down platform specific OpenGL stuff
@@ -2157,6 +2163,8 @@ Q_EXPORT refexport_t* QDECL GetRefAPI( int apiVersion, refimport_t *rimp ) {
 	//re.G2VertSpaceServer	= G2VertSpaceServer;
 
 	re.ext.Font_StrLenPixels				= RE_Font_StrLenPixelsNew;
+	re.ext.Font_DrawString					= RE_Font_DrawStringF;
+	re.ext.Font_ReadsUTF8					= RE_Font_ReadsUTF8;
 
 	return &re;
 }

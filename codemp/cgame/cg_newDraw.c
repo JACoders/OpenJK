@@ -295,16 +295,10 @@ static void CG_Text_Paint_Limit(float *maxX, float x, float y, float scale, vec4
 			psOutLastGood = psOut;
 
 			uiLetter = trap->R_AnyLanguage_ReadCharFromString(psText, &iAdvanceCount, &bIsTrailingPunctuation);
-			psText += iAdvanceCount;
 
-			if (uiLetter > 255)
+			while (iAdvanceCount-- > 0 && psOut < &sTemp[sizeof(sTemp)-1])
 			{
-				*psOut++ = uiLetter>>8;
-				*psOut++ = uiLetter&0xFF;
-			}
-			else
-			{
-				*psOut++ = uiLetter&0xFF;
+				*psOut++ = *psText++;
 			}
 		}
 		*psOutLastGood = '\0';
