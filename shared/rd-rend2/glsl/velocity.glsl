@@ -562,8 +562,7 @@ void main()
 	vec2 prevPos = (var_prevPosition.xy / var_prevPosition.w) * 0.5 + 0.5;
 	vec2 motionVector = currentPos - prevPos;
 
-	motionVector -= u_currentJitter / r_FBufScale.xy;
-	motionVector -= u_previousJitter / r_FBufScale.xy;
+	motionVector += (u_currentJitter - u_previousJitter) / r_FBufScale.xy;
 
 	out_Color = vec4(motionVector, 0.0, 1.0);
 }

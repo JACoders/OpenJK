@@ -638,7 +638,7 @@ void RB_BeginDrawingView (void) {
 		return;
 	}
 
-	if (clearBits &&
+	if (clearBits & GL_COLOR_BUFFER_BIT &&
 		!(backEnd.viewParms.flags & VPF_NOCLEAR) &&
 		!(backEnd.viewParms.flags & VPF_DEPTHSHADOW) &&
 		tr.depthVelocityFbo != nullptr)
@@ -3224,10 +3224,9 @@ const void *RB_PostProcess(const void *data)
 			GL_BindToTMU(tr.smaaResolveImage, 0);
 			GL_BindToTMU(tr.historyImage, 1);
 			GL_BindToTMU(tr.velocityImage, 2);
-			GLSL_SetUniformVec4(&tr.smaaResolveShader, UNIFORM_COLOR, colorWhite);
 			qglDrawArrays(GL_TRIANGLES, 0, 3);
 
-			FBO_FastBlitFromTexture(tr.renderImage, tr.historyFbo, dstBox, NULL, 0);
+			FBO_FastBlit(srcFbo, NULL, tr.historyFbo, NULL, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 		}
 	}
 
