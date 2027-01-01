@@ -1021,6 +1021,10 @@ vec3 CalcDynamicLightContribution(
 	in vec3 position,
 	in vec3 N )
 {
+	if (u_LightMask == 0)
+	{
+		return vec3(0.0);
+	}
 	vec3 outLight = vec3(0.0);
 	for ( int i = 0; i < min(u_NumLights, MAX_DLIGHTS); i++ )
 	{
@@ -1044,6 +1048,10 @@ vec3 CalcPShadows(
 	in vec3 position,
 	in vec3 N )
 {
+	if (u_ShadowMask == 0)
+	{
+		return vec3(0.0);
+	}
 	vec3 outLight = vec3(0.0);
 	for ( int i = 0; i < min(u_NumShadows, MAX_DLIGHTS); i++ )
 	{
