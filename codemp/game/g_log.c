@@ -47,8 +47,8 @@ int G_WeaponLogFrags[MAX_CLIENTS][MAX_CLIENTS];
 int G_WeaponLogTime[MAX_CLIENTS][WP_NUM_WEAPONS];
 int G_WeaponLogLastTime[MAX_CLIENTS];
 qboolean G_WeaponLogClientTouch[MAX_CLIENTS];
-int G_WeaponLogPowerups[MAX_CLIENTS][HI_NUM_HOLDABLE];
-int	G_WeaponLogItems[MAX_CLIENTS][PW_NUM_POWERUPS];
+int G_WeaponLogPowerups[MAX_CLIENTS][PW_NUM_POWERUPS];
+int	G_WeaponLogItems[MAX_CLIENTS][HI_NUM_HOLDABLE];
 
 // MOD-weapon mapping array.
 int weaponFromMOD[MOD_MAX] =
@@ -963,7 +963,7 @@ qboolean CalculateLogistics(gentity_t *ent, int *stuffUsed)
 		player = g_entities + i;
 		if (!player->inuse)
 			continue;
-		for (j = HI_NONE+1; j < HI_NUM_HOLDABLE; j++)
+		for (j = PW_NONE+1; j < PW_NUM_POWERUPS; j++)
 		{
 			if (G_WeaponLogPowerups[i][j])
 			{
@@ -971,7 +971,7 @@ qboolean CalculateLogistics(gentity_t *ent, int *stuffUsed)
 			}
 			nStuffUsed += G_WeaponLogPowerups[i][j];
 		}
-		for (j = PW_NONE+1; j < PW_NUM_POWERUPS; j++)
+		for (j = HI_NONE+1; j < HI_NUM_HOLDABLE; j++)
 		{
 			if (G_WeaponLogItems[i][j])
 			{
@@ -1712,11 +1712,11 @@ void QDECL G_ClearClientLog(int client)
 	}
 	G_WeaponLogLastTime[client] = 0;
 	G_WeaponLogClientTouch[client] = qfalse;
-	for (i = 0; i < HI_NUM_HOLDABLE; i++)
+	for (i = 0; i < PW_NUM_POWERUPS; i++)
 	{
 		G_WeaponLogPowerups[client][i] = 0;
 	}
-	for (i = 0; i < PW_NUM_POWERUPS; i++)
+	for (i = 0; i < HI_NUM_HOLDABLE; i++)
 	{
 		G_WeaponLogItems[client][i] = 0;
 	}
