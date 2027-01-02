@@ -179,6 +179,21 @@ void Cvar_VariableStringBuffer( const char *var_name, char *buffer, int bufsize 
 
 /*
 ============
+Cvar_DescriptionString
+============
+*/
+char* Cvar_DescriptionString(const char* var_name)
+{
+	cvar_t* var;
+
+	var = Cvar_FindVar(var_name);
+	if (!var || !VALIDSTRING(var->description))
+		return "";
+	return var->description;
+}
+
+/*
+============
 Cvar_Flags
 ============
 */
@@ -323,7 +338,7 @@ If the variable already exists, the value will not be set unless CVAR_ROM
 The flags will be or'ed in if the variable exists.
 ============
 */
-cvar_t *Cvar_Get( const char *var_name, const char *var_value, int flags ) {
+cvar_t *Cvar_Get( const char *var_name, const char *var_value, uint32_t flags, const char* var_desc) {
 	cvar_t	*var;
 	long	hash;
 	int		index;
@@ -413,6 +428,13 @@ cvar_t *Cvar_Get( const char *var_name, const char *var_value, int flags ) {
 			Cvar_FreeString( s );
 		}
 
+		if (var_desc && var_desc[0] != '\0')
+		{
+			if (var->description)
+				Cvar_FreeString(var->description);
+			var->description = CopyString(var_desc);
+		}
+
 		// ZOID--needs to be set so that cvars the game sets as
 		// SERVERINFO get sent to clients
 		cvar_modifiedFlags |= flags;
@@ -446,6 +468,10 @@ cvar_t *Cvar_Get( const char *var_name, const char *var_value, int flags ) {
 
 	var->name = CopyString (var_name);
 	var->string = CopyString (var_value);
+	if (var_desc && var_desc[0] != '\0')
+		var->description = CopyString(var_desc);
+	else
+		var->description = NULL;
 	var->modified = qtrue;
 	var->modificationCount = 1;
 	var->value = atof (var->string);
@@ -565,6 +591,9 @@ void Cvar_Print( cvar_t *v ) {
 
 	if ( v->latchedString )
 		Com_Printf( "     latched = " S_COLOR_GREY "\"" S_COLOR_WHITE "%s" S_COLOR_GREY "\"\n", v->latchedString );
+
+	if (v->description)
+		Com_Printf("%s\n", v->description);
 }
 
 /*
@@ -1105,6 +1134,8 @@ cvar_t *Cvar_Unset(cvar_t *cv)
 
 	if(cv->name)
 		Cvar_FreeString(cv->name);
+	if (cv->description)
+		Cvar_FreeString(cv->description);
 	if(cv->string)
 		Cvar_FreeString(cv->string);
 	if(cv->latchedString)
@@ -1415,6 +1446,9 @@ void Cvar_Defrag(void)
 		if (var->name) {
 			totalMem += strlen(var->name) + 1;
 		}
+		if (var->description) {
+			totalMem += strlen(var->description) + 1;
+		}
 		if (var->string) {
 			totalMem += strlen(var->string) + 1;
 		}
@@ -1436,6 +1470,7 @@ void Cvar_Defrag(void)
 		Cvar_Realloc(&var->string, mem, totalMem);
 		Cvar_Realloc(&var->resetString, mem, totalMem);
 		Cvar_Realloc(&var->latchedString, mem, totalMem);
+		Cvar_Realloc(&var->description, mem, totalMem);
 	}
 
 	if(lastMemPool) {
