@@ -638,7 +638,8 @@ void RB_BeginDrawingView (void) {
 		return;
 	}
 
-	if (clearBits & GL_COLOR_BUFFER_BIT &&
+	if (clearBits &&
+		!(tr.world->skyboxportal == 1 && !(tr.viewParms.isSkyPortal)) &&
 		!(backEnd.viewParms.flags & VPF_NOCLEAR) &&
 		!(backEnd.viewParms.flags & VPF_DEPTHSHADOW) &&
 		tr.depthVelocityFbo != nullptr)
